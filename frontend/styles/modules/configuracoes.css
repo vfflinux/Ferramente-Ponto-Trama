@@ -1241,6 +1241,139 @@
   justify-content: center;
 }
 
+/* ==========================================================================
+   5B. MODO ADMINISTRADOR (ECOSSISTEMA & AÇÕES DAS ARANHAS)
+   ========================================================================== */
+.admin-login-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.admin-login-row .input-cfg {
+  flex: 1 1 200px;
+}
+
+.admin-status-msg {
+  font-size: 12px;
+  min-height: 16px;
+  color: #fca5a5;
+}
+
+.admin-status-msg.ok {
+  color: #86efac;
+}
+
+.admin-painel-aranhas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--creme-opacidade-25);
+  background: rgba(1, 7, 54, 0.34);
+}
+
+.admin-painel-aranhas[hidden] {
+  display: none !important;
+}
+
+.admin-painel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--creme-opacidade-15);
+}
+
+.admin-painel-topo strong {
+  display: block;
+  font-size: 14px;
+  color: var(--cor-texto-principal);
+}
+
+.admin-painel-topo small {
+  font-size: 12px;
+  color: var(--creme-opacidade-70);
+}
+
+.admin-topo-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-subbloco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-eco-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.admin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--creme-opacidade-20);
+  background: rgba(34, 57, 111, 0.42);
+  color: var(--cor-texto-principal);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.admin-chip:hover {
+  background: rgba(44, 74, 145, 0.68);
+  border-color: var(--creme-opacidade-40);
+  transform: translateY(-1px);
+}
+
+.admin-chip.primario {
+  background: var(--cor-destaque);
+  color: #fcf1d0;
+  border-color: var(--creme-opacidade-30);
+}
+
+.admin-chip b {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(1, 7, 54, 0.55);
+  color: #fcf1d0;
+}
+
+.admin-chamar-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-chamar-row .select-especie-aranha-cfg {
+  flex: 1 1 240px;
+}
+
+.admin-acoes-finais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--creme-opacidade-15);
+}
+
 @media (max-width: 680px) {
   .sync-direcao-grid,
   .sync-qr-grid {

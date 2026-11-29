@@ -299,6 +299,12 @@ class PontoTramaDesktopApp:
             else:
                 self.window.resize(1320, 840)
                 self.window.set_title(APP_TITLE)
+            estado_js = "true" if self.mini_topo_ativo else "false"
+            self.webview.run_javascript(
+                f"document.querySelectorAll('.btn-mini-janela-topo').forEach(function(b){{b.classList.toggle('ativo',{estado_js});}});",
+                None,
+                None,
+            )
         except Exception as exc:
             print(f"[App] Aviso ao alternar Mini-Topo: {exc}", file=sys.stderr)
         return False

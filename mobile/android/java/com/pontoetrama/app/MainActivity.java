@@ -343,6 +343,8 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.evaluateJavascript(
                 "(function(){" +
+                "  var popupFer = document.querySelector('.popup-ferramentas-lateral.aberto');" +
+                "  if (popupFer) { popupFer.classList.remove('aberto'); return 'popup'; }" +
                 "  var chk = document.getElementById('opcao-menu');" +
                 "  if (window.innerWidth <= 768 && chk && !chk.checked) { chk.checked = true; return 'menu'; }" +
                 "  var abertos = document.querySelectorAll('.modal-busca-global-overlay[style*=\"flex\"], .modal-overlay-atelie-pro[style*=\"flex\"], .popover-ponto-receita[style*=\"flex\"], .overlay-contador-tela-toda[style*=\"flex\"], .overlay-pasta-aberta.aberto, .drawer-overlay-proj.aberto, .drawer-overlay-bib.aberto, .drawer-overlay-estoque.aberto, .modal-overlay-graf[style*=\"flex\"], .modal-overlay-cfg[style*=\"flex\"], .modal-overlay-proj[style*=\"flex\"], .modal-overlay-fio[style*=\"flex\"], .modal-overlay-bib[style*=\"flex\"], .modal-overlay-amostra[style*=\"flex\"], .modal-overlay-banco[style*=\"flex\"]');" +
@@ -428,6 +430,11 @@ public class MainActivity extends Activity {
         if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
         if (p.endsWith(".webp")) return "image/webp";
         if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".gif")) return "image/gif";
+        if (p.endsWith(".ico")) return "image/x-icon";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".woff")) return "font/woff";
+        if (p.endsWith(".ttf")) return "font/ttf";
         return "application/octet-stream";
     }
 }

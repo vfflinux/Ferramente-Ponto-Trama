@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="styles/layout/barra-lateral.css?v=9" />
     <link rel="stylesheet" href="styles/layout/busca-global.css?v=2" />
     <link rel="stylesheet" href="styles/layout/identidade-artesanal.css?v=6" />
-    <link rel="stylesheet" href="styles/layout/aranhas-atelie.css?v=15" />
+    <link rel="stylesheet" href="styles/layout/aranhas-atelie.css?v=16" />
     <link rel="stylesheet" href="styles/modules/home.css?v=14" />
     <link rel="stylesheet" href="styles/modules/contador-carreiras.css?v=12" />
     <link rel="stylesheet" href="styles/modules/leitor-receitas.css?v=11" />
@@ -23,7 +23,7 @@
     <link rel="stylesheet" href="styles/modules/banco-amostras.css" />
     <link rel="stylesheet" href="styles/modules/editor-graficos.css" />
     <link rel="stylesheet" href="styles/modules/tabelas-conversao.css?v=11" />
-    <link rel="stylesheet" href="styles/modules/configuracoes.css?v=9" />
+    <link rel="stylesheet" href="styles/modules/configuracoes.css?v=10" />
     <link rel="stylesheet" href="styles/modules/ferramentas-atelie-pro.css?v=4" />
     <link rel="stylesheet" href="styles/base/mobile.css?v=16" />
     <link rel="stylesheet" href="styles/base/temas.css?v=19" />
@@ -35,8 +35,9 @@
     <script src="src/core/historico-acoes.js?v=1" defer></script>
     <script src="src/core/sidebar.js?v=10" defer></script>
     <script src="src/core/busca-global.js?v=12" defer></script>
-    <script src="src/core/aranhas-cinematica-ik.js?v=6" defer></script>
-    <script src="src/core/aranhas-atelie.js?v=23" defer></script>
+    <script src="src/core/aranhas-cinematica-ik.js?v=17" defer></script>
+    <script src="src/core/aranhas-atelie.js?v=33" defer></script>
+    <script src="src/core/aranhas-debug-hud.js?v=2" defer></script>
 
     <!-- Módulos de ferramentas -->
     <script src="src/modules/home.js?v=18" defer></script>
@@ -54,10 +55,11 @@
     <script src="src/modules/editor-graficos.js?v=10" defer></script>
     <script src="src/modules/editor-simbolos-croche.js?v=1" defer></script>
     <script src="src/modules/tabelas-conversao.js?v=14" defer></script>
-    <script src="src/modules/configuracoes.js?v=14" defer></script>
+    <script src="src/modules/configuracoes.js?v=15" defer></script>
 
     <!-- Bootstrap principal -->
-    <script src="src/main.js?v=9" defer></script>
+    <script src="src/main.js?v=10" defer></script>
+    <script type="module" src="src/spiders-v5-stage1.js?v=1"></script>
   </head>
   <body>
     <input type="checkbox" id="opcao-menu" />
@@ -554,6 +556,15 @@
               >
                 <span class="icone-mais">+</span>
                 <span>contador</span>
+              </button>
+              <button
+                id="btn-adicionar-contador-pontos"
+                class="btn-adicionar-contador"
+                type="button"
+                title="Adicionar novo contador exclusivo de pontos"
+              >
+                <span class="icone-mais">+</span>
+                <span>pontos</span>
               </button>
             </div>
           </div>
@@ -5489,84 +5500,6 @@
                       <button type="button" class="btn-seg-cfg ativo" data-valor="discreto">Discreto</button>
                       <button type="button" class="btn-seg-cfg" data-valor="vivo">Ateliê Vivo</button>
                     </div>
-                    <select id="cfg-especie-aranha-teste" class="select-especie-aranha-cfg" aria-label="Escolher espécie ou cena de caça para invocar">
-                      <optgroup label="Espécies (7)">
-                        <option value="">Aleatória (7 espécies)</option>
-                        <option value="tarantula_golias">Tarântula Golias (Gigante)</option>
-                        <option value="tecela_canto">Aranha Tecelã (Teia de Canto)</option>
-                        <option value="nandu">Ñanduobyeté (Oficial)</option>
-                        <option value="papa_moscas">Papa-Moscas Curiosa</option>
-                        <option value="tecela_renda">Tecelã-de-Renda</option>
-                        <option value="caranguejo">Aranha-Caranguejo</option>
-                        <option value="filhote">Filhote Tecelão</option>
-                      </optgroup>
-                      <optgroup label="Cenas de Caça &amp; Encontros">
-                        <option value="cena:caca_papa_mosca">Caça: Papa-Moscas × Mosca</option>
-                        <option value="cena:caca_tecela_teia">Caça: Tecelã × Mosquito na Teia</option>
-                        <option value="cena:caca_caranguejo_mosca">Caça: Caranguejo × Mosca</option>
-                        <option value="cena:caca_renda_mosquito">Caça: Tecelã-de-Renda × Mosquito</option>
-                        <option value="cena:caca_golias_barata">Raro: Tarântula Golias × Barata</option>
-                        <option value="cena:caca_golias_lagartinho">Lendário: Golias × Lagartinho</option>
-                        <option value="cena:caca_golias_lagarta">Lendário: Golias × Lagarta Gigante</option>
-                        <option value="cena:encontro_aranhas">Encontro: 2 Espécies (Etologia Real)</option>
-                        <option value="cena:encontro_golias">Encontro: Reação Real à Tarântula Golias</option>
-                        <option value="cena:disputa_presa">Disputa: 2 Aranhas Brigando por Presa</option>
-                      </optgroup>
-                      <optgroup label="Comportamentos Vivos &amp; Eventos">
-                        <option value="cena:beber_orvalho">Beber Gota de Orvalho</option>
-                        <option value="cena:nuvem_urticante">Golias: Nuvem de Pelos Urticantes</option>
-                        <option value="cena:camuflagem_galhinho">Camuflagem de "Galhinho"</option>
-                        <option value="cena:contorno_card">Contornar Borda de Card</option>
-                        <option value="cena:danca_cortejo">Raro: Dança de Cortejo (Papa-Moscas)</option>
-                        <option value="cena:ecdise_muda">Lendário: Troca de Exoesqueleto (Ecdise)</option>
-                        <option value="cena:mae_ooteca">Lendário: Mãe com Ooteca &amp; Filhotes</option>
-                      </optgroup>
-                    </select>
-                    <button type="button" class="btn-cfg-suave" id="btn-cfg-chamar-aranha" title="Invocar a espécie ou cena selecionada na tela agora">
-                      <span>🕷️ Chamar agora</span>
-                    </button>
-                  </div>
-
-                  <!-- Painel Biomecânico Vetorial & Cinemática Inversa (Steering + IK + Debug) -->
-                  <div class="painel-ik-aranhas-cfg" style="margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--creme-opacidade-25);background:rgba(1,7,54,0.38);display:flex;flex-direction:column;gap:10px;width:100%">
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-                      <span style="font-size:0.78rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;opacity:0.85">⚙️ Motor Vetorial (Vec2) &amp; Cinemática Inversa (IK)</span>
-                      <div class="segmented-cfg" id="cfg-aranhas-steering-mode" role="group" aria-label="Modo de Steering das aranhas">
-                        <button type="button" class="btn-seg-cfg ativo" data-ik-mode="autonomous">Autônomo</button>
-                        <button type="button" class="btn-seg-cfg" data-ik-mode="seek">Seguir Mouse</button>
-                        <button type="button" class="btn-seg-cfg" data-ik-mode="flee">Fugir Mouse</button>
-                      </div>
-                    </div>
-
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:center">
-                      <div style="display:flex;flex-direction:column;gap:4px">
-                        <div style="display:flex;justify-content:space-between;font-size:0.8rem">
-                          <label for="cfg-aranhas-ik-speed">Velocidade Biomecânica</label>
-                          <strong id="cfg-aranhas-ik-speed-val">1.0x</strong>
-                        </div>
-                        <input type="range" id="cfg-aranhas-ik-speed" min="0.4" max="2.4" step="0.1" value="1.0" />
-                      </div>
-                      <div style="display:flex;flex-direction:column;gap:4px">
-                        <div style="display:flex;justify-content:space-between;font-size:0.8rem">
-                          <label for="cfg-aranhas-ik-reach">Alcance das Patas (IK)</label>
-                          <strong id="cfg-aranhas-ik-reach-val">1.00x</strong>
-                        </div>
-                        <input type="range" id="cfg-aranhas-ik-reach" min="0.75" max="1.45" step="0.05" value="1.0" />
-                      </div>
-                    </div>
-
-                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:4px;border-top:1px solid rgba(252,241,208,0.12)">
-                      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.82rem;font-weight:500">
-                        <input type="checkbox" id="cfg-aranhas-ik-debug" />
-                        <span>Mostrar Vetores &amp; Articulações IK (Debug)</span>
-                      </label>
-                      <div id="cfg-aranhas-ik-legenda" style="display:none;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.74rem;opacity:0.9">
-                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:3px;background:#38BDF8;display:inline-block"></i>Velocidade</span>
-                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:3px;background:#FB923C;display:inline-block"></i>Steering</span>
-                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:8px;height:8px;border-radius:50%;border:1px solid #FCF1D0;display:inline-block"></i>Raio Passo</span>
-                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:8px;height:8px;border-radius:50%;background:#F472B6;display:inline-block"></i>Joelho (IK)</span>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -5942,6 +5875,173 @@
                     <div class="item-atalho-cfg"><kbd>Esc</kbd><span>Fecha modais e gavetas</span></div>
                     <div class="item-atalho-cfg"><kbd>F11</kbd><span>Tela cheia (App Ubuntu)</span></div>
                     <div class="item-atalho-cfg"><kbd>F5</kbd><span>Recarregar interface</span></div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- SEÇÃO 7: MODO ADMINISTRADOR (PROTEGIDO POR CÓDIGO) -->
+              <section class="bloco-config bloco-config-admin" data-categoria-cfg="sobre" id="bloco-cfg-admin">
+                <header class="bloco-config-topo">
+                  <h2>🔐 Modo Administrador</h2>
+                  <p>Área restrita para testes avançados do ecossistema e ações das aranhas</p>
+                </header>
+
+                <div class="linha-config vertical" id="cfg-admin-bloqueado" data-busca="administrador admin codigo acesso senha restrito">
+                  <div class="info-linha-config">
+                    <strong>Acesso Restrito</strong>
+                    <span>Digite o código de acesso de administrador para liberar o painel completo do ecossistema</span>
+                  </div>
+                  <div class="admin-login-row">
+                    <input
+                      type="password"
+                      id="cfg-admin-codigo"
+                      class="input-cfg"
+                      placeholder="Código de acesso"
+                      autocomplete="off"
+                      spellcheck="false"
+                      inputmode="numeric"
+                      aria-label="Código de acesso de administrador"
+                    />
+                    <button type="button" class="btn-cfg-primario" id="btn-cfg-admin-entrar">Desbloquear</button>
+                  </div>
+                  <small id="cfg-admin-status" class="admin-status-msg" aria-live="polite"></small>
+                </div>
+
+                <!-- Painel liberado somente após validação do código (sem data-busca para nunca vazar na busca) -->
+                <div class="admin-painel-aranhas" id="cfg-admin-painel-aranhas" hidden>
+                  <div class="admin-painel-topo">
+                    <div>
+                      <strong>🕷️ Ecossistema &amp; Ações das Aranhas</strong>
+                      <small id="cfg-admin-eco-resumo">0 aranhas · 0 presas</small>
+                    </div>
+                    <div class="admin-topo-acoes">
+                      <button type="button" class="btn-cfg-suave compacto" id="btn-admin-toggle-hud">Mostrar HUD Flutuante</button>
+                      <button type="button" class="btn-cfg-perigo compacto" id="btn-cfg-admin-sair">🔒 Bloquear Admin</button>
+                    </div>
+                  </div>
+
+                  <div class="admin-subbloco">
+                    <div class="subgrupo-titulo-cfg">INVOCAR 7 ESPÉCIES</div>
+                    <div class="admin-eco-grid">
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="nandu">Ñanduobyeté <b data-admin-sp-cnt="nandu">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="papa_moscas">Papa-Moscas <b data-admin-sp-cnt="papa_moscas">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="tecela_canto">Argiope (Canto) <b data-admin-sp-cnt="tecela_canto">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="aranha_joro">Aranha-Joro <b data-admin-sp-cnt="aranha_joro">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="aranha_pavao">Aranha-Pavão <b data-admin-sp-cnt="aranha_pavao">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="filhote">Filhote <b data-admin-sp-cnt="filhote">0</b></button>
+                      <button type="button" class="admin-chip" data-admin-spawn-sp="tarantula_golias">Golias (Lendária) <b data-admin-sp-cnt="tarantula_golias">0</b></button>
+                      <button type="button" class="admin-chip primario" id="btn-admin-todas7">Invocar todas as 7</button>
+                    </div>
+                  </div>
+
+                  <div class="admin-subbloco">
+                    <div class="subgrupo-titulo-cfg">INVOCAR 5 PRESAS</div>
+                    <div class="admin-eco-grid">
+                      <button type="button" class="admin-chip" data-admin-spawn-pr="mosca">Mosca</button>
+                      <button type="button" class="admin-chip" data-admin-spawn-pr="mosquito">Mosquito</button>
+                      <button type="button" class="admin-chip" data-admin-spawn-pr="barata">Barata</button>
+                      <button type="button" class="admin-chip" data-admin-spawn-pr="lagartinho">Lagartinho</button>
+                      <button type="button" class="admin-chip" data-admin-spawn-pr="lagarta">Lagarta</button>
+                    </div>
+                  </div>
+
+                  <div class="admin-subbloco">
+                    <div class="subgrupo-titulo-cfg">FORÇAR CENA (SCENEDIRECTOR)</div>
+                    <div class="admin-eco-grid">
+                      <button type="button" class="admin-chip" data-admin-cena="comum">Comum 64%</button>
+                      <button type="button" class="admin-chip" data-admin-cena="incomum">Incomum 22%</button>
+                      <button type="button" class="admin-chip" data-admin-cena="raro">Raro 10%</button>
+                      <button type="button" class="admin-chip" data-admin-cena="lendario">Lendário 4%</button>
+                    </div>
+                  </div>
+
+                  <div class="admin-subbloco">
+                    <div class="subgrupo-titulo-cfg">CENAS DE CAÇA, ENCONTROS E COMPORTAMENTOS</div>
+                    <div class="admin-chamar-row">
+                      <select id="cfg-especie-aranha-teste" class="select-especie-aranha-cfg" aria-label="Escolher espécie ou cena de caça para invocar">
+                        <optgroup label="Espécies (7)">
+                          <option value="">Aleatória (7 espécies)</option>
+                          <option value="tarantula_golias">Tarântula Golias (Gigante)</option>
+                          <option value="tecela_canto">Aranha Tecelã (Teia de Canto)</option>
+                          <option value="nandu">Ñanduobyeté (Oficial)</option>
+                          <option value="papa_moscas">Papa-Moscas Curiosa</option>
+                          <option value="aranha_joro">Aranha-Joro (Seda Dourada)</option>
+                          <option value="aranha_pavao">Aranha-Pavão (Dança do Leque)</option>
+                          <option value="filhote">Filhote Tecelão</option>
+                        </optgroup>
+                        <optgroup label="Cenas de Caça &amp; Encontros">
+                          <option value="cena:caca_papa_mosca">Caça: Papa-Moscas × Mosca</option>
+                          <option value="cena:caca_tecela_teia">Caça: Tecelã × Mosquito na Teia</option>
+                          <option value="cena:caca_pavao_mosca">Caça: Aranha-Pavão × Mosca</option>
+                          <option value="cena:caca_joro_mosquito">Caça: Aranha-Joro × Mosquito</option>
+                          <option value="cena:caca_golias_barata">Raro: Tarântula Golias × Barata</option>
+                          <option value="cena:caca_golias_lagartinho">Lendário: Golias × Lagartinho</option>
+                          <option value="cena:caca_golias_lagarta">Lendário: Golias × Lagarta Gigante</option>
+                          <option value="cena:encontro_aranhas">Encontro: 2 Espécies (Etologia Real)</option>
+                          <option value="cena:encontro_golias">Encontro: Reação Real à Tarântula Golias</option>
+                          <option value="cena:disputa_presa">Disputa: 2 Aranhas Brigando por Presa</option>
+                        </optgroup>
+                        <optgroup label="Comportamentos Vivos &amp; Eventos">
+                          <option value="cena:beber_orvalho">Beber Gota de Orvalho</option>
+                          <option value="cena:nuvem_urticante">Golias: Nuvem de Pelos Urticantes</option>
+                          <option value="cena:camuflagem_galhinho">Camuflagem de "Galhinho"</option>
+                          <option value="cena:contorno_card">Contornar Borda de Card</option>
+                          <option value="cena:danca_cortejo">Raro: Dança de Cortejo (Papa-Moscas)</option>
+                          <option value="cena:ecdise_muda">Lendário: Troca de Exoesqueleto (Ecdise)</option>
+                          <option value="cena:mae_ooteca">Lendário: Mãe com Ooteca &amp; Filhotes</option>
+                        </optgroup>
+                      </select>
+                      <button type="button" class="btn-cfg-suave" id="btn-cfg-chamar-aranha" title="Invocar a espécie ou cena selecionada na tela agora">
+                        <span>🕷️ Chamar agora</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Painel Biomecânico Vetorial & Cinemática Inversa (Steering + IK + Debug) -->
+                  <div class="painel-ik-aranhas-cfg" style="padding:12px 14px;border-radius:12px;border:1px solid var(--creme-opacidade-25);background:rgba(1,7,54,0.38);display:flex;flex-direction:column;gap:10px;width:100%">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                      <span style="font-size:0.78rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;opacity:0.85">⚙️ Motor Vetorial (Vec2) &amp; Cinemática Inversa (IK)</span>
+                      <div class="segmented-cfg" id="cfg-aranhas-steering-mode" role="group" aria-label="Modo de Steering das aranhas">
+                        <button type="button" class="btn-seg-cfg ativo" data-ik-mode="autonomous">Autônomo</button>
+                        <button type="button" class="btn-seg-cfg" data-ik-mode="seek">Seguir Mouse</button>
+                        <button type="button" class="btn-seg-cfg" data-ik-mode="flee">Fugir Mouse</button>
+                      </div>
+                    </div>
+
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:center">
+                      <div style="display:flex;flex-direction:column;gap:4px">
+                        <div style="display:flex;justify-content:space-between;font-size:0.8rem">
+                          <label for="cfg-aranhas-ik-speed">Velocidade Biomecânica</label>
+                          <strong id="cfg-aranhas-ik-speed-val">1.0x</strong>
+                        </div>
+                        <input type="range" id="cfg-aranhas-ik-speed" min="0.4" max="2.4" step="0.1" value="1.0" />
+                      </div>
+                      <div style="display:flex;flex-direction:column;gap:4px">
+                        <div style="display:flex;justify-content:space-between;font-size:0.8rem">
+                          <label for="cfg-aranhas-ik-reach">Alcance das Patas (IK)</label>
+                          <strong id="cfg-aranhas-ik-reach-val">1.00x</strong>
+                        </div>
+                        <input type="range" id="cfg-aranhas-ik-reach" min="0.75" max="1.45" step="0.05" value="1.0" />
+                      </div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:4px;border-top:1px solid rgba(252,241,208,0.12)">
+                      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.82rem;font-weight:500">
+                        <input type="checkbox" id="cfg-aranhas-ik-debug" />
+                        <span>Mostrar Vetores &amp; Articulações IK (Debug)</span>
+                      </label>
+                      <div id="cfg-aranhas-ik-legenda" style="display:none;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.74rem;opacity:0.9">
+                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:3px;background:#38BDF8;display:inline-block"></i>Velocidade</span>
+                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:10px;height:3px;background:#FB923C;display:inline-block"></i>Steering</span>
+                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:8px;height:8px;border-radius:50%;border:1px solid #FCF1D0;display:inline-block"></i>Raio Passo</span>
+                        <span style="display:inline-flex;align-items:center;gap:4px"><i style="width:8px;height:8px;border-radius:50%;background:#F472B6;display:inline-block"></i>Joelho (IK)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="admin-acoes-finais">
+                    <button type="button" class="btn-cfg-suave" id="btn-admin-limpar-teias">🧹 Limpar Teias</button>
+                    <button type="button" class="btn-cfg-perigo" id="btn-admin-limpar-tudo">🗑️ Limpar Todas as Aranhas e Presas</button>
                   </div>
                 </div>
               </section>

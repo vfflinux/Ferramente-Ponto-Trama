@@ -1267,6 +1267,242 @@ const Configuracoes = (() => {
       }
     });
 
+    // ========================================================================
+    // MODO ADMINISTRADOR — Validação com hash SHA-256 iterado (sem senha em texto)
+    // ========================================================================
+    const ADMIN_SALT = "PT::Nanduobyete::Adm::v1::";
+    const ADMIN_DIGEST = "f2f206d92b13166633705ffa7fd5d1e49b34674b8c6bbbafee42fe7cf6e78c37";
+    const ADMIN_ESPECIES = [
+      "nandu",
+      "papa_moscas",
+      "tecela_canto",
+      "aranha_joro",
+      "aranha_pavao",
+      "filhote",
+      "tarantula_golias"
+    ];
+    let adminDesbloqueado = false;
+    let adminTimerResumo = null;
+
+    const SHA256_K = new Uint32Array([
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ]);
+
+    function sha256Bytes(bytes) {
+      const bitLen = bytes.length * 8;
+      const padLen = ((bytes.length + 9 + 63) >> 6) << 6;
+      const buf = new Uint8Array(padLen);
+      buf.set(bytes);
+      buf[bytes.length] = 0x80;
+      const view = new DataView(buf.buffer);
+      view.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+      view.setUint32(padLen - 4, bitLen >>> 0, false);
+
+      let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+      let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+      const w = new Uint32Array(64);
+
+      for (let off = 0; off < padLen; off += 64) {
+        for (let i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = ((w[i - 15] >>> 7) | (w[i - 15] << 25)) ^ ((w[i - 15] >>> 18) | (w[i - 15] << 14)) ^ (w[i - 15] >>> 3);
+          const s1 = ((w[i - 2] >>> 17) | (w[i - 2] << 15)) ^ ((w[i - 2] >>> 19) | (w[i - 2] << 13)) ^ (w[i - 2] >>> 10);
+          w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+        for (let i = 0; i < 64; i++) {
+          const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+          const ch = (e & f) ^ (~e & g);
+          const t1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+          const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+      }
+      const out = new Uint8Array(32);
+      const ov = new DataView(out.buffer);
+      ov.setUint32(0, h0, false); ov.setUint32(4, h1, false); ov.setUint32(8, h2, false); ov.setUint32(12, h3, false);
+      ov.setUint32(16, h4, false); ov.setUint32(20, h5, false); ov.setUint32(24, h6, false); ov.setUint32(28, h7, false);
+      return out;
+    }
+
+    function verificarCodigoAdmin(codigo) {
+      const texto = ADMIN_SALT + String(codigo || "").trim();
+      let data = typeof TextEncoder !== "undefined"
+        ? new TextEncoder().encode(texto)
+        : Uint8Array.from(unescape(encodeURIComponent(texto)), (ch) => ch.charCodeAt(0));
+      for (let i = 0; i < 1024; i++) {
+        data = sha256Bytes(data);
+      }
+      let hex = "";
+      for (let i = 0; i < data.length; i++) {
+        hex += data[i].toString(16).padStart(2, "0");
+      }
+      if (hex.length !== ADMIN_DIGEST.length) return false;
+      let diff = 0;
+      for (let i = 0; i < hex.length; i++) {
+        diff |= hex.charCodeAt(i) ^ ADMIN_DIGEST.charCodeAt(i);
+      }
+      return diff === 0;
+    }
+
+    function atualizarResumoAdmin() {
+      if (!adminDesbloqueado) return;
+      if (typeof AranhasAtelie === "undefined" || typeof AranhasAtelie.obterResumoEcossistema !== "function") return;
+      const res = AranhasAtelie.obterResumoEcossistema();
+      const resumoEl = document.getElementById("cfg-admin-eco-resumo");
+      if (resumoEl) {
+        resumoEl.textContent = `${res.totalAranhas} aranhas · ${res.totalPresas} presas`;
+      }
+      document.querySelectorAll("[data-admin-sp-cnt]").forEach((el) => {
+        const sp = el.getAttribute("data-admin-sp-cnt");
+        el.textContent = String(res.porEspecie[sp] || 0);
+      });
+    }
+
+    function atualizarBotaoHudAdmin() {
+      const btn = document.getElementById("btn-admin-toggle-hud");
+      if (!btn) return;
+      const ativo = typeof AranhasDebugHud !== "undefined" && typeof AranhasDebugHud.estaAtivo === "function" && AranhasDebugHud.estaAtivo();
+      btn.textContent = ativo ? "Ocultar HUD Flutuante" : "Mostrar HUD Flutuante";
+    }
+
+    function definirEstadoAdmin(desbloqueado) {
+      adminDesbloqueado = Boolean(desbloqueado);
+      const boxBloq = document.getElementById("cfg-admin-bloqueado");
+      const painel = document.getElementById("cfg-admin-painel-aranhas");
+      const inp = document.getElementById("cfg-admin-codigo");
+      const status = document.getElementById("cfg-admin-status");
+      if (boxBloq) boxBloq.hidden = adminDesbloqueado;
+      if (painel) painel.hidden = !adminDesbloqueado;
+      if (inp) inp.value = "";
+      if (status) {
+        status.textContent = "";
+        status.classList.remove("ok");
+      }
+      if (adminTimerResumo) {
+        clearInterval(adminTimerResumo);
+        adminTimerResumo = null;
+      }
+      if (adminDesbloqueado) {
+        atualizarResumoAdmin();
+        atualizarBotaoHudAdmin();
+        adminTimerResumo = setInterval(atualizarResumoAdmin, 1000);
+        painel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } else if (typeof AranhasDebugHud !== "undefined" && typeof AranhasDebugHud.destruir === "function") {
+        AranhasDebugHud.destruir();
+      }
+    }
+
+    function tentarEntrarAdmin() {
+      const inp = document.getElementById("cfg-admin-codigo");
+      const status = document.getElementById("cfg-admin-status");
+      const codigo = (inp?.value || "").trim();
+      if (!codigo) {
+        if (status) {
+          status.textContent = "Informe o código de acesso.";
+          status.classList.remove("ok");
+        }
+        return;
+      }
+      if (verificarCodigoAdmin(codigo)) {
+        definirEstadoAdmin(true);
+        mostrarToast("🔓 Modo Administrador ativado.");
+      } else {
+        if (inp) inp.value = "";
+        if (status) {
+          status.textContent = "Código de acesso inválido.";
+          status.classList.remove("ok");
+        }
+      }
+    }
+
+    document.getElementById("btn-cfg-admin-entrar")?.addEventListener("click", tentarEntrarAdmin);
+    document.getElementById("cfg-admin-codigo")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        tentarEntrarAdmin();
+      }
+    });
+    document.getElementById("btn-cfg-admin-sair")?.addEventListener("click", () => {
+      definirEstadoAdmin(false);
+      mostrarToast("🔒 Modo Administrador bloqueado.");
+    });
+
+    document.getElementById("btn-admin-toggle-hud")?.addEventListener("click", () => {
+      if (!adminDesbloqueado || typeof AranhasDebugHud === "undefined") return;
+      if (AranhasDebugHud.estaAtivo && AranhasDebugHud.estaAtivo()) {
+        AranhasDebugHud.destruir();
+      } else {
+        AranhasDebugHud.init();
+      }
+      atualizarBotaoHudAdmin();
+    });
+
+    document.querySelectorAll("[data-admin-spawn-sp]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+        const sp = btn.getAttribute("data-admin-spawn-sp");
+        if (typeof AranhasAtelie.invocarAgora === "function") {
+          AranhasAtelie.invocarAgora(sp);
+          setTimeout(atualizarResumoAdmin, 60);
+        }
+      });
+    });
+
+    document.getElementById("btn-admin-todas7")?.addEventListener("click", () => {
+      if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+      ADMIN_ESPECIES.forEach((sp) => AranhasAtelie.invocarAgora?.(sp));
+      setTimeout(atualizarResumoAdmin, 80);
+      mostrarToast("🕷️ Todas as 7 espécies invocadas!");
+    });
+
+    document.querySelectorAll("[data-admin-spawn-pr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+        const pr = btn.getAttribute("data-admin-spawn-pr");
+        if (typeof AranhasAtelie.invocarPresa === "function") {
+          AranhasAtelie.invocarPresa(pr);
+          setTimeout(atualizarResumoAdmin, 60);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-admin-cena]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+        const rar = btn.getAttribute("data-admin-cena");
+        if (typeof AranhasAtelie.forcarCenaRaridade === "function") {
+          AranhasAtelie.forcarCenaRaridade(rar);
+          setTimeout(atualizarResumoAdmin, 60);
+        }
+      });
+    });
+
+    document.getElementById("btn-admin-limpar-teias")?.addEventListener("click", () => {
+      if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+      AranhasAtelie.limparTeias?.();
+      mostrarToast("🧹 Teias removidas.");
+    });
+
+    document.getElementById("btn-admin-limpar-tudo")?.addEventListener("click", () => {
+      if (!adminDesbloqueado || typeof AranhasAtelie === "undefined") return;
+      AranhasAtelie.limparTodas?.();
+      setTimeout(atualizarResumoAdmin, 60);
+      mostrarToast("🗑️ Ecossistema limpo.");
+    });
+
     // Cards de Tema
     document.querySelectorAll("#cfg-grade-temas .card-tema-cfg").forEach((card) => {
       card.addEventListener("click", () => {

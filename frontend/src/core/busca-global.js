@@ -521,7 +521,7 @@ const BuscaGlobal = (() => {
         subtitulo: "Invoca uma das 7 espécies Ñanduobyeté para passear ou vigiar as teias",
         icone: "🕷️",
         badge: "Ateliê",
-        palavras: "aranha nanduobyete teia papa moscas caranguejo tecela filhote tarantula golias chamar invocar animacao",
+        palavras: "aranha nanduobyete teia papa moscas joro pavao tecela filhote tarantula golias chamar invocar animacao",
         acaoMeta: { tipo: "comando", comando: "chamar-aranha" }
       },
       {

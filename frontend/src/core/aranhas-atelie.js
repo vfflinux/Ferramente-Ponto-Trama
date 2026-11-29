@@ -91,42 +91,53 @@ const AranhasAtelie = (() => {
       const mx = kx + (fx - kx) * 0.56 + perpX * 2.0;
       const my = ky + (fy - ky) * 0.56 + perpY * 2.0;
 
-      // Extrai stroke-width base para afilar Fêmur (mais robusto) -> Tíbia/Tarso (mais encorpado e visível)
+      // Afilamento progressivo real (Fêmur grosso -> Tíbia média -> Tarso fino e pontiagudo)
+      // e juntas suaves discretas (sem "bolinhas" marcadas!)
       const swMatch = attrs.match(/stroke-width="([\d.]+)"/);
       const swBase = swMatch ? parseFloat(swMatch[1]) : 2.5;
-      const swFemur = (swBase * 1.56).toFixed(2);
-      const swDistal = (swBase * 1.20).toFixed(2);
-      const rKnee = Math.max(1.65, swBase * 0.72).toFixed(2);
-      const rAnkle = Math.max(1.28, swBase * 0.54).toFixed(2);
-      const rFoot = Math.max(1.12, swBase * 0.46).toFixed(2);
+      const swFemur = (swBase * 1.46).toFixed(2);
+      const swTibia = (swBase * 0.94).toFixed(2);
+      const swTarso = (swBase * 0.54).toFixed(2);
+      const rKnee = Math.max(0.95, swBase * 0.46).toFixed(2);
+      const rAnkle = Math.max(0.65, swBase * 0.30).toFixed(2);
+      const rFoot = Math.max(0.45, swBase * 0.22).toFixed(2);
 
       const extras = conteudo.replace(regexPathPrincipal, "").trim();
       const temAcento = extras.includes("var(--aranha-acento)");
-      const a1x = mOx + (kx - mOx) * 0.45;
-      const a1y = mOy + (ky - mOy) * 0.45;
-      const a2x = mOx + (kx - mOx) * 0.74;
-      const a2y = mOy + (ky - mOy) * 0.74;
+      const ehPavaoPar3 = extras.includes("pavao-par3");
+      const corPata = ehPavaoPar3 ? ' stroke="#141B2D"' : "";
+      const corPonta = ehPavaoPar3 ? "#F8FAFC" : "var(--aranha-acento)";
+      const rPontaFinal = ehPavaoPar3 ? Math.max(1.5, swBase * 0.46).toFixed(2) : rFoot;
+
+      const a1x = mOx + (kx - mOx) * 0.42;
+      const a1y = mOy + (ky - mOy) * 0.42;
+      const a2x = mOx + (kx - mOx) * 0.72;
+      const a2y = mOy + (ky - mOy) * 0.72;
       const b1x = kx + (mx - kx) * 0.28;
       const b1y = ky + (my - ky) * 0.28;
       const b2x = kx + (mx - kx) * 0.68;
       const b2y = ky + (my - ky) * 0.68;
       const anelFemurSvg = temAcento
-        ? `<path class="pata-anel-femur" d="M${a1x.toFixed(1)} ${a1y.toFixed(1)} L${a2x.toFixed(1)} ${a2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="${(swBase * 1.48).toFixed(2)}" stroke-linecap="round"/>`
+        ? `<path class="pata-anel-femur" d="M${a1x.toFixed(1)} ${a1y.toFixed(1)} L${a2x.toFixed(1)} ${a2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="${(swBase * 1.32).toFixed(2)}" stroke-linecap="round" opacity="0.88"/>`
         : "";
       const anelDistalSvg = temAcento
-        ? `<path class="pata-anel-distal" d="M${b1x.toFixed(1)} ${b1y.toFixed(1)} L${b2x.toFixed(1)} ${b2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="${(swBase * 1.24).toFixed(2)}" stroke-linecap="round"/>`
+        ? `<path class="pata-anel-distal" d="M${b1x.toFixed(1)} ${b1y.toFixed(1)} L${b2x.toFixed(1)} ${b2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="${(swBase * 0.90).toFixed(2)}" stroke-linecap="round" opacity="0.88"/>`
         : "";
+      const pontaPavaoSvg = ehPavaoPar3
+        ? `<path class="pata-seg-tarso" d="M${mx.toFixed(1)} ${my.toFixed(1)} L${fx} ${fy}" stroke="#F8FAFC" stroke-width="${(swBase * 0.66).toFixed(2)}" stroke-linecap="round"/>`
+        : `<path class="pata-seg-tarso" d="M${mx.toFixed(1)} ${my.toFixed(1)} L${fx} ${fy}"${corPata} stroke-width="${swTarso}" stroke-linecap="round"/>`;
 
       return (
         `<g class="pata-art" data-lado="${lado}" data-par="${par}" data-ox="${mOx}" data-oy="${mOy}" data-kx="${kx.toFixed(1)}" data-ky="${ky.toFixed(1)}" data-fx="${fx}" data-fy="${fy}">` +
-        `<path class="pata-seg-femur" d="M${mOx} ${mOy} L${kx.toFixed(1)} ${ky.toFixed(1)}" stroke-width="${swFemur}"/>` +
+        `<path class="pata-seg-femur" d="M${mOx} ${mOy} L${kx.toFixed(1)} ${ky.toFixed(1)}"${corPata} stroke-width="${swFemur}"/>` +
         anelFemurSvg +
         `<g class="pata-distal" data-kx="${kx.toFixed(1)}" data-ky="${ky.toFixed(1)}">` +
-        `<path class="pata-seg-distal" d="M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${fx} ${fy}" stroke-width="${swDistal}"/>` +
+        `<path class="pata-seg-distal" d="M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)}"${corPata} stroke-width="${swTibia}"/>` +
+        pontaPavaoSvg +
         anelDistalSvg +
-        `<circle class="pata-junta-joelho" cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="${rKnee}" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="0.9"/>` +
-        `<circle class="pata-junta-tarso" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${rAnkle}" fill="currentColor" stroke="none"/>` +
-        `<circle class="pata-ponta-tarso" cx="${fx}" cy="${fy}" r="${rFoot}" fill="var(--aranha-acento)" stroke="none"/>` +
+        `<circle class="pata-junta-joelho" cx="${kx.toFixed(1)}" cy="${ky.toFixed(1)}" r="${rKnee}" fill="currentColor" opacity="0.65" stroke="none"/>` +
+        `<circle class="pata-junta-tarso" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${rAnkle}" fill="currentColor" opacity="0.5" stroke="none"/>` +
+        `<circle class="pata-ponta-tarso" cx="${fx}" cy="${fy}" r="${rPontaFinal}" fill="${corPonta}" opacity="${ehPavaoPar3 ? "0.96" : "0.75"}" stroke="none"/>` +
         `</g></g>`
       );
     }
@@ -170,40 +181,49 @@ const AranhasAtelie = (() => {
   // 1. CATÁLOGO DAS 7 ESPÉCIES DE ARANHAS (8 PATAS ARTICULADAS)
   // ==========================================================================
 
+  let svgGradUid = 0;
+
   function svgNanduobyete() {
+    const gid = ++svgGradUid;
     return `
       <svg viewBox="0 0 120 120" class="aranha-svg especie-nandu" aria-hidden="true">
+        <defs>
+          <radialGradient id="nandu-vol-${gid}" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#2c4a94"/>
+            <stop offset="55%" stop-color="var(--aranha-corpo)"/>
+            <stop offset="100%" stop-color="#070e28"/>
+          </radialGradient>
+        </defs>
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          ${pata(-1, 0, 51, 43, `<path d="M51 43 L30 28 L17 14 L12 6" stroke-width="2.6"/><path d="M27 25 L21 19" stroke="var(--aranha-acento)" stroke-width="3.2"/>`)}
-          ${pata(1, 0, 69, 43, `<path d="M69 43 L90 28 L103 14 L108 6" stroke-width="2.6"/><path d="M93 25 L99 19" stroke="var(--aranha-acento)" stroke-width="3.2"/>`)}
-          ${pata(-1, 1, 50, 49, `<path d="M50 49 L25 41 L11 32 L5 24" stroke-width="2.4"/><path d="M22 39 L15 35" stroke="var(--aranha-acento)" stroke-width="3"/>`)}
-          ${pata(1, 1, 70, 49, `<path d="M70 49 L95 41 L109 32 L115 24" stroke-width="2.4"/><path d="M98 39 L105 35" stroke="var(--aranha-acento)" stroke-width="3"/>`)}
-          ${pata(-1, 2, 50, 56, `<path d="M50 56 L26 62 L13 74 L7 84" stroke-width="2.4"/><path d="M23 64 L17 70" stroke="var(--aranha-acento)" stroke-width="3"/>`)}
-          ${pata(1, 2, 70, 56, `<path d="M70 56 L94 62 L107 74 L113 84" stroke-width="2.4"/><path d="M97 64 L103 70" stroke="var(--aranha-acento)" stroke-width="3"/>`)}
-          ${pata(-1, 3, 51, 61, `<path d="M51 61 L32 79 L23 97 L18 111" stroke-width="2.6"/><path d="M30 83 L26 92" stroke="var(--aranha-acento)" stroke-width="3.2"/>`)}
-          ${pata(1, 3, 69, 61, `<path d="M69 61 L88 79 L97 97 L102 111" stroke-width="2.6"/><path d="M90 83 L94 92" stroke="var(--aranha-acento)" stroke-width="3.2"/>`)}
+          ${pata(-1, 0, 51, 43, `<path d="M51 43 L30 28 L17 14 L12 6" stroke-width="2.4"/><path d="M27 25 L21 19" stroke="var(--aranha-acento)" stroke-width="2.8"/>`)}
+          ${pata(1, 0, 69, 43, `<path d="M69 43 L90 28 L103 14 L108 6" stroke-width="2.4"/><path d="M93 25 L99 19" stroke="var(--aranha-acento)" stroke-width="2.8"/>`)}
+          ${pata(-1, 1, 50, 49, `<path d="M50 49 L25 41 L11 32 L5 24" stroke-width="2.2"/><path d="M22 39 L15 35" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
+          ${pata(1, 1, 70, 49, `<path d="M70 49 L95 41 L109 32 L115 24" stroke-width="2.2"/><path d="M98 39 L105 35" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
+          ${pata(-1, 2, 50, 56, `<path d="M50 56 L26 62 L13 74 L7 84" stroke-width="2.2"/><path d="M23 64 L17 70" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
+          ${pata(1, 2, 70, 56, `<path d="M70 56 L94 62 L107 74 L113 84" stroke-width="2.2"/><path d="M97 64 L103 70" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
+          ${pata(-1, 3, 51, 61, `<path d="M51 61 L32 79 L23 97 L18 111" stroke-width="2.4"/><path d="M30 83 L26 92" stroke="var(--aranha-acento)" stroke-width="2.8"/>`)}
+          ${pata(1, 3, 69, 61, `<path d="M69 61 L88 79 L97 97 L102 111" stroke-width="2.4"/><path d="M90 83 L94 92" stroke="var(--aranha-acento)" stroke-width="2.8"/>`)}
         </g>
-        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
           <path d="M55 37 L51 28 L54 22"></path>
           <path d="M65 37 L69 28 L66 22"></path>
         </g>
         <g class="aranha-abdomen">
-          <path d="M60 58 L75 69 L72 90 L60 101 L48 90 L45 69 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
-          <path d="M51 71 L60 64 L69 71" fill="none" stroke="var(--aranha-acento)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path>
-          <polygon points="60,72 67,79 60,86 53,79" fill="var(--aranha-acento)" fill-opacity="0.38" stroke="currentColor" stroke-width="1.5"></polygon>
-          <path d="M52 89 L60 83 L68 89" fill="none" stroke="var(--aranha-acento)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"></path>
-          <circle cx="53" cy="79" r="1.4" fill="currentColor"></circle>
-          <circle cx="67" cy="79" r="1.4" fill="currentColor"></circle>
-          <path d="M58 101 L57 105 M62 101 L63 105" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          <path d="M60 58 L75 69 L72 90 L60 101 L48 90 L45 69 Z" fill="url(#nandu-vol-${gid})" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"></path>
+          <path d="M52 71 L60 65 L68 71" fill="none" stroke="var(--aranha-acento)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          <polygon points="60,72 66.5,79 60,86 53.5,79" fill="var(--aranha-acento)" fill-opacity="0.34" stroke="currentColor" stroke-width="1.15"></polygon>
+          <path d="M53 89 L60 83.5 L67 89" fill="none" stroke="var(--aranha-acento)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          <ellipse cx="56" cy="70" rx="3.2" ry="5.5" fill="#FFFFFF" opacity="0.11"></ellipse>
+          <path d="M58 101 L57 104.5 M62 101 L63 104.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
         </g>
         <g class="aranha-cefalotorax">
-          <path d="M60 33 L70 40 L69 54 L60 58 L51 54 L50 40 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2"></path>
-          <path d="M54 41 L60 47 L66 41" fill="none" stroke="var(--aranha-acento)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M60 33 L70 40 L69 54 L60 58 L51 54 L50 40 Z" fill="url(#nandu-vol-${gid})" stroke="currentColor" stroke-width="1.7"></path>
+          <path d="M54.5 41.5 L60 46.5 L65.5 41.5" fill="none" stroke="var(--aranha-acento)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
           <g class="aranha-olhos-vivos">
-            <circle cx="57" cy="36.5" r="1.6" fill="currentColor"></circle>
-            <circle cx="63" cy="36.5" r="1.6" fill="currentColor"></circle>
-            <circle cx="53.5" cy="38.5" r="1.1" fill="currentColor" opacity="0.8"></circle>
-            <circle cx="66.5" cy="38.5" r="1.1" fill="currentColor" opacity="0.8"></circle>
+            <circle cx="57" cy="36.5" r="1.55" fill="currentColor"></circle>
+            <circle cx="63" cy="36.5" r="1.55" fill="currentColor"></circle>
+            <circle cx="53.5" cy="38.5" r="1.05" fill="currentColor" opacity="0.8"></circle>
+            <circle cx="66.5" cy="38.5" r="1.05" fill="currentColor" opacity="0.8"></circle>
           </g>
         </g>
       </svg>
@@ -211,108 +231,176 @@ const AranhasAtelie = (() => {
   }
 
   function svgPapaMoscas() {
+    const gid = ++svgGradUid;
     return `
       <svg viewBox="0 0 120 120" class="aranha-svg especie-papa-moscas" aria-hidden="true">
+        <defs>
+          <radialGradient id="papa-vol-${gid}" cx="38%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#2b4585"/>
+            <stop offset="56%" stop-color="var(--aranha-corpo)"/>
+            <stop offset="100%" stop-color="#070d22"/>
+          </radialGradient>
+        </defs>
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          ${pata(-1, 0, 48, 44, `<path d="M48 44 L31 32 L24 22 L22 15" stroke-width="3.2"/>`)}
-          ${pata(1, 0, 72, 44, `<path d="M72 44 L89 32 L96 22 L98 15" stroke-width="3.2"/>`)}
-          ${pata(-1, 1, 47, 51, `<path d="M47 51 L29 45 L19 38 L15 32" stroke-width="2.8"/>`)}
-          ${pata(1, 1, 73, 51, `<path d="M73 51 L91 45 L101 38 L105 32" stroke-width="2.8"/>`)}
-          ${pata(-1, 2, 47, 59, `<path d="M47 59 L29 66 L20 76 L16 83" stroke-width="2.8"/>`)}
-          ${pata(1, 2, 73, 59, `<path d="M73 59 L91 66 L100 76 L104 83" stroke-width="2.8"/>`)}
-          ${pata(-1, 3, 49, 65, `<path d="M49 65 L34 80 L27 93 L25 102" stroke-width="3"/>`)}
-          ${pata(1, 3, 71, 65, `<path d="M71 65 L86 80 L93 93 L95 102" stroke-width="3"/>`)}
+          ${pata(-1, 0, 48, 44, `<path d="M48 44 L31 32 L24 22 L22 15" stroke-width="3.0"/>`)}
+          ${pata(1, 0, 72, 44, `<path d="M72 44 L89 32 L96 22 L98 15" stroke-width="3.0"/>`)}
+          ${pata(-1, 1, 47, 51, `<path d="M47 51 L29 45 L19 38 L15 32" stroke-width="2.6"/>`)}
+          ${pata(1, 1, 73, 51, `<path d="M73 51 L91 45 L101 38 L105 32" stroke-width="2.6"/>`)}
+          ${pata(-1, 2, 47, 59, `<path d="M47 59 L29 66 L20 76 L16 83" stroke-width="2.6"/>`)}
+          ${pata(1, 2, 73, 59, `<path d="M73 59 L91 66 L100 76 L104 83" stroke-width="2.6"/>`)}
+          ${pata(-1, 3, 49, 65, `<path d="M49 65 L34 80 L27 93 L25 102" stroke-width="2.8"/>`)}
+          ${pata(1, 3, 71, 65, `<path d="M71 65 L86 80 L93 93 L95 102" stroke-width="2.8"/>`)}
         </g>
-        <g class="aranha-palpos" fill="var(--aranha-acento)" fill-opacity="0.35" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-          <path d="M52 38 Q46 31 50 26 Q54 27 55 34"></path>
-          <path d="M68 38 Q74 31 70 26 Q66 27 65 34"></path>
-          <circle class="palpo-mancha" cx="49.5" cy="28.5" r="2.2" fill="var(--aranha-brilho-olho)" stroke="none" opacity="0.45"></circle>
-          <circle class="palpo-mancha" cx="70.5" cy="28.5" r="2.2" fill="var(--aranha-brilho-olho)" stroke="none" opacity="0.45"></circle>
+        <!-- Pedipalpos mais cheios e peludinhos típicos de Salticidae -->
+        <g class="aranha-palpos" fill="var(--aranha-acento)" fill-opacity="0.46" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <path d="M52 38 C44 33 44 25 50 23 C54.5 23 56.5 28 55.5 34 Z"></path>
+          <path d="M68 38 C76 33 76 25 70 23 C65.5 23 63.5 28 64.5 34 Z"></path>
+          <circle class="palpo-mancha" cx="49" cy="27.5" r="2.4" fill="#FFFFFF" stroke="none" opacity="0.5"></circle>
+          <circle class="palpo-mancha" cx="71" cy="27.5" r="2.4" fill="#FFFFFF" stroke="none" opacity="0.5"></circle>
         </g>
         <g class="aranha-abdomen">
           <g class="papa-abas-cortejo">
-            <path d="M44 74 C31 64 26 76 33 88 C39 95 45 92 48 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.6"></path>
-            <path d="M76 74 C89 64 94 76 87 88 C81 95 75 92 72 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.6"></path>
-            <circle cx="36" cy="79" r="2.6" fill="var(--aranha-brilho-olho)" opacity="0.88"></circle>
-            <circle cx="84" cy="79" r="2.6" fill="var(--aranha-brilho-olho)" opacity="0.88"></circle>
+            <path d="M44 74 C31 64 26 76 33 88 C39 95 45 92 48 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.4"></path>
+            <path d="M76 74 C89 64 94 76 87 88 C81 95 75 92 72 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.4"></path>
+            <circle cx="36" cy="79" r="2.4" fill="#FFFFFF" opacity="0.88"></circle>
+            <circle cx="84" cy="79" r="2.4" fill="#FFFFFF" opacity="0.88"></circle>
           </g>
-          <ellipse cx="60" cy="79" rx="18" ry="20" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.3"></ellipse>
-          <path d="M47 72 Q60 66 73 72 M45 81 Q60 75 75 81 M49 90 Q60 85 71 90" fill="none" stroke="var(--aranha-acento)" stroke-width="2.2" stroke-linecap="round"></path>
+          <ellipse cx="60" cy="79" rx="17.5" ry="19.5" fill="url(#papa-vol-${gid})" stroke="currentColor" stroke-width="1.9"></ellipse>
+          <path d="M48 72 Q60 67 72 72 M46.5 81 Q60 76 73.5 81 M50 89.5 Q60 85.5 70 89.5" fill="none" stroke="var(--aranha-acento)" stroke-width="1.7" stroke-linecap="round" opacity="0.85"></path>
+          <ellipse cx="55" cy="71" rx="4.2" ry="6.2" fill="#FFFFFF" opacity="0.1"></ellipse>
         </g>
+        <!-- Cefalotórax mais quadrado na frente + 2 grandes olhos frontais (AME) brilhantes (sem "sorrisinho") -->
         <g class="aranha-cefalotorax">
-          <rect x="44" y="34" width="32" height="26" rx="10" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.3"></rect>
-          <path d="M50 47 L60 53 L70 47" fill="none" stroke="var(--aranha-acento)" stroke-width="2" stroke-linecap="round"></path>
+          <rect x="44" y="33" width="32" height="27" rx="5.5" fill="url(#papa-vol-${gid})" stroke="currentColor" stroke-width="1.9"></rect>
+          <path d="M49 52 Q60 55 71 52" fill="none" stroke="var(--aranha-acento)" stroke-width="1.25" stroke-linecap="round" opacity="0.55"></path>
+          <ellipse cx="56" cy="44" rx="5.5" ry="3.2" fill="#FFFFFF" opacity="0.09"></ellipse>
           <g class="aranha-olhos-vivos">
-            <circle cx="54.5" cy="37.5" r="4.2" fill="currentColor"></circle>
-            <circle cx="65.5" cy="37.5" r="4.2" fill="currentColor"></circle>
-            <circle cx="53.3" cy="36.2" r="1.35" fill="var(--aranha-brilho-olho)"></circle>
-            <circle cx="64.3" cy="36.2" r="1.35" fill="var(--aranha-brilho-olho)"></circle>
-            <circle cx="47.5" cy="40" r="2.2" fill="currentColor"></circle>
-            <circle cx="72.5" cy="40" r="2.2" fill="currentColor"></circle>
-          </g>
-        </g>
-      </svg>
-    `;
-  }
-
-  function svgTecelaRenda() {
-    return `
-      <svg viewBox="0 0 120 120" class="aranha-svg especie-renda" aria-hidden="true">
-        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          ${pata(-1, 0, 54, 44, `<path d="M54 44 L31 24 L15 11 L7 4" stroke-width="1.9"/><circle cx="22" cy="17" r="2" fill="var(--aranha-acento)" stroke="none"/>`)}
-          ${pata(1, 0, 66, 44, `<path d="M66 44 L89 24 L105 11 L113 4" stroke-width="1.9"/><circle cx="98" cy="17" r="2" fill="var(--aranha-acento)" stroke="none"/>`)}
-          ${pata(-1, 1, 53, 48, `<path d="M53 48 L24 36 L8 24 L2 16" stroke-width="1.8"/><circle cx="16" cy="30" r="1.9" fill="var(--aranha-acento)" stroke="none"/>`)}
-          ${pata(1, 1, 67, 48, `<path d="M67 48 L96 36 L112 24 L118 16" stroke-width="1.8"/><circle cx="104" cy="30" r="1.9" fill="var(--aranha-acento)" stroke="none"/>`)}
-          ${pata(-1, 2, 53, 54, `<path d="M53 54 L26 62 L11 76 L4 88" stroke-width="1.8"/>`)}
-          ${pata(1, 2, 67, 54, `<path d="M67 54 L94 62 L109 76 L116 88" stroke-width="1.8"/>`)}
-          ${pata(-1, 3, 54, 57, `<path d="M54 57 L32 79 L19 100 L12 115" stroke-width="1.9"/><circle cx="25" cy="90" r="2" fill="var(--aranha-acento)" stroke="none"/>`)}
-          ${pata(1, 3, 66, 57, `<path d="M66 57 L88 79 L101 100 L108 115" stroke-width="1.9"/><circle cx="95" cy="90" r="2" fill="var(--aranha-acento)" stroke="none"/>`)}
-        </g>
-        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-          <path d="M56 38 L53 29 M64 38 L67 29"></path>
-        </g>
-        <g class="aranha-abdomen">
-          <path d="M60 55 C71 58 72 86 60 107 C48 86 49 58 60 55 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2"></path>
-          <path d="M60 59 L60 102 M54 68 L66 78 M66 68 L54 78 M54 82 L66 92 M66 82 L54 92" fill="none" stroke="var(--aranha-acento)" stroke-width="1.5" opacity="0.85"></path>
-        </g>
-        <g class="aranha-cefalotorax">
-          <ellipse cx="60" cy="46" rx="7.5" ry="9" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="1.9"></ellipse>
-          <g class="aranha-olhos-vivos">
-            <circle cx="57.5" cy="39" r="1.3" fill="currentColor"></circle>
-            <circle cx="62.5" cy="39" r="1.3" fill="currentColor"></circle>
+            <circle cx="54.2" cy="36.8" r="5.0" fill="#060A17" stroke="currentColor" stroke-width="1.15"></circle>
+            <circle cx="65.8" cy="36.8" r="5.0" fill="#060A17" stroke="currentColor" stroke-width="1.15"></circle>
+            <circle cx="52.6" cy="35.1" r="1.75" fill="#FFFFFF"></circle>
+            <circle cx="64.2" cy="35.1" r="1.75" fill="#FFFFFF"></circle>
+            <circle cx="55.8" cy="38.2" r="0.7" fill="#FFFFFF" opacity="0.7"></circle>
+            <circle cx="67.4" cy="38.2" r="0.7" fill="#FFFFFF" opacity="0.7"></circle>
+            <circle cx="47.0" cy="39.5" r="2.3" fill="#060A17" stroke="currentColor" stroke-width="0.9"></circle>
+            <circle cx="73.0" cy="39.5" r="2.3" fill="#060A17" stroke="currentColor" stroke-width="0.9"></circle>
+            <circle cx="46.4" cy="38.8" r="0.7" fill="#FFFFFF" opacity="0.85"></circle>
+            <circle cx="72.4" cy="38.8" r="0.7" fill="#FFFFFF" opacity="0.85"></circle>
           </g>
         </g>
       </svg>
     `;
   }
 
-  function svgCaranguejo() {
+  function svgAranhaJoro() {
+    // Trichonephila clavata: pernas longas aneladas com curvatura orgânica, abdômen cilíndrico
+    // listrado ouro/azul-escuro com mancha carmim e cefalotórax prateado metálico com brilho.
+    const gid = ++svgGradUid;
+    const anel = `<circle r="0" fill="var(--aranha-acento)"/>`;
     return `
-      <svg viewBox="0 0 120 120" class="aranha-svg especie-caranguejo" aria-hidden="true">
+      <svg viewBox="0 0 120 120" class="aranha-svg especie-joro" aria-hidden="true">
+        <defs>
+          <linearGradient id="joro-abd-${gid}" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#B58E25"/>
+            <stop offset="40%" stop-color="#F6DA78"/>
+            <stop offset="72%" stop-color="#E5BC3C"/>
+            <stop offset="100%" stop-color="#9E791C"/>
+          </linearGradient>
+          <radialGradient id="joro-cefa-${gid}" cx="36%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#F1F5F9"/>
+            <stop offset="52%" stop-color="#B8C2D1"/>
+            <stop offset="100%" stop-color="#5E6878"/>
+          </radialGradient>
+        </defs>
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          ${pata(-1, 0, 48, 47, `<path d="M48 47 L22 39 L10 26 L13 13" stroke-width="3"/>`)}
-          ${pata(1, 0, 72, 47, `<path d="M72 47 L98 39 L110 26 L107 13" stroke-width="3"/>`)}
-          ${pata(-1, 1, 48, 52, `<path d="M48 52 L22 51 L10 41 L8 29" stroke-width="2.8"/>`)}
-          ${pata(1, 1, 72, 52, `<path d="M72 52 L98 51 L110 41 L112 29" stroke-width="2.8"/>`)}
-          ${pata(-1, 2, 49, 60, `<path d="M49 60 L32 69 L24 79" stroke-width="2.3"/>`)}
-          ${pata(1, 2, 71, 60, `<path d="M71 60 L88 69 L96 79" stroke-width="2.3"/>`)}
-          ${pata(-1, 3, 51, 65, `<path d="M51 65 L38 79 L33 91" stroke-width="2.3"/>`)}
-          ${pata(1, 3, 69, 65, `<path d="M69 65 L82 79 L87 91" stroke-width="2.3"/>`)}
+          ${pata(-1, 0, 54, 42, `<path d="M54 42 L28 19 L12 4" stroke-width="1.65"/>${anel}`)}
+          ${pata(1, 0, 66, 42, `<path d="M66 42 L92 19 L108 4" stroke-width="1.65"/>${anel}`)}
+          ${pata(-1, 1, 52, 47, `<path d="M52 47 L22 33 L2 20" stroke-width="1.55"/>${anel}`)}
+          ${pata(1, 1, 68, 47, `<path d="M68 47 L98 33 L118 20" stroke-width="1.55"/>${anel}`)}
+          ${pata(-1, 2, 52, 54, `<path d="M52 54 L26 65 L5 82" stroke-width="1.45"/>${anel}`)}
+          ${pata(1, 2, 68, 54, `<path d="M68 54 L94 65 L115 82" stroke-width="1.45"/>${anel}`)}
+          ${pata(-1, 3, 54, 58, `<path d="M54 58 L30 84 L16 115" stroke-width="1.55"/>${anel}`)}
+          ${pata(1, 3, 66, 58, `<path d="M66 58 L90 84 L104 115" stroke-width="1.55"/>${anel}`)}
         </g>
-        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M55 40 L52 33 M65 40 L68 33"></path>
+        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round">
+          <path d="M56 37 L53 29 M64 37 L67 29"></path>
         </g>
         <g class="aranha-abdomen">
-          <path d="M60 58 L79 71 L75 91 L60 98 L45 91 L41 71 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
-          <path d="M60 63 L60 93 M47 74 L60 80 L73 74 M49 85 L60 89 L71 85" fill="none" stroke="var(--aranha-acento)" stroke-width="1.9" stroke-linecap="round"></path>
+          <path d="M60 55 C71 57 71 89 60 109 C49 89 49 57 60 55 Z" fill="url(#joro-abd-${gid})" stroke="currentColor" stroke-width="1.4"></path>
+          <path d="M52.5 64 Q60 66.5 67.5 64 M51.5 72 Q60 74.5 68.5 72 M52 80 Q60 82.5 68 80 M53.5 88 Q60 90.5 66.5 88 M56 96 Q60 97.5 64 96" fill="none" stroke="#162038" stroke-width="2.1" stroke-linecap="round" opacity="0.9"></path>
+          <path d="M60 59 L60 100" stroke="#162038" stroke-width="0.8" opacity="0.4"></path>
+          <ellipse cx="60" cy="102" rx="3.2" ry="4.4" fill="#C82333" opacity="0.95"></ellipse>
+          <ellipse cx="56.2" cy="68" rx="2.0" ry="8" fill="#FFFFFF" opacity="0.26"></ellipse>
         </g>
         <g class="aranha-cefalotorax">
-          <ellipse cx="60" cy="49" rx="12" ry="10" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.1"></ellipse>
+          <ellipse cx="60" cy="46" rx="7.8" ry="9.2" fill="url(#joro-cefa-${gid})" stroke="currentColor" stroke-width="1.35"></ellipse>
+          <ellipse cx="57.8" cy="43" rx="2.4" ry="3.8" fill="#FFFFFF" opacity="0.28"></ellipse>
+          <path d="M60 39.5 L60 51" stroke="#475569" stroke-width="0.8" opacity="0.5"></path>
           <g class="aranha-olhos-vivos">
-            <circle cx="56" cy="42.5" r="1.4" fill="currentColor"></circle>
-            <circle cx="64" cy="42.5" r="1.4" fill="currentColor"></circle>
-            <circle cx="52" cy="44" r="1.1" fill="currentColor"></circle>
-            <circle cx="68" cy="44" r="1.1" fill="currentColor"></circle>
+            <circle cx="57.4" cy="38.5" r="1.35" fill="#0F172A"></circle>
+            <circle cx="62.6" cy="38.5" r="1.35" fill="#0F172A"></circle>
+            <circle cx="57.8" cy="38.1" r="0.5" fill="#FFFFFF"></circle>
+            <circle cx="63.0" cy="38.1" r="0.5" fill="#FFFFFF"></circle>
+          </g>
+        </g>
+      </svg>
+    `;
+  }
+
+  function svgAranhaPavao() {
+    const gid = ++svgGradUid;
+    return `
+      <svg viewBox="0 0 120 120" class="aranha-svg especie-pavao" aria-hidden="true">
+        <defs>
+          <radialGradient id="pavao-leque-${gid}" cx="50%" cy="42%" r="58%">
+            <stop offset="0%" stop-color="#00E5FF"/>
+            <stop offset="34%" stop-color="#0096C7"/>
+            <stop offset="62%" stop-color="#FF5400"/>
+            <stop offset="86%" stop-color="#FFB703"/>
+            <stop offset="100%" stop-color="#0F172A"/>
+          </radialGradient>
+          <radialGradient id="pavao-vol-${gid}" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#2c4478"/>
+            <stop offset="60%" stop-color="var(--aranha-corpo)"/>
+            <stop offset="100%" stop-color="#070c1c"/>
+          </radialGradient>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          ${pata(-1, 0, 50, 45, `<path d="M50 45 L34 32 L20 18" stroke-width="2.2"/>`)}
+          ${pata(1, 0, 70, 45, `<path d="M70 45 L86 32 L100 18" stroke-width="2.2"/>`)}
+          ${pata(-1, 1, 49, 50, `<path d="M49 50 L28 46 L12 42" stroke-width="2.1"/>`)}
+          ${pata(1, 1, 71, 50, `<path d="M71 50 L92 46 L108 42" stroke-width="2.1"/>`)}
+          <!-- 3º par de pernas: assinatura da Maratus — visivelmente mais grosso, escuro e com pontas claras! -->
+          ${pata(-1, 2, 49, 56, `<path d="M49 56 L26 65 L8 74" stroke-width="3.7"/>pavao-par3`)}
+          ${pata(1, 2, 71, 56, `<path d="M71 56 L94 65 L112 74" stroke-width="3.7"/>pavao-par3`)}
+          ${pata(-1, 3, 51, 61, `<path d="M51 61 L35 82 L20 104" stroke-width="2.1"/>`)}
+          ${pata(1, 3, 69, 61, `<path d="M69 61 L85 82 L100 104" stroke-width="2.1"/>`)}
+        </g>
+        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round">
+          <path d="M54 38 L51 31 M66 38 L69 31"></path>
+        </g>
+        <g class="aranha-abdomen pavao-abdomen">
+          <g class="pavao-leque">
+            <path class="pavao-leque-esq" d="M60 65 C43 61 32 74 40 89 C48 97 57 94 60 88 Z" fill="url(#pavao-leque-${gid})" stroke="#00D4FF" stroke-width="1.35" opacity="0.95"></path>
+            <path class="pavao-leque-dir" d="M60 65 C77 61 88 74 80 89 C72 97 63 94 60 88 Z" fill="url(#pavao-leque-${gid})" stroke="#00D4FF" stroke-width="1.35" opacity="0.95"></path>
+            <path d="M44 74 Q49 69 54 74 M76 74 Q71 69 66 74" fill="none" stroke="#00F5FF" stroke-width="1.6" stroke-linecap="round" opacity="0.92"></path>
+            <circle cx="49" cy="79" r="2.6" fill="#00E5FF"></circle>
+            <circle cx="71" cy="79" r="2.6" fill="#00E5FF"></circle>
+            <circle cx="54.5" cy="84" r="1.6" fill="#FFB703"></circle>
+            <circle cx="65.5" cy="84" r="1.6" fill="#FFB703"></circle>
+          </g>
+          <ellipse cx="60" cy="74" rx="9.5" ry="12.5" fill="url(#pavao-vol-${gid})" stroke="currentColor" stroke-width="1.65"></ellipse>
+          <path d="M54.5 71 L60 66.5 L65.5 71 M54.5 79 L60 74.5 L65.5 79" fill="none" stroke="#FF5400" stroke-width="1.6" stroke-linecap="round"></path>
+          <path d="M56 75 L60 71.5 L64 75" fill="none" stroke="#00E5FF" stroke-width="1.25" stroke-linecap="round" opacity="0.9"></path>
+        </g>
+        <g class="aranha-cefalotorax">
+          <rect x="49" y="39" width="22" height="20" rx="6" fill="url(#pavao-vol-${gid})" stroke="currentColor" stroke-width="1.75"></rect>
+          <g class="aranha-olhos-vivos">
+            <circle cx="55.3" cy="42.5" r="3.4" fill="#060A14" stroke="currentColor" stroke-width="0.9"></circle>
+            <circle cx="64.7" cy="42.5" r="3.4" fill="#060A14" stroke="currentColor" stroke-width="0.9"></circle>
+            <circle cx="54.3" cy="41.4" r="1.25" fill="#FFFFFF"></circle>
+            <circle cx="63.7" cy="41.4" r="1.25" fill="#FFFFFF"></circle>
+            <circle cx="50.8" cy="44.2" r="1.35" fill="#060A14"></circle>
+            <circle cx="69.2" cy="44.2" r="1.35" fill="#060A14"></circle>
           </g>
         </g>
       </svg>
@@ -320,27 +408,34 @@ const AranhasAtelie = (() => {
   }
 
   function svgFilhote() {
+    const gid = ++svgGradUid;
     return `
       <svg viewBox="0 0 120 120" class="aranha-svg especie-filhote" aria-hidden="true">
-        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
-          ${pata(-1, 0, 53, 48, `<path d="M53 48 L36 35 L25 22"/>`)}
-          ${pata(1, 0, 67, 48, `<path d="M67 48 L84 35 L95 22"/>`)}
-          ${pata(-1, 1, 53, 52, `<path d="M53 52 L32 46 L19 38"/>`)}
-          ${pata(1, 1, 67, 52, `<path d="M67 52 L88 46 L101 38"/>`)}
-          ${pata(-1, 2, 53, 57, `<path d="M53 57 L34 65 L23 76"/>`)}
-          ${pata(1, 2, 67, 57, `<path d="M67 57 L86 65 L97 76"/>`)}
-          ${pata(-1, 3, 54, 61, `<path d="M54 61 L38 77 L29 92"/>`)}
-          ${pata(1, 3, 66, 61, `<path d="M66 61 L82 77 L91 92"/>`)}
+        <defs>
+          <radialGradient id="filhote-vol-${gid}" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#3c5ea8" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="var(--aranha-corpo)" stop-opacity="0.68"/>
+          </radialGradient>
+        </defs>
+        <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" opacity="0.88">
+          ${pata(-1, 0, 53, 48, `<path d="M53 48 L36 35 L25 22" stroke-width="1.45"/>`)}
+          ${pata(1, 0, 67, 48, `<path d="M67 48 L84 35 L95 22" stroke-width="1.45"/>`)}
+          ${pata(-1, 1, 53, 52, `<path d="M53 52 L32 46 L19 38" stroke-width="1.35"/>`)}
+          ${pata(1, 1, 67, 52, `<path d="M67 52 L88 46 L101 38" stroke-width="1.35"/>`)}
+          ${pata(-1, 2, 53, 57, `<path d="M53 57 L34 65 L23 76" stroke-width="1.35"/>`)}
+          ${pata(1, 2, 67, 57, `<path d="M67 57 L86 65 L97 76" stroke-width="1.35"/>`)}
+          ${pata(-1, 3, 54, 61, `<path d="M54 61 L38 77 L29 92" stroke-width="1.45"/>`)}
+          ${pata(1, 3, 66, 61, `<path d="M66 61 L82 77 L91 92" stroke-width="1.45"/>`)}
         </g>
         <g class="aranha-abdomen">
-          <polygon points="60,57 72,71 60,87 48,71" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></polygon>
-          <polygon points="60,64 65,71 60,78 55,71" fill="var(--aranha-acento)" fill-opacity="0.45"></polygon>
+          <polygon points="60,57 71,71 60,86 49,71" fill="url(#filhote-vol-${gid})" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity="0.86"></polygon>
+          <polygon points="60,64 64.5,71 60,78 55.5,71" fill="var(--aranha-acento)" fill-opacity="0.34"></polygon>
         </g>
         <g class="aranha-cefalotorax">
-          <circle cx="60" cy="49" r="8" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.1"></circle>
+          <circle cx="60" cy="49" r="7.5" fill="url(#filhote-vol-${gid})" stroke="currentColor" stroke-width="1.5" opacity="0.88"></circle>
           <g class="aranha-olhos-vivos">
-            <circle cx="57.5" cy="45.5" r="1.5" fill="currentColor"></circle>
-            <circle cx="62.5" cy="45.5" r="1.5" fill="currentColor"></circle>
+            <circle cx="57.5" cy="45.8" r="1.35" fill="currentColor"></circle>
+            <circle cx="62.5" cy="45.8" r="1.35" fill="currentColor"></circle>
           </g>
         </g>
       </svg>
@@ -358,10 +453,11 @@ const AranhasAtelie = (() => {
     const [fx, fy] = pts[4];
     const ptsFemur = [pts[0], pts[1], pts[2]];
     const ptsDistal = [pts[2], pts[3], pts[4]];
-    const cerdasFemurCurtas = gerarCerdasPolilinha(ptsFemur, 2.4, 3.8, 3.3, 0.45, par + 1);
-    const cerdasFemurLongas = gerarCerdasPolilinha(ptsFemur, 4.8, 7.6, 6.2, 0.62, par + 5);
-    const cerdasDistalCurtas = gerarCerdasPolilinha(ptsDistal, 2.2, 3.5, 3.3, 0.45, par + 3);
-    const cerdasDistalLongas = gerarCerdasPolilinha(ptsDistal, 4.2, 6.8, 6.2, 0.62, par + 7);
+    // Pelos muito mais densos e inclinados acompanhando o fluxo das patas da Tarântula Golias
+    const cerdasFemurCurtas = gerarCerdasPolilinha(ptsFemur, 5.8, 8.2, 2.0, 0.90, par + 1);
+    const cerdasFemurLongas = gerarCerdasPolilinha(ptsFemur, 7.8, 10.8, 3.4, 1.02, par + 5);
+    const cerdasDistalCurtas = gerarCerdasPolilinha(ptsDistal, 4.8, 6.8, 2.0, 0.90, par + 3);
+    const cerdasDistalLongas = gerarCerdasPolilinha(ptsDistal, 6.4, 9.0, 3.4, 1.02, par + 7);
 
     const p1x = kx + (tx - kx) * 0.55;
     const p1y = ky + (ty - ky) * 0.55;
@@ -376,79 +472,107 @@ const AranhasAtelie = (() => {
     const uy = dty / dlen;
     const nx = -uy;
     const ny = ux;
-    const garra1x = fx + (ux * 2.8 + nx * 1.6);
-    const garra1y = fy + (uy * 2.8 + ny * 1.6);
-    const garra2x = fx + (ux * 2.8 - nx * 1.6);
-    const garra2y = fy + (uy * 2.8 - ny * 1.6);
+    const garra1x = fx + (ux * 3.0 + nx * 1.7);
+    const garra1y = fy + (uy * 3.0 + ny * 1.7);
+    const garra2x = fx + (ux * 3.0 - nx * 1.7);
+    const garra2y = fy + (uy * 3.0 - ny * 1.7);
 
     return (
       `<g class="pata-art" data-lado="${lado}" data-par="${par}" data-ox="${ox}" data-oy="${oy}" data-kx="${tx}" data-ky="${ty}" data-fx="${fx}" data-fy="${fy}">` +
-      `<path class="golias-cerdas-femur-l" d="${cerdasFemurLongas}" stroke="currentColor" stroke-width="1.1" opacity="0.76" stroke-linecap="round"/>` +
-      `<path class="golias-cerdas-femur-c" d="${cerdasFemurCurtas}" stroke="currentColor" stroke-width="1.25" opacity="0.9" stroke-linecap="round"/>` +
-      `<path class="golias-femur-borda" d="M${ox} ${oy} L${kx} ${ky} L${tx} ${ty}" stroke="currentColor" stroke-width="11.2" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path class="golias-femur-miolo" d="M${ox} ${oy} L${kx} ${ky} L${tx} ${ty}" stroke="var(--aranha-corpo)" stroke-width="6.0" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `<path class="golias-femur-fio" d="M${ox} ${oy} L${kx} ${ky}" stroke="var(--aranha-acento)" stroke-width="1.45" opacity="0.52" stroke-linecap="round"/>` +
-      `<path class="golias-patela-acento" d="M${p1x.toFixed(1)} ${p1y.toFixed(1)} L${tx} ${ty} L${p2x.toFixed(1)} ${p2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="4.2" stroke-linecap="round" opacity="0.94"/>` +
+      `<path class="golias-cerdas-femur-l" d="${cerdasFemurLongas}" stroke="#B87E56" stroke-width="1.1" opacity="0.54" stroke-linecap="round"/>` +
+      `<path class="golias-cerdas-femur-c" d="${cerdasFemurCurtas}" stroke="#6E442B" stroke-width="1.45" opacity="0.82" stroke-linecap="round"/>` +
+      `<path class="golias-femur-borda" d="M${ox} ${oy} L${kx} ${ky} L${tx} ${ty}" stroke="currentColor" stroke-width="13.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path class="golias-femur-miolo" d="M${ox} ${oy} L${kx} ${ky} L${tx} ${ty}" stroke="var(--aranha-corpo)" stroke-width="8.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<path class="golias-femur-fio" d="M${ox} ${oy} L${kx} ${ky}" stroke="#B87E56" stroke-width="1.8" opacity="0.48" stroke-linecap="round"/>` +
+      `<path class="golias-patela-acento" d="M${p1x.toFixed(1)} ${p1y.toFixed(1)} L${tx} ${ty} L${p2x.toFixed(1)} ${p2y.toFixed(1)}" stroke="#C88E64" stroke-width="4.6" stroke-linecap="round" opacity="0.72"/>` +
       `<g class="pata-distal" data-kx="${tx}" data-ky="${ty}">` +
-      `<path class="golias-cerdas-distal-l" d="${cerdasDistalLongas}" stroke="currentColor" stroke-width="1.05" opacity="0.76" stroke-linecap="round"/>` +
-      `<path class="golias-cerdas-distal-c" d="${cerdasDistalCurtas}" stroke="currentColor" stroke-width="1.2" opacity="0.88" stroke-linecap="round"/>` +
-      `<path class="golias-distal-borda" d="M${tx} ${ty} L${mx} ${my}" stroke="currentColor" stroke-width="8.2" stroke-linecap="round"/>` +
-      `<path class="golias-distal-miolo" d="M${tx} ${ty} L${mx} ${my}" stroke="var(--aranha-corpo)" stroke-width="4.0" stroke-linecap="round"/>` +
-      `<path class="golias-tarso-borda" d="M${mx} ${my} L${fx} ${fy}" stroke="currentColor" stroke-width="6.0" stroke-linecap="round"/>` +
-      `<path class="golias-tarso-acento" d="M${mx} ${my} L${fx} ${fy}" stroke="var(--aranha-acento)" stroke-width="3.0" stroke-linecap="round" opacity="0.78"/>` +
-      `<circle class="pata-junta-joelho" cx="${tx}" cy="${ty}" r="4.0" fill="currentColor" stroke="none"/>` +
-      `<circle class="pata-junta-tarso" cx="${mx}" cy="${my}" r="3.1" fill="currentColor" stroke="none"/>` +
-      `<circle class="pata-ponta-tarso" cx="${fx}" cy="${fy}" r="2.9" fill="currentColor" stroke="none"/>` +
-      `<path class="golias-garras" d="M${fx} ${fy} L${garra1x.toFixed(1)} ${garra1y.toFixed(1)} M${fx} ${fy} L${garra2x.toFixed(1)} ${garra2y.toFixed(1)}" stroke="var(--aranha-acento)" stroke-width="1.35" stroke-linecap="round"/>` +
+      `<path class="golias-cerdas-distal-l" d="${cerdasDistalLongas}" stroke="#B87E56" stroke-width="1.05" opacity="0.52" stroke-linecap="round"/>` +
+      `<path class="golias-cerdas-distal-c" d="${cerdasDistalCurtas}" stroke="#6E442B" stroke-width="1.3" opacity="0.80" stroke-linecap="round"/>` +
+      `<path class="golias-distal-borda" d="M${tx} ${ty} L${mx} ${my}" stroke="currentColor" stroke-width="9.6" stroke-linecap="round"/>` +
+      `<path class="golias-distal-miolo" d="M${tx} ${ty} L${mx} ${my}" stroke="var(--aranha-corpo)" stroke-width="5.6" stroke-linecap="round"/>` +
+      `<path class="golias-tarso-borda" d="M${mx} ${my} L${fx} ${fy}" stroke="currentColor" stroke-width="6.2" stroke-linecap="round"/>` +
+      `<path class="golias-tarso-acento" d="M${mx} ${my} L${fx} ${fy}" stroke="#B87E56" stroke-width="3.0" stroke-linecap="round" opacity="0.65"/>` +
+      `<circle class="pata-junta-joelho" cx="${tx}" cy="${ty}" r="3.6" fill="#6E442B" opacity="0.8" stroke="none"/>` +
+      `<circle class="pata-junta-tarso" cx="${mx}" cy="${my}" r="2.4" fill="#6E442B" opacity="0.7" stroke="none"/>` +
+      `<circle class="pata-ponta-tarso" cx="${fx}" cy="${fy}" r="2.0" fill="currentColor" opacity="0.75" stroke="none"/>` +
+      `<path class="golias-garras" d="M${fx} ${fy} L${garra1x.toFixed(1)} ${garra1y.toFixed(1)} M${fx} ${fy} L${garra2x.toFixed(1)} ${garra2y.toFixed(1)}" stroke="#C88E64" stroke-width="1.35" stroke-linecap="round" opacity="0.82"/>` +
       `</g></g>`
     );
   }
 
   function svgTarantulaGolias() {
-    // Coroa dupla de 48 cerdas radiais (veludo curto + tricobótrios longos) ao redor do abdômen
+    const gid = ++svgGradUid;
+    // Pelagem abdominal bem mais densa e aveludada inclinada para trás acompanhando o fluxo do corpo
     let cerdasAbdCurtas = "";
     let cerdasAbdLongas = "";
-    const totalAbd = 48;
+    let cerdasAbdDorsais = "";
+    const totalAbd = 112;
     for (let i = 0; i < totalAbd; i++) {
       const a = (i / totalAbd) * Math.PI * 2;
-      const sx = 90 + Math.cos(a) * 25;
-      const sy = 124 + Math.sin(a) * 30;
-      const desv = Math.sin(i * 2.7) * 0.14;
-      const compC = 3.2 + (i % 3) * 0.9;
-      cerdasAbdCurtas += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + Math.cos(a + desv) * compC).toFixed(1)} ${(sy + Math.sin(a + desv) * compC).toFixed(1)} `;
+      const sx = 90 + Math.cos(a) * 24.5;
+      const sy = 124 + Math.sin(a) * 29.5;
+      const dirX = Math.cos(a) * 0.72;
+      const dirY = Math.sin(a) * 0.72 + 0.55;
+      const dLen = Math.hypot(dirX, dirY) || 1;
+      const ux = dirX / dLen;
+      const uy = dirY / dLen;
+      const compC = 4.4 + (i % 3) * 1.1;
+      cerdasAbdCurtas += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + ux * compC).toFixed(1)} ${(sy + uy * compC).toFixed(1)} `;
       if (i % 2 === 0) {
-        const compL = 6.2 + (i % 4) * 0.95;
-        cerdasAbdLongas += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + Math.cos(a - desv) * compL).toFixed(1)} ${(sy + Math.sin(a - desv) * compL).toFixed(1)} `;
+        const compL = 6.6 + (i % 4) * 1.0;
+        cerdasAbdLongas += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + ux * compL).toFixed(1)} ${(sy + uy * compL).toFixed(1)} `;
+      }
+      if (i % 2 === 0) {
+        const ix = 90 + Math.cos(a) * (8 + (i % 6) * 2.6);
+        const iy = 124 + Math.sin(a) * (10 + (i % 6) * 3.1);
+        cerdasAbdDorsais += `M${ix.toFixed(1)} ${iy.toFixed(1)} L${(ix + ux * 4.2).toFixed(1)} ${(iy + uy * 4.2).toFixed(1)} `;
       }
     }
 
-    // Franja de 28 cerdas contornando a carapaça
+    // Franja superdensa da carapaça inclinada suavemente para fora/trás
     let cerdasCef = "";
-    const totalCef = 28;
+    let cerdasCefLongas = "";
+    const totalCef = 68;
     for (let i = 0; i < totalCef; i++) {
       const a = (i / totalCef) * Math.PI * 2;
-      const sx = 90 + Math.cos(a) * 20.5;
-      const sy = 74 + Math.sin(a) * 18.5;
-      const comp = 3.0 + (i % 2) * 1.4;
-      cerdasCef += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + Math.cos(a) * comp).toFixed(1)} ${(sy + Math.sin(a) * comp).toFixed(1)} `;
+      const sx = 90 + Math.cos(a) * 20;
+      const sy = 74 + Math.sin(a) * 18;
+      const dx = Math.cos(a) * 0.85;
+      const dy = Math.sin(a) * 0.85 + 0.35;
+      const dl = Math.hypot(dx, dy) || 1;
+      const comp = 3.8 + (i % 2) * 1.4;
+      cerdasCef += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + (dx / dl) * comp).toFixed(1)} ${(sy + (dy / dl) * comp).toFixed(1)} `;
+      if (i % 2 === 0) {
+        const compL = 5.6 + (i % 3) * 0.9;
+        cerdasCefLongas += `M${sx.toFixed(1)} ${sy.toFixed(1)} L${(sx + (dx / dl) * compL).toFixed(1)} ${(sy + (dy / dl) * compL).toFixed(1)} `;
+      }
     }
 
-    // Cerdas em 2 camadas nos pedipalpos gigantes
+    // Cerdas bem densas nos pedipalpos
     const palpoEsq = [[79, 59], [66, 44], [61, 27], [65, 14]];
     const palpoDir = [[101, 59], [114, 44], [119, 27], [115, 14]];
     const cerdasPalpos =
-      gerarCerdasPolilinha(palpoEsq, 2.5, 4.6, 3.6, 0.52, 2) +
-      gerarCerdasPolilinha(palpoDir, 2.5, 4.6, 3.6, 0.52, 3);
+      gerarCerdasPolilinha(palpoEsq, 4.2, 6.2, 2.2, 0.88, 2) +
+      gerarCerdasPolilinha(palpoDir, 4.2, 6.2, 2.2, 0.88, 3);
+    const cerdasPalposLongas =
+      gerarCerdasPolilinha(palpoEsq, 6.0, 8.2, 3.8, 0.98, 8) +
+      gerarCerdasPolilinha(palpoDir, 6.0, 8.2, 3.8, 0.98, 9);
 
-    // Micro-cerdas nas fiandeiras traseiras
     const fiandEsq = [[81, 151], [75, 163], [71, 174]];
     const fiandDir = [[99, 151], [105, 163], [109, 174]];
     const cerdasFiand =
-      gerarCerdasPolilinha(fiandEsq, 1.8, 2.8, 4.2, 0.45, 4) +
-      gerarCerdasPolilinha(fiandDir, 1.8, 2.8, 4.2, 0.45, 5);
+      gerarCerdasPolilinha(fiandEsq, 2.0, 3.2, 3.4, 0.85, 4) +
+      gerarCerdasPolilinha(fiandDir, 2.0, 3.2, 3.4, 0.85, 5);
 
     return `
       <svg viewBox="0 0 180 180" class="aranha-svg especie-tarantula-golias" aria-hidden="true">
+        <defs>
+          <radialGradient id="golias-vol-${gid}" cx="38%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#3a2824"/>
+            <stop offset="55%" stop-color="var(--aranha-corpo)"/>
+            <stop offset="100%" stop-color="#080c1c"/>
+          </radialGradient>
+        </defs>
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
           ${pataTarantulaGolias(-1, 0, [[73, 64], [52, 48], [34, 34], [21, 18], [14, 6]])}
           ${pataTarantulaGolias(1, 0, [[107, 64], [128, 48], [146, 34], [159, 18], [166, 6]])}
@@ -461,61 +585,65 @@ const AranhasAtelie = (() => {
         </g>
 
         <g class="aranha-palpos" style="transform-origin:90px 59px" fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="${cerdasPalpos}" stroke="currentColor" stroke-width="1.05" opacity="0.85"/>
-          <path d="M79 59 L66 44 L61 27 L65 14" stroke="currentColor" stroke-width="7.6"/>
-          <path d="M79 59 L66 44 L61 27" stroke="var(--aranha-corpo)" stroke-width="3.8"/>
-          <path d="M70 48 L64 38 M62 30 L63 22" stroke="var(--aranha-acento)" stroke-width="2.8" opacity="0.9"/>
-          <circle cx="65" cy="14" r="2.6" fill="currentColor" stroke="none"/>
-          <path d="M101 59 L114 44 L119 27 L115 14" stroke="currentColor" stroke-width="7.6"/>
-          <path d="M101 59 L114 44 L119 27" stroke="var(--aranha-corpo)" stroke-width="3.8"/>
-          <path d="M110 48 L116 38 M118 30 L117 22" stroke="var(--aranha-acento)" stroke-width="2.8" opacity="0.9"/>
-          <circle cx="115" cy="14" r="2.6" fill="currentColor" stroke="none"/>
+          <path d="${cerdasPalposLongas}" stroke="#B87E56" stroke-width="1.0" opacity="0.50"/>
+          <path d="${cerdasPalpos}" stroke="#6E442B" stroke-width="1.25" opacity="0.80"/>
+          <path d="M79 59 L66 44 L61 27 L65 14" stroke="currentColor" stroke-width="8.8"/>
+          <path d="M79 59 L66 44 L61 27" stroke="var(--aranha-corpo)" stroke-width="5.0"/>
+          <path d="M70 48 L64 38 M62 30 L63 22" stroke="#C88E64" stroke-width="2.6" opacity="0.72"/>
+          <circle cx="65" cy="14" r="2.6" fill="currentColor" opacity="0.8" stroke="none"/>
+          <path d="M101 59 L114 44 L119 27 L115 14" stroke="currentColor" stroke-width="8.8"/>
+          <path d="M101 59 L114 44 L119 27" stroke="var(--aranha-corpo)" stroke-width="5.0"/>
+          <path d="M110 48 L116 38 M118 30 L117 22" stroke="#C88E64" stroke-width="2.6" opacity="0.72"/>
+          <circle cx="115" cy="14" r="2.6" fill="currentColor" opacity="0.8" stroke="none"/>
         </g>
 
         <g class="aranha-abdomen" style="transform-origin:90px 94px">
-          <path d="${cerdasAbdLongas}" fill="none" stroke="currentColor" stroke-width="0.95" stroke-linecap="round" opacity="0.72"/>
-          <path d="${cerdasAbdCurtas}" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.88"/>
-          <ellipse cx="90" cy="124" rx="25.5" ry="30.5" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="3.0"/>
-          <ellipse cx="90" cy="126" rx="18" ry="21" fill="var(--aranha-acento)" fill-opacity="0.18" stroke="var(--aranha-acento)" stroke-width="1.25" stroke-dasharray="2.4 2.4"/>
-          <path d="M78 110 Q90 104 102 110 M74 119 Q90 113 106 119 M74 128 Q90 122 106 128 M77 137 Q90 132 103 137 M82 145 Q90 141 98 145" fill="none" stroke="var(--aranha-acento)" stroke-width="1.65" stroke-linecap="round" opacity="0.78"/>
-          <path d="M77 104 L73 111 M103 104 L107 111 M71 117 L67 125 M109 117 L113 125 M73 133 L69 140 M107 133 L111 140 M84 115 L82 120 M96 115 L98 120 M85 130 L83 135 M95 130 L97 135" stroke="currentColor" stroke-width="0.95" stroke-linecap="round" opacity="0.56"/>
+          <path d="${cerdasAbdLongas}" fill="none" stroke="#B87E56" stroke-width="1.05" stroke-linecap="round" opacity="0.52"/>
+          <path d="${cerdasAbdCurtas}" fill="none" stroke="#6E442B" stroke-width="1.35" stroke-linecap="round" opacity="0.82"/>
+          <ellipse cx="90" cy="124" rx="25.5" ry="30.5" fill="url(#golias-vol-${gid})" stroke="currentColor" stroke-width="2.5"/>
+          <path d="${cerdasAbdDorsais}" fill="none" stroke="#B87E56" stroke-width="0.95" stroke-linecap="round" opacity="0.45"/>
+          <ellipse cx="90" cy="126" rx="18" ry="21" fill="#B87E56" fill-opacity="0.14" stroke="#B87E56" stroke-width="1.0" stroke-dasharray="2.4 2.4" opacity="0.65"/>
+          <path d="M78 110 Q90 104 102 110 M74 119 Q90 113 106 119 M74 128 Q90 122 106 128 M77 137 Q90 132 103 137 M82 145 Q90 141 98 145" fill="none" stroke="#C88E64" stroke-width="1.35" stroke-linecap="round" opacity="0.58"/>
+          <ellipse cx="83" cy="112" rx="6.5" ry="9.5" fill="#FFFFFF" opacity="0.06"></ellipse>
           <g fill="none" stroke="currentColor" stroke-linecap="round">
-            <path d="${cerdasFiand}" stroke="currentColor" stroke-width="0.85" opacity="0.76"/>
-            <path d="M81 151 L75 163 L71 174" stroke-width="4.0"/>
-            <path d="M81 151 L75 163" stroke="var(--aranha-acento)" stroke-width="1.7" opacity="0.8"/>
-            <path d="M99 151 L105 163 L109 174" stroke-width="4.0"/>
-            <path d="M99 151 L105 163" stroke="var(--aranha-acento)" stroke-width="1.7" opacity="0.8"/>
+            <path d="${cerdasFiand}" stroke="#6E442B" stroke-width="0.95" opacity="0.76"/>
+            <path d="M81 151 L75 163 L71 174" stroke-width="3.8"/>
+            <path d="M81 151 L75 163" stroke="#C88E64" stroke-width="1.6" opacity="0.7"/>
+            <path d="M99 151 L105 163 L109 174" stroke-width="3.8"/>
+            <path d="M99 151 L105 163" stroke="#C88E64" stroke-width="1.6" opacity="0.7"/>
           </g>
         </g>
 
         <g class="aranha-cefalotorax" style="transform-origin:90px 76px">
-          <path d="${cerdasCef}" fill="none" stroke="currentColor" stroke-width="1.0" stroke-linecap="round" opacity="0.76"/>
+          <path d="${cerdasCefLongas}" fill="none" stroke="#B87E56" stroke-width="1.0" stroke-linecap="round" opacity="0.48"/>
+          <path d="${cerdasCef}" fill="none" stroke="#6E442B" stroke-width="1.2" stroke-linecap="round" opacity="0.80"/>
           <!-- Quelíceras articuladas que se abrem no bote e na postura defensiva -->
           <g class="golias-quelicera-esq" style="transform-origin:85px 57px">
-            <path d="M81 58 L79.5 44 Q84.5 40 88.8 45 L88.8 58 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>
-            <path d="M80 49 L77 46 M80 53 L76.5 51" stroke="currentColor" stroke-width="0.95" stroke-linecap="round" opacity="0.8"/>
-            <path d="M83.5 43 Q85.5 37 88 35.5" fill="none" stroke="var(--aranha-acento)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M81 58 L79.5 44 Q84.5 40 88.8 45 L88.8 58 Z" fill="url(#golias-vol-${gid})" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round"/>
+            <path d="M80 49 L77 46 M80 53 L76.5 51" stroke="#B87E56" stroke-width="0.9" stroke-linecap="round" opacity="0.6"/>
+            <path d="M83.5 43 Q85.5 37 88 35.5" fill="none" stroke="#C88E64" stroke-width="1.9" stroke-linecap="round"/>
           </g>
           <g class="golias-quelicera-dir" style="transform-origin:95px 57px">
-            <path d="M99 58 L100.5 44 Q95.5 40 91.2 45 L91.2 58 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/>
-            <path d="M100 49 L103 46 M100 53 L103.5 51" stroke="currentColor" stroke-width="0.95" stroke-linecap="round" opacity="0.8"/>
-            <path d="M96.5 43 Q94.5 37 92 35.5" fill="none" stroke="var(--aranha-acento)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M99 58 L100.5 44 Q95.5 40 91.2 45 L91.2 58 Z" fill="url(#golias-vol-${gid})" stroke="currentColor" stroke-width="2.0" stroke-linejoin="round"/>
+            <path d="M100 49 L103 46 M100 53 L103.5 51" stroke="#B87E56" stroke-width="0.9" stroke-linecap="round" opacity="0.6"/>
+            <path d="M96.5 43 Q94.5 37 92 35.5" fill="none" stroke="#C88E64" stroke-width="1.9" stroke-linecap="round"/>
           </g>
 
-          <ellipse cx="90" cy="74" rx="21" ry="19" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.9"/>
-          <path d="M77 67 Q90 61 103 67" fill="none" stroke="currentColor" stroke-width="1.15" opacity="0.45"/>
-          <path d="M84 76 Q90 80 96 76" fill="none" stroke="var(--aranha-acento)" stroke-width="2.8" stroke-linecap="round"/>
-          <path d="M90 75.5 L75 63 M90 75.5 L105 63 M90 75.5 L72 72 M90 75.5 L108 72 M90 75.5 L73 82 M90 75.5 L107 82 M90 75.5 L80 89 M90 75.5 L100 89" fill="none" stroke="var(--aranha-acento)" stroke-width="1.35" stroke-linecap="round" opacity="0.64"/>
+          <ellipse cx="90" cy="74" rx="21" ry="19" fill="url(#golias-vol-${gid})" stroke="currentColor" stroke-width="2.4"/>
+          <path d="M77 67 Q90 61 103 67" fill="none" stroke="currentColor" stroke-width="1.0" opacity="0.38"/>
+          <path d="M84 76 Q90 80 96 76" fill="none" stroke="#C88E64" stroke-width="2.3" stroke-linecap="round" opacity="0.8"/>
+          <path d="M90 75.5 L75 63 M90 75.5 L105 63 M90 75.5 L72 72 M90 75.5 L108 72 M90 75.5 L73 82 M90 75.5 L107 82 M90 75.5 L80 89 M90 75.5 L100 89" fill="none" stroke="#C88E64" stroke-width="1.1" stroke-linecap="round" opacity="0.45"/>
+          <ellipse cx="84" cy="68" rx="5.5" ry="4.0" fill="#FFFFFF" opacity="0.07"></ellipse>
           <g class="aranha-olhos-vivos" style="transform-origin:90px 59px">
-            <ellipse cx="90" cy="59.5" rx="6.2" ry="3.3" fill="currentColor" fill-opacity="0.28"/>
+            <ellipse cx="90" cy="59.5" rx="6.2" ry="3.3" fill="currentColor" fill-opacity="0.24"/>
             <circle cx="87.8" cy="58.6" r="1.45" fill="currentColor"/>
             <circle cx="92.2" cy="58.6" r="1.45" fill="currentColor"/>
             <circle cx="85.2" cy="59.8" r="1.05" fill="currentColor" opacity="0.88"/>
             <circle cx="94.8" cy="59.8" r="1.05" fill="currentColor" opacity="0.88"/>
             <circle cx="86.8" cy="61.0" r="0.85" fill="currentColor" opacity="0.8"/>
             <circle cx="93.2" cy="61.0" r="0.85" fill="currentColor" opacity="0.8"/>
-            <circle cx="88.3" cy="58.1" r="0.55" fill="var(--aranha-brilho-olho)"/>
-            <circle cx="92.7" cy="58.1" r="0.55" fill="var(--aranha-brilho-olho)"/>
+            <circle cx="88.3" cy="58.1" r="0.55" fill="#FFFFFF"/>
+            <circle cx="92.7" cy="58.1" r="0.55" fill="#FFFFFF"/>
           </g>
         </g>
       </svg>
@@ -523,38 +651,53 @@ const AranhasAtelie = (() => {
   }
 
   function svgTecelaCanto() {
+    // Argiope distinta da Ñanduobyeté: abdômen alongado/recortado prata-amarelo pálido com faixas escuras,
+    // cefalotórax prateado e pares de pernas agrupados em postura "X" (I+II próximos à frente, III+IV próximos atrás)
+    const gid = ++svgGradUid;
     return `
       <svg viewBox="0 0 120 120" class="aranha-svg especie-tecela-canto" aria-hidden="true">
+        <defs>
+          <radialGradient id="argiope-abd-${gid}" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#FAF6DC"/>
+            <stop offset="52%" stop-color="#E6DFB5"/>
+            <stop offset="100%" stop-color="#A8A17B"/>
+          </radialGradient>
+          <radialGradient id="argiope-cefa-${gid}" cx="38%" cy="30%" r="68%">
+            <stop offset="0%" stop-color="#F1F5F9"/>
+            <stop offset="58%" stop-color="#C7D0DC"/>
+            <stop offset="100%" stop-color="#6E7989"/>
+          </radialGradient>
+        </defs>
         <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-          ${pata(-1, 0, 53, 45, `<path d="M53 45 L33 26 L18 11 L10 3" stroke-width="2.2"/><path d="M40 33 L35 28 M26 19 L21 14" stroke="var(--aranha-acento)" stroke-width="2.7"/>`)}
-          ${pata(1, 0, 67, 45, `<path d="M67 45 L87 26 L102 11 L110 3" stroke-width="2.2"/><path d="M80 33 L85 28 M94 19 L99 14" stroke="var(--aranha-acento)" stroke-width="2.7"/>`)}
-          ${pata(-1, 1, 52, 49, `<path d="M52 49 L27 36 L11 23 L4 14" stroke-width="2.1"/><path d="M36 41 L30 37 M19 29 L14 25" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
-          ${pata(1, 1, 68, 49, `<path d="M68 49 L93 36 L109 23 L116 14" stroke-width="2.1"/><path d="M84 41 L90 37 M101 29 L106 25" stroke="var(--aranha-acento)" stroke-width="2.6"/>`)}
-          ${pata(-1, 2, 52, 55, `<path d="M52 55 L28 65 L14 79 L6 90" stroke-width="2.0"/><path d="M36 62 L30 65 M20 73 L15 78" stroke="var(--aranha-acento)" stroke-width="2.5"/>`)}
-          ${pata(1, 2, 68, 55, `<path d="M68 55 L92 65 L106 79 L114 90" stroke-width="2.0"/><path d="M84 62 L90 65 M100 73 L105 78" stroke="var(--aranha-acento)" stroke-width="2.5"/>`)}
-          ${pata(-1, 3, 53, 59, `<path d="M53 59 L34 81 L22 101 L15 116" stroke-width="2.2"/><path d="M40 74 L36 79 M28 91 L24 97" stroke="var(--aranha-acento)" stroke-width="2.7"/>`)}
-          ${pata(1, 3, 67, 59, `<path d="M67 59 L86 81 L98 101 L105 116" stroke-width="2.2"/><path d="M80 74 L84 79 M92 91 L96 97" stroke="var(--aranha-acento)" stroke-width="2.7"/>`)}
+          <!-- Postura em "X": I+II próximos à frente, III+IV próximos atrás -->
+          ${pata(-1, 0, 53, 44, `<path d="M53 44 L34 25 L20 11 L13 3" stroke-width="2.0"/><path d="M40 32 L35 27" stroke="var(--aranha-acento)" stroke-width="2.2"/>`)}
+          ${pata(1, 0, 67, 44, `<path d="M67 44 L86 25 L100 11 L107 3" stroke-width="2.0"/><path d="M80 32 L85 27" stroke="var(--aranha-acento)" stroke-width="2.2"/>`)}
+          ${pata(-1, 1, 52, 48, `<path d="M52 48 L29 31 L14 19 L6 11" stroke-width="1.9"/><path d="M36 37 L30 32" stroke="var(--aranha-acento)" stroke-width="2.1"/>`)}
+          ${pata(1, 1, 68, 48, `<path d="M68 48 L91 31 L106 19 L114 11" stroke-width="1.9"/><path d="M84 37 L90 32" stroke="var(--aranha-acento)" stroke-width="2.1"/>`)}
+          ${pata(-1, 2, 52, 55, `<path d="M52 55 L31 74 L17 92 L9 105" stroke-width="1.85"/><path d="M36 69 L30 75" stroke="var(--aranha-acento)" stroke-width="2.0"/>`)}
+          ${pata(1, 2, 68, 55, `<path d="M68 55 L89 74 L103 92 L111 105" stroke-width="1.85"/><path d="M84 69 L90 75" stroke="var(--aranha-acento)" stroke-width="2.0"/>`)}
+          ${pata(-1, 3, 53, 59, `<path d="M53 59 L36 81 L25 101 L18 116" stroke-width="2.0"/><path d="M40 75 L36 81" stroke="var(--aranha-acento)" stroke-width="2.2"/>`)}
+          ${pata(1, 3, 67, 59, `<path d="M67 59 L84 81 L95 101 L102 116" stroke-width="2.0"/><path d="M80 75 L84 81" stroke="var(--aranha-acento)" stroke-width="2.2"/>`)}
         </g>
-        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-          <path d="M56 39 L52 30 L55 25"></path>
-          <path d="M64 39 L68 30 L65 25"></path>
+        <g class="aranha-palpos" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <path d="M56 39 L52.5 31 L55 26"></path>
+          <path d="M64 39 L67.5 31 L65 26"></path>
         </g>
         <g class="aranha-abdomen">
-          <path d="M60 56 C71 58 77 66 74 75 C77 83 72 94 60 105 C48 94 43 83 46 75 C43 66 49 58 60 56 Z" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"></path>
-          <path d="M49 67 Q60 63 71 67 M47 76 Q60 72 73 76 M50 86 Q60 82 70 86 M54 94 Q60 91 66 94" fill="none" stroke="var(--aranha-acento)" stroke-width="2" stroke-linecap="round"></path>
-          <polygon points="60,64 65,75 60,86 55,75" fill="var(--aranha-acento)" fill-opacity="0.34" stroke="currentColor" stroke-width="1.2"></polygon>
-          <circle cx="52" cy="75" r="1.35" fill="currentColor"></circle>
-          <circle cx="68" cy="75" r="1.35" fill="currentColor"></circle>
-          <path d="M58 105 L57 109 M62 105 L63 109" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path>
+          <!-- Abdômen recortado/lobado típico da Argiope em prata/amarelo-pálido -->
+          <path d="M60 55 L69 60 L74 68 L70 76 L73 84 L67 95 L60 108 L53 95 L47 84 L50 76 L46 68 L51 60 Z" fill="url(#argiope-abd-${gid})" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"></path>
+          <path d="M50 67 Q60 64.5 70 67 M50.5 76 Q60 73.5 69.5 76 M49.5 85 Q60 82.5 70.5 85 M54 94 Q60 92 66 94" fill="none" stroke="#18233C" stroke-width="2.0" stroke-linecap="round" opacity="0.88"></path>
+          <ellipse cx="56.5" cy="64" rx="2.5" ry="5" fill="#FFFFFF" opacity="0.32"></ellipse>
+          <path d="M58.5 108 L57.5 111 M61.5 108 L62.5 111" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"></path>
         </g>
         <g class="aranha-cefalotorax">
-          <ellipse cx="60" cy="47" rx="8.5" ry="9.5" fill="var(--aranha-corpo)" stroke="currentColor" stroke-width="2"></ellipse>
-          <path d="M55 47 Q60 51 65 47" fill="none" stroke="var(--aranha-acento)" stroke-width="1.6" stroke-linecap="round"></path>
+          <ellipse cx="60" cy="47" rx="8.0" ry="9.2" fill="url(#argiope-cefa-${gid})" stroke="currentColor" stroke-width="1.5"></ellipse>
+          <ellipse cx="57.8" cy="44" rx="2.3" ry="3.6" fill="#FFFFFF" opacity="0.3"></ellipse>
           <g class="aranha-olhos-vivos">
-            <circle cx="57.2" cy="40" r="1.45" fill="currentColor"></circle>
-            <circle cx="62.8" cy="40" r="1.45" fill="currentColor"></circle>
-            <circle cx="54.2" cy="41.8" r="1" fill="currentColor" opacity="0.82"></circle>
-            <circle cx="65.8" cy="41.8" r="1" fill="currentColor" opacity="0.82"></circle>
+            <circle cx="57.2" cy="40" r="1.35" fill="#0F172A"></circle>
+            <circle cx="62.8" cy="40" r="1.35" fill="#0F172A"></circle>
+            <circle cx="54.2" cy="41.8" r="0.95" fill="#0F172A" opacity="0.8"></circle>
+            <circle cx="65.8" cy="41.8" r="0.95" fill="#0F172A" opacity="0.8"></circle>
           </g>
         </g>
       </svg>
@@ -567,10 +710,11 @@ const AranhasAtelie = (() => {
       nome: "Ñanduobyeté (Tecelã Oficial)",
       raridade: "comum",
       pesoSorteio: 1.45,
-      tamanho: 54,
-      velocidadeBase: 72,
+      tamanho: 75,
+      velocidadeBase: 82,
       fatorPassada: 0.19,
       ampPata: 10.5,
+      curiosaCursor: true,
       estiloCaca: "nandu_laco",
       presasAlvo: ["mosca", "mosquito"],
       comportamentosPausa: ["banho_completo", "soneca_espreguica", "grooming", "probing", "ancorar_seda"],
@@ -582,8 +726,8 @@ const AranhasAtelie = (() => {
       nome: "Papa-Moscas Curiosa",
       raridade: "comum",
       pesoSorteio: 1.35,
-      tamanho: 40,
-      velocidadeBase: 98,
+      tamanho: 55,
+      velocidadeBase: 130,
       fatorPassada: 0.27,
       ampPata: 11.5,
       curiosaCursor: true,
@@ -594,51 +738,54 @@ const AranhasAtelie = (() => {
       gerarSvg: svgPapaMoscas
     },
     {
-      id: "tecela_renda",
-      nome: "Tecelã-de-Renda",
+      id: "aranha_joro",
+      nome: "Aranha-Joro (Trichonephila clavata)",
       raridade: "incomum",
-      pesoSorteio: 0.82,
-      tamanho: 62,
-      velocidadeBase: 52,
-      fatorPassada: 0.14,
-      ampPata: 9.2,
+      pesoSorteio: 0.85,
+      tamanho: 94,
+      velocidadeBase: 45,
+      fatorPassada: 0.13,
+      ampPata: 9.8,
       rastroSeda: true,
+      sedaDourada: true,
+      timidaCongela: true,
       podeCamuflarGalhinho: true,
-      estiloCaca: "renda_arremesso",
+      estiloCaca: "joro_seda_dourada",
       presasAlvo: ["mosquito", "mosca"],
-      comportamentosPausa: ["banho_completo", "ancorar_seda", "probing", "grooming"],
+      comportamentosPausa: ["banho_completo", "ancorar_seda", "beliscar_teia", "probing"],
       movimentos: ["patrulha_borda", "contorno_card", "travessia_curva", "rapel_fio"],
-      gerarSvg: svgTecelaRenda
+      gerarSvg: svgAranhaJoro
     },
     {
-      id: "caranguejo",
-      nome: "Aranha-Caranguejo",
+      id: "aranha_pavao",
+      nome: "Aranha-Pavão (Maratus volans)",
       raridade: "incomum",
-      pesoSorteio: 0.78,
-      tamanho: 44,
-      velocidadeBase: 64,
-      fatorPassada: 0.2,
-      ampPata: 11,
-      podeCamuflarGalhinho: true,
-      estiloCaca: "caranguejo_abraco",
+      pesoSorteio: 0.82,
+      tamanho: 47,
+      velocidadeBase: 115,
+      fatorPassada: 0.28,
+      ampPata: 11.2,
+      curiosaCursor: true,
+      dancaPavao: true,
+      estiloCaca: "papa_salto",
       presasAlvo: ["mosca", "mosquito"],
-      comportamentosPausa: ["soneca_espreguica", "probing", "grooming"],
-      movimentos: ["lateral_caranguejo", "contorno_card", "espiadinha", "patrulha_borda"],
-      gerarSvg: svgCaranguejo
+      comportamentosPausa: ["danca_pavao", "danca_pavao", "curiosa", "grooming", "probing"],
+      movimentos: ["saltinhos", "saltinhos", "danca_pavao", "patrulha_borda", "contorno_card", "espiadinha"],
+      gerarSvg: svgAranhaPavao
     },
     {
       id: "filhote",
       nome: "Filhote Tecelão",
       raridade: "incomum",
       pesoSorteio: 0.72,
-      tamanho: 30,
-      velocidadeBase: 60,
-      fatorPassada: 0.24,
+      tamanho: 41,
+      velocidadeBase: 68,
+      fatorPassada: 0.26,
       ampPata: 10,
       estiloCaca: "filhote_curioso",
       presasAlvo: ["mosquito", "mosca"],
-      comportamentosPausa: ["probing"],
-      movimentos: ["ballooning", "rapel_fio"],
+      comportamentosPausa: ["probing", "grooming"],
+      movimentos: ["ballooning", "rapel_fio", "patrulha_borda"],
       gerarSvg: svgFilhote
     },
     {
@@ -646,9 +793,9 @@ const AranhasAtelie = (() => {
       nome: "Tarântula Golias (Comedora-de-Pássaros)",
       raridade: "lendaria",
       pesoSorteio: 0.14,
-      tamanho: 146,
-      velocidadeBase: 36,
-      fatorPassada: 0.095,
+      tamanho: 201,
+      velocidadeBase: 26,
+      fatorPassada: 0.085,
       ampPata: 8.2,
       posturaDefensiva: true,
       estiloCaca: "golias_emboscada",
@@ -662,8 +809,8 @@ const AranhasAtelie = (() => {
       nome: "Aranha Tecelã (Guardiã das Teias de Canto)",
       raridade: "comum",
       pesoSorteio: 1.35,
-      tamanho: 58,
-      velocidadeBase: 56,
+      tamanho: 81,
+      velocidadeBase: 54,
       fatorPassada: 0.15,
       ampPata: 9.6,
       guardiaTeia: true,
@@ -929,7 +1076,7 @@ const AranhasAtelie = (() => {
       id: "mosca",
       nome: "Mosca Doméstica",
       porte: "pequeno",
-      tamanho: 26,
+      tamanho: 30,
       velocidadeBase: 145,
       voadora: true,
       gerarSvg: svgMosca
@@ -938,7 +1085,7 @@ const AranhasAtelie = (() => {
       id: "mosquito",
       nome: "Mosquito",
       porte: "pequeno",
-      tamanho: 28,
+      tamanho: 32,
       velocidadeBase: 112,
       voadora: true,
       gerarSvg: svgMosquito
@@ -947,7 +1094,7 @@ const AranhasAtelie = (() => {
       id: "barata",
       nome: "Barata",
       porte: "medio",
-      tamanho: 54,
+      tamanho: 62,
       velocidadeBase: 92,
       voadora: false,
       gerarSvg: svgBarata
@@ -956,7 +1103,7 @@ const AranhasAtelie = (() => {
       id: "lagartinho",
       nome: "Lagartinho",
       porte: "gigante",
-      tamanho: 142,
+      tamanho: 163,
       velocidadeBase: 68,
       voadora: false,
       gerarSvg: svgLagartinho
@@ -965,7 +1112,7 @@ const AranhasAtelie = (() => {
       id: "lagarta",
       nome: "Lagarta Gigante",
       porte: "gigante",
-      tamanho: 132,
+      tamanho: 152,
       velocidadeBase: 36,
       voadora: false,
       gerarSvg: svgLagarta
@@ -981,17 +1128,313 @@ const AranhasAtelie = (() => {
   let modoAtual = "discreto";
   let reagirCursor = true;
   let timerProxima = null;
+  let timerProximaTeia = null;
+  let proximaTeiaPermitidaEm = 0;
   let rafId = null;
   let ultimoFrameTs = 0;
   let ultimaEspecieId = null;
   let ultimoMovimento = null;
   let contadorInstancia = 0;
-  let cursorAtual = { x: -9999, y: -9999, ativo: false, ultimoMovX: -9999, ultimoMovY: -9999, paradoTempo: 0 };
+  let cursorAtual = { x: -9999, y: -9999, vx: 0, vy: 0, speed: 0, lastTs: 0, ativo: false, ultimoMovX: -9999, ultimoMovY: -9999, paradoTempo: 0 };
   let scrollImpulso = 0;
+
+  const MAX_TEIAS_SIMULTANEAS = 2;
+  const TEIA_COOLDOWN_MIN_MS = 60 * 1000;
+  const TEIA_COOLDOWN_MAX_MS = 5 * 60 * 1000;
 
   const ativas = [];
   const presasAtivas = [];
   const efeitosSolo = [];
+  const teiasCantoPersistentes = []; // Teias tecidas nos cantos que permanecem após a aranha sair
+
+  function contarTeiasAtivas() {
+    let total = teiasCantoPersistentes.length;
+    for (let i = 0; i < ativas.length; i++) {
+      const a = ativas[i];
+      if (a && a.estado && a.estado.tipo === "repouso_teia_canto" && a.estado.temTeiaCanto && !a.estado._teiaPersistenteRef) {
+        total++;
+      }
+    }
+    return total;
+  }
+
+  function obterCantosOcupados() {
+    const ocupados = new Set();
+    for (let i = 0; i < teiasCantoPersistentes.length; i++) {
+      if (teiasCantoPersistentes[i]?.canto) ocupados.add(teiasCantoPersistentes[i].canto);
+    }
+    for (let i = 0; i < ativas.length; i++) {
+      const st = ativas[i]?.estado;
+      if (st && st.tipo === "repouso_teia_canto" && st.temTeiaCanto && st.canto) {
+        ocupados.add(st.canto);
+      }
+    }
+    return ocupados;
+  }
+
+  function podeCriarNovaTeia(ignorarCooldown = false) {
+    if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) return false;
+    if (!ignorarCooldown && Date.now() < proximaTeiaPermitidaEm) return false;
+    return true;
+  }
+
+  function cancelarAgendamentoTeia() {
+    if (timerProximaTeia) {
+      clearTimeout(timerProximaTeia);
+      timerProximaTeia = null;
+    }
+  }
+
+  function agendarProximaTeia(manterHorarioAtual = false) {
+    cancelarAgendamentoTeia();
+    if (modoAtual === "desligado" || animacoesReduzidasAtivas()) return;
+
+    const agora = Date.now();
+    if (!manterHorarioAtual || proximaTeiaPermitidaEm <= agora) {
+      proximaTeiaPermitidaEm = agora + Math.round(rand(TEIA_COOLDOWN_MIN_MS, TEIA_COOLDOWN_MAX_MS));
+    }
+
+    const espera = Math.max(1000, proximaTeiaPermitidaEm - agora);
+    timerProximaTeia = setTimeout(() => {
+      timerProximaTeia = null;
+      if (!document.hidden && modoAtual !== "desligado" && !animacoesReduzidasAtivas()) {
+        if (contarTeiasAtivas() < MAX_TEIAS_SIMULTANEAS) {
+          if (emZonaDeFocoProtegida()) {
+            proximaTeiaPermitidaEm = Date.now() + Math.round(rand(8000, 15000));
+            agendarProximaTeia(true);
+            return;
+          }
+          const sp = gerarAranha("tecela_canto", "repouso_teia_canto", false);
+          if (!sp) {
+            proximaTeiaPermitidaEm = Date.now() + Math.round(rand(8000, 15000));
+            agendarProximaTeia(true);
+            return;
+          }
+          return;
+        }
+      }
+      agendarProximaTeia(false);
+    }, espera);
+  }
+
+  function marcarTeiaCriada() {
+    proximaTeiaPermitidaEm = Date.now() + Math.round(rand(TEIA_COOLDOWN_MIN_MS, TEIA_COOLDOWN_MAX_MS));
+    if (modoAtual !== "desligado" && !animacoesReduzidasAtivas() && !document.hidden) {
+      agendarProximaTeia(true);
+    }
+  }
+
+  function removerTeiaPersistente(web) {
+    if (!web) return;
+    if (web.svg && web.svg.parentNode) web.svg.parentNode.removeChild(web.svg);
+    const idx = teiasCantoPersistentes.indexOf(web);
+    if (idx !== -1) teiasCantoPersistentes.splice(idx, 1);
+  }
+
+  function registrarTeiaPersistente(inst, st) {
+    if (!inst || !inst.fioSvg || !inst.fioPath || !st.teiaPropria || st._teiaPersistenteRef) return st._teiaPersistenteRef;
+    // Substitui teia antiga no mesmo canto se já existir
+    for (let i = teiasCantoPersistentes.length - 1; i >= 0; i--) {
+      if (teiasCantoPersistentes[i].canto === st.canto) {
+        removerTeiaPersistente(teiasCantoPersistentes[i]);
+      }
+    }
+    // Mantém no máximo 2 teias persistentes simultâneas para não poluir a tela
+    while (teiasCantoPersistentes.length >= MAX_TEIAS_SIMULTANEAS) {
+      removerTeiaPersistente(teiasCantoPersistentes[0]);
+    }
+    const web = {
+      canto: st.canto,
+      vx: st.vx,
+      vy: st.vy,
+      px: st.px,
+      py: st.py,
+      raioTeia: st.raioTeia,
+      anguloRepouso: st.anguloRepouso,
+      svg: inst.fioSvg,
+      path: inst.fioPath,
+      estabPath: inst.estabPath,
+      progressoSeda: 1,
+      webVibAmp: 0,
+      webVibVel: 0,
+      tempo: 0,
+      presaPresa: null,
+      dona: null,
+      consumindo: false,
+      _lastD: "",
+      _lastEstabD: ""
+    };
+    st._teiaPersistenteRef = web;
+    teiasCantoPersistentes.push(web);
+    return web;
+  }
+
+  function renderizarTeiaPersistente(web, dt) {
+    if (!web || !web.path) return;
+    web.tempo += dt;
+    const opSeda = Math.max(0, Math.min(1, web.progressoSeda));
+    if (web.svg) web.svg.style.opacity = (0.48 * opSeda).toFixed(3);
+
+    const springK = 240;
+    const damping = 7.2;
+    web.webVibVel += (-springK * web.webVibAmp - damping * web.webVibVel) * dt;
+    web.webVibAmp = Math.max(-13, Math.min(13, web.webVibAmp + web.webVibVel * dt));
+
+    const dx = web.px - web.vx;
+    const dy = web.py - web.vy;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const nx = -uy;
+    const ny = ux;
+    const vib = web.webVibAmp;
+
+    const r = web.raioTeia;
+    const sgnX = web.canto === "top-right" || web.canto === "bottom-right" ? -1 : 1;
+    const sgnY = web.canto === "bottom-left" || web.canto === "bottom-right" ? -1 : 1;
+    const angs = [0.06, 0.28, 0.52, 0.78, 1.05, 1.30, 1.51];
+    const radiaisVisiveis = opSeda > 0.02 ? Math.max(1, Math.ceil(Math.min(1, opSeda / 0.48) * angs.length)) : 0;
+
+    let dTeia = "";
+    for (let i = 0; i < radiaisVisiveis; i++) {
+      const ang = angs[i];
+      const fracR = i === radiaisVisiveis - 1 && opSeda < 0.48 ? Math.min(1, (opSeda / 0.48) * angs.length - i) : 1;
+      const ex = web.vx + sgnX * Math.cos(ang) * r * fracR;
+      const ey = web.vy + sgnY * Math.sin(ang) * r * fracR;
+      const vibFio = vib * (0.45 + 0.55 * Math.sin(i * 1.1 + web.tempo * 6));
+      const mx = (web.vx + ex) * 0.5 + nx * vibFio * 0.45;
+      const my = (web.vy + ey) * 0.5 + ny * vibFio * 0.45;
+      dTeia += `M ${web.vx.toFixed(1)} ${web.vy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)} `;
+    }
+
+    const aneis = [0.20, 0.36, 0.52, 0.68, 0.84, 0.96];
+    const progEspiral = Math.max(0, (opSeda - 0.42) / 0.58);
+    const aneisVisiveis = Math.floor(progEspiral * aneis.length);
+    for (let j = 0; j < aneisVisiveis; j++) {
+      const f = aneis[j];
+      const rr = r * f;
+      const sag = 0.66 + vib * 0.008 * f;
+      dTeia += `M ${(web.vx + sgnX * rr).toFixed(1)} ${(web.vy + sgnY * 2).toFixed(1)} Q ${(web.vx + sgnX * rr * sag + nx * vib * 0.72 * f).toFixed(1)} ${(web.vy + sgnY * rr * sag + ny * vib * 0.72 * f).toFixed(1)} ${(web.vx + sgnX * 2).toFixed(1)} ${(web.vy + sgnY * rr).toFixed(1)} `;
+    }
+
+    if (dTeia !== web._lastD) {
+      web._lastD = dTeia;
+      web.path.setAttribute("d", dTeia);
+    }
+
+    if (web.estabPath) {
+      const passos = Math.floor(opSeda * 7);
+      let dZ = "";
+      if (passos >= 2) {
+        const ampZ = 4.6;
+        const compZ = 34;
+        const xIni = web.px - ux * (compZ * 0.5);
+        const yIni = web.py - uy * (compZ * 0.5);
+        dZ = `M ${xIni.toFixed(1)} ${yIni.toFixed(1)}`;
+        for (let k = 1; k <= passos; k++) {
+          const frac = k / 7;
+          const lado = k % 2 === 0 ? -1 : 1;
+          dZ += ` L ${(xIni + ux * (compZ * frac) + nx * (lado * ampZ + vib * 0.65)).toFixed(1)} ${(yIni + uy * (compZ * frac) + ny * (lado * ampZ + vib * 0.65)).toFixed(1)}`;
+        }
+      }
+      if (dZ !== web._lastEstabD) {
+        web._lastEstabD = dZ;
+        web.estabPath.setAttribute("d", dZ);
+      }
+    }
+  }
+
+  function atualizarTeiasPersistentes(dt) {
+    for (let i = teiasCantoPersistentes.length - 1; i >= 0; i--) {
+      const web = teiasCantoPersistentes[i];
+      if (!web) continue;
+      if (web.presaPresa && !presasAtivas.includes(web.presaPresa)) {
+        web.presaPresa = null;
+      }
+
+      // Verifica se alguma presa voadora (mosca ou mosquito) caiu na teia persistente!
+      if (!web.presaPresa && !web.consumindo && web.progressoSeda > 0.6) {
+        for (let pIdx = 0; pIdx < presasAtivas.length; pIdx++) {
+          const pr = presasAtivas[pIdx];
+          if (!pr || !pr.def.voadora) continue;
+          if (pr.modo === "capturada" || pr.modo === "presa_na_teia_persistente") continue;
+          const dCanto = Math.hypot(pr.x - web.vx, pr.y - web.vy);
+          if (dCanto <= web.raioTeia * 0.94) {
+            if (pr.cacador && pr.cacador !== web.dona && pr.cacador.caca && pr.cacador.caca.presa === pr) {
+              limparFioCaca(pr.cacador);
+              pr.cacador.caca = null;
+            }
+            // Presa enroscada! Passa a se debater na teia e chama a Aranha Tecelã!
+            pr.modo = "presa_na_teia_persistente";
+            pr.teiaPresa = web;
+            pr.anchorX = pr.x;
+            pr.anchorY = pr.y;
+            pr.cacador = null;
+            web.presaPresa = pr;
+            web.webVibVel += 220;
+
+            // Se a dona já não estiver cuidando desta teia, nasce no canto para vir embalar e comer!
+            if (!web.dona || !ativas.includes(web.dona)) {
+              const aranha = gerarAranha("tecela_canto", "travessia_curva", true);
+              if (aranha) {
+                aranha.estado.x = web.vx;
+                aranha.estado.y = web.vy;
+                aranha.estado.angulo = web.anguloRepouso;
+                aranha.estado.anguloAlvo = web.anguloRepouso;
+                aranha.acaoEspecial = {
+                  tipo: "cacar_na_teia_canto",
+                  web,
+                  presa: pr,
+                  fase: "correndo_presa",
+                  tempo: 0
+                };
+                web.dona = aranha;
+                pr.cacador = aranha;
+              }
+            } else {
+              // Dona ainda está na teia em vigília/repouso: assume imediatamente a caçada!
+              const dona = web.dona;
+              if (!dona.acaoEspecial || dona.acaoEspecial.tipo !== "cacar_na_teia_canto") {
+                if (dona.caca) {
+                  limparFioCaca(dona);
+                  dona.caca = null;
+                }
+                dona.interacao = null;
+                dona.fugindo = false;
+                dona.fugaAlvo = null;
+                if (dona.fioSvg === web.svg) {
+                  dona.fioSvg = null;
+                  dona.fioPath = null;
+                  dona.estabPath = null;
+                }
+                dona.acaoEspecial = {
+                  tipo: "cacar_na_teia_canto",
+                  web,
+                  presa: pr,
+                  fase: "correndo_presa",
+                  tempo: 0
+                };
+                pr.cacador = dona;
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      // Renderiza vibração elástica / progresso de consumo da teia (se não estiver sendo desenhada pela dona em repouso_teia_canto)
+      const donaTecendo =
+        web.dona &&
+        ativas.includes(web.dona) &&
+        web.dona.estado &&
+        web.dona.estado.tipo === "repouso_teia_canto" &&
+        (!web.dona.acaoEspecial || web.dona.acaoEspecial.tipo !== "cacar_na_teia_canto") &&
+        Boolean(web.dona.fioPath);
+      if (!donaTecendo) {
+        renderizarTeiaPersistente(web, dt);
+      }
+    }
+  }
 
   function animacoesReduzidasAtivas() {
     if (document.documentElement?.getAttribute("data-reduzir-animacoes") === "true") return true;
@@ -1139,24 +1582,8 @@ const AranhasAtelie = (() => {
     }, ehAncora ? 3400 : 2600);
   }
 
-  function criarOndaVibracao(x, y, tipo = "solo") {
-    if (!camadaEl) return;
-    const onda = document.createElement("span");
-    onda.className =
-      tipo === "teia"
-        ? "onda-vibracao-caca teia"
-        : tipo === "impacto"
-          ? "onda-vibracao-caca impacto"
-          : tipo === "cortejo"
-            ? "onda-vibracao-caca cortejo"
-            : "onda-vibracao-caca";
-    onda.style.left = `${x.toFixed(1)}px`;
-    onda.style.top = `${y.toFixed(1)}px`;
-    camadaEl.appendChild(onda);
-    setTimeout(() => {
-      if (onda.parentNode) onda.parentNode.removeChild(onda);
-    }, tipo === "impacto" ? 650 : 980);
-  }
+  // Ondas circulares de vibração desativadas (apareciam como "onda de toque" na tela).
+  function criarOndaVibracao() {}
 
   // Micro-gotículas enzimáticas / farelos ao mastigar cada pedaço da Lagarta ou Lagartinho
   function criarParticulasMordida(x, y) {
@@ -1371,48 +1798,22 @@ const AranhasAtelie = (() => {
   }
 
   function encontrarTeiasDeCantoVisiveis() {
-    const candidatas = [];
-    document.querySelectorAll(".teia-hero-decor").forEach((el) => {
-      const a = calcularAncoraElemento(el, "top-right", 62, 58);
-      if (a) candidatas.push({ ...a, el, canto: "top-right", offsetX: 62, offsetY: 58, teiaPropria: false, peso: 2.2 });
-    });
-
-    const teiaSidebar = document.querySelector(".teia-sidebar-topo");
-    if (teiaSidebar) {
-      const rect = teiaSidebar.getBoundingClientRect();
-      if (rect.width >= 58) {
-        const ox = Math.round(rect.width * 0.44);
-        const oy = Math.round(rect.height * 0.44);
-        const a = calcularAncoraElemento(teiaSidebar, "top-left", ox, oy);
-        if (a) candidatas.push({ ...a, el: teiaSidebar, canto: "top-left", offsetX: ox, offsetY: oy, teiaPropria: false, peso: 1.9 });
-      }
-    }
-
-    document.querySelectorAll(".cabecalho").forEach((el) => {
-      const a = calcularAncoraElemento(el, "top-left", 48, 38);
-      if (a) candidatas.push({ ...a, el, canto: "top-left", offsetX: 48, offsetY: 38, teiaPropria: false, peso: 1.6 });
-    });
-
-    document.querySelectorAll(".svg-vazio-artesanal").forEach((el) => {
-      const a = calcularAncoraElemento(el, "top-right", 28, 28);
-      if (a) candidatas.push({ ...a, el, canto: "top-right", offsetX: 28, offsetY: 28, teiaPropria: false, peso: 1.0 });
-    });
-
-    if (candidatas.length > 0) {
-      const total = candidatas.reduce((s, c) => s + c.peso, 0);
-      let r = Math.random() * total;
-      for (const c of candidatas) {
-        r -= c.peso;
-        if (r <= 0) return c;
-      }
-      return candidatas[0];
-    }
-
+    // A Aranha Tecelã não nasce mais sobre teias decorativas prontas:
+    // ela sempre escolhe um dos 4 cantos reais da tela e tece a própria teia orbicular ao vivo!
     const W = window.innerWidth || 1200;
-    const usarDir = Math.random() < 0.65;
-    return usarDir
-      ? { el: null, canto: "top-right", vx: W - 2, vy: 2, px: W - 66, py: 62, anguloRepouso: 225, raioTeia: 112, teiaPropria: true }
-      : { el: null, canto: "top-left", vx: 2, vy: 2, px: 66, py: 62, anguloRepouso: 135, raioTeia: 112, teiaPropria: true };
+    const H = window.innerHeight || 800;
+    const r = Math.round(rand(128, 172));
+    const off = Math.round(r * 0.56);
+    const cantos = [
+      { el: null, canto: "top-right", vx: W - 2, vy: 2, px: W - off, py: off, anguloRepouso: 225, raioTeia: r, teiaPropria: true },
+      { el: null, canto: "top-left", vx: 2, vy: 2, px: off, py: off, anguloRepouso: 135, raioTeia: r, teiaPropria: true },
+      { el: null, canto: "bottom-right", vx: W - 2, vy: H - 2, px: W - off, py: H - off, anguloRepouso: 315, raioTeia: r, teiaPropria: true },
+      { el: null, canto: "bottom-left", vx: 2, vy: H - 2, px: off, py: H - off, anguloRepouso: 45, raioTeia: r, teiaPropria: true }
+    ];
+    const ocupados = obterCantosOcupados();
+    const livres = cantos.filter((c) => !ocupados.has(c.canto));
+    const pool = livres.length > 0 ? livres : cantos;
+    return pool[Math.floor(Math.random() * pool.length)];
   }
 
   function criarEstadoCoreografia(tipo, especie, opcoes = {}) {
@@ -1556,13 +1957,13 @@ const AranhasAtelie = (() => {
       };
     }
 
-    if (tipo === "lateral_caranguejo") {
+    if (tipo === "danca_pavao") {
       const noTopo = Math.random() < 0.45;
       const yFaixa = noTopo ? rand(56, 86) : H - rand(28, 56);
       const esqParaDir = Math.random() < 0.5;
       const xInicio = esqParaDir ? -margem : W + margem;
       const xFim = esqParaDir ? W + margem : -margem;
-      const ang = noTopo ? 180 : 0;
+      const ang = esqParaDir ? 90 : -90;
       return {
         tipo,
         x: xInicio,
@@ -1608,31 +2009,34 @@ const AranhasAtelie = (() => {
       const bordas = ["topo", "base", "direita"];
       const borda = bordas[Math.floor(Math.random() * bordas.length)];
       let p0, p1, p2, p3;
+      // Curvas orgânicas em S (mudanças de rumo de 15°–35°, nunca em linha reta rígida!)
+      const sinalS = Math.random() < 0.5 ? 1 : -1;
       if (borda === "topo") {
-        const y = rand(54, 78);
+        const y = rand(58, 92);
         const dir = Math.random() < 0.5;
         p0 = { x: dir ? -margem : W + margem, y };
-        p3 = { x: dir ? W + margem : -margem, y: y + rand(-10, 10) };
-        p1 = { x: W * (dir ? 0.33 : 0.66), y: y + rand(-14, 16) };
-        p2 = { x: W * (dir ? 0.66 : 0.33), y: y + rand(-14, 16) };
+        p3 = { x: dir ? W + margem : -margem, y: y + rand(-18, 28) };
+        p1 = { x: W * (dir ? 0.30 : 0.70), y: y + sinalS * rand(32, 68) };
+        p2 = { x: W * (dir ? 0.70 : 0.30), y: y - sinalS * rand(22, 54) };
       } else if (borda === "base") {
-        const y = H - rand(34, 62);
+        const y = H - rand(44, 78);
         const dir = Math.random() < 0.5;
         p0 = { x: dir ? -margem : W + margem, y };
-        p3 = { x: dir ? W + margem : -margem, y: y + rand(-8, 8) };
-        p1 = { x: W * (dir ? 0.33 : 0.66), y: y + rand(-12, 12) };
-        p2 = { x: W * (dir ? 0.66 : 0.33), y: y + rand(-12, 12) };
+        p3 = { x: dir ? W + margem : -margem, y: y + rand(-24, 18) };
+        p1 = { x: W * (dir ? 0.30 : 0.70), y: y - sinalS * rand(32, 68) };
+        p2 = { x: W * (dir ? 0.70 : 0.30), y: y + sinalS * rand(22, 54) };
       } else {
-        const x = W - rand(32, 58);
+        const x = W - rand(46, 84);
         const cimaParaBaixo = Math.random() < 0.5;
         p0 = { x, y: cimaParaBaixo ? -margem : H + margem };
-        p3 = { x: x + rand(-8, 8), y: cimaParaBaixo ? H + margem : -margem };
-        p1 = { x: x + rand(-14, 14), y: H * (cimaParaBaixo ? 0.33 : 0.66) };
-        p2 = { x: x + rand(-14, 14), y: H * (cimaParaBaixo ? 0.66 : 0.33) };
+        p3 = { x: x + rand(-26, 20), y: cimaParaBaixo ? H + margem : -margem };
+        p1 = { x: x - sinalS * rand(42, 92), y: H * (cimaParaBaixo ? 0.30 : 0.70) };
+        p2 = { x: x + sinalS * rand(28, 66), y: H * (cimaParaBaixo ? 0.70 : 0.30) };
       }
-      const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y);
+      const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y) * 1.15;
       const tan0 = derivadaBezierCubica(0.01, p0, p1, p2, p3);
       const ang0 = (Math.atan2(tan0.y, tan0.x) * 180) / Math.PI + 90;
+      const pausasTato = especie.id === "tarantula_golias" ? [rand(0.28, 0.44), rand(0.60, 0.78)] : [];
       return {
         tipo,
         t: 0,
@@ -1648,11 +2052,15 @@ const AranhasAtelie = (() => {
         velEscalar: 0.25,
         pausaT: rand(0.32, 0.68),
         pausaFeita: false,
-        pausaRestante: 0
+        pausasTato,
+        pausaRestante: 0,
+        faseSalto: "andando",
+        saltoT: 0,
+        proximoSaltoT: rand(0.12, 0.20)
       };
     }
 
-    // "travessia_curva", "saltinhos" ou ponto customizado (para encontros/caçadas)
+    // "travessia_curva", "saltinhos" ou ponto customizado (curva orgânica em S, nunca linha reta!)
     const bordaPonto = (lado) => {
       if (lado === 0) return { x: -margem, y: rand(H * 0.16, H * 0.84) };
       if (lado === 1) return { x: W + margem, y: rand(H * 0.16, H * 0.84) };
@@ -1665,11 +2073,26 @@ const AranhasAtelie = (() => {
 
     const p0 = opcoes.p0 || bordaPonto(ladoIni);
     const p3 = opcoes.p3 || bordaPonto(ladoFim);
-    const p1 = opcoes.p1 || { x: rand(W * 0.18, W * 0.82), y: rand(H * 0.18, H * 0.82) };
-    const p2 = opcoes.p2 || { x: rand(W * 0.18, W * 0.82), y: rand(H * 0.18, H * 0.82) };
-    const dist = Math.hypot(p3.x - p0.x, p3.y - p0.y) * 1.24;
+    const dxS = p3.x - p0.x;
+    const dyS = p3.y - p0.y;
+    const lenS = Math.max(120, Math.hypot(dxS, dyS));
+    const perpX = -dyS / lenS;
+    const perpY = dxS / lenS;
+    const sDir = Math.random() < 0.5 ? 1 : -1;
+    const curva1 = rand(lenS * 0.16, lenS * 0.30) * sDir;
+    const curva2 = -rand(lenS * 0.14, lenS * 0.28) * sDir;
+    const p1 = opcoes.p1 || {
+      x: Math.max(60, Math.min(W - 60, p0.x + dxS * 0.33 + perpX * curva1)),
+      y: Math.max(60, Math.min(H - 60, p0.y + dyS * 0.33 + perpY * curva1))
+    };
+    const p2 = opcoes.p2 || {
+      x: Math.max(60, Math.min(W - 60, p0.x + dxS * 0.67 + perpX * curva2)),
+      y: Math.max(60, Math.min(H - 60, p0.y + dyS * 0.67 + perpY * curva2))
+    };
+    const dist = lenS * 1.28;
     const tan0 = derivadaBezierCubica(0.01, p0, p1, p2, p3);
     const ang0 = (Math.atan2(tan0.y, tan0.x) * 180) / Math.PI + 90;
+    const pausasTato = especie.id === "tarantula_golias" ? [rand(0.26, 0.42), rand(0.58, 0.76)] : [];
 
     return {
       tipo,
@@ -1686,10 +2109,11 @@ const AranhasAtelie = (() => {
       velEscalar: 0.25,
       pausaT: rand(0.28, 0.7),
       pausaFeita: false,
+      pausasTato,
       pausaRestante: 0,
       faseSalto: "andando",
       saltoT: 0,
-      proximoSaltoT: rand(0.16, 0.3)
+      proximoSaltoT: rand(0.12, 0.20)
     };
   }
 
@@ -1697,7 +2121,7 @@ const AranhasAtelie = (() => {
   // 5. CRIAÇÃO DE INSTÂNCIAS (ARANHAS & PRESAS)
   // ==========================================================================
 
-  function escolherEspecieEMovimento(especieForcada = null, movForcado = null) {
+  function escolherEspecieEMovimento(especieForcada = null, movForcado = null, ignorarCooldownTeia = false) {
     let esp = especieForcada ? ESPECIES.find((e) => e.id === especieForcada) : null;
     if (!esp) {
       const pool = ESPECIES.filter((e) => e.id !== ultimaEspecieId);
@@ -1741,6 +2165,12 @@ const AranhasAtelie = (() => {
       }
     }
 
+    // Nunca excede 2 teias simultâneas e respeita o cooldown aleatório de 1–5 min para novas teias naturais
+    if (mov === "repouso_teia_canto" && !podeCriarNovaTeia(ignorarCooldownTeia)) {
+      const semTeia = esp.movimentos.filter((m) => m !== "repouso_teia_canto");
+      mov = semTeia.length > 0 ? semTeia[Math.floor(Math.random() * semTeia.length)] : "patrulha_borda";
+    }
+
     ultimaEspecieId = esp.id;
     ultimoMovimento = mov;
     return { especie: esp, movimento: mov };
@@ -1760,8 +2190,15 @@ const AranhasAtelie = (() => {
     if (ativas.length >= limite) return null;
 
     garantirCamada();
-    const { especie, movimento } = escolherEspecieEMovimento(especieForcada, movForcado);
-    const estado = criarEstadoCoreografia(movimento, especie, opcoesEstado);
+    const { especie, movimento } = escolherEspecieEMovimento(especieForcada, movForcado, ignorarFoco);
+    let estado = criarEstadoCoreografia(movimento, especie, opcoesEstado);
+    if (estado.temTeiaCanto) {
+      if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) {
+        estado = criarEstadoCoreografia("patrulha_borda", especie, opcoesEstado);
+      } else {
+        marcarTeiaCriada();
+      }
+    }
     const escalaTela = obterEscalaTela();
     const tamPx = Math.round(especie.tamanho * escalaTela);
 
@@ -1779,7 +2216,8 @@ const AranhasAtelie = (() => {
     let estabPath = null;
     if (estado.temFio || estado.temFioVento || estado.temTeiaCanto) {
       fioSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      fioSvg.setAttribute("class", estado.temTeiaCanto ? "aranha-fio-dinamico teia-canto-efemera" : "aranha-fio-dinamico");
+      const classeFioBase = estado.temTeiaCanto ? "aranha-fio-dinamico teia-canto-efemera" : "aranha-fio-dinamico";
+      fioSvg.setAttribute("class", especie.sedaDourada ? `${classeFioBase} fio-seda-dourada` : classeFioBase);
       fioPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
       fioPath.setAttribute("fill", "none");
       fioPath.setAttribute("stroke", "currentColor");
@@ -1818,6 +2256,14 @@ const AranhasAtelie = (() => {
       return { el, distalEl, lado, par, ox, oy, kx, ky, fx, fy, faseBase, angAtual: 0, angDistalAtual: 0 };
     });
 
+    const spCfg = typeof AranhasCinematicaIK !== "undefined" && AranhasCinematicaIK.SPECIES_CONFIG
+      ? AranhasCinematicaIK.SPECIES_CONFIG[especie.id]
+      : null;
+    const bCfg = (spCfg && spCfg.burstCfg) || { moveMin: 0.65, moveMax: 1.4, pauseMin: 0.3, pauseMax: 0.75, burstPower: 1.15, brakeSharpness: 10 };
+
+    const horaAtual = new Date().getHours();
+    const ehDia = horaAtual >= 6 && horaAtual < 19;
+
     const instancia = {
       uid: ++contadorInstancia,
       especie,
@@ -1835,6 +2281,39 @@ const AranhasAtelie = (() => {
       tamPx,
       tempoVida: 0,
       fasePassada: 0,
+      // Traços individuais de personalidade (±15%) para nenhuma aranha parecer clone da outra
+      personalidade: {
+        coragem: rand(0.85, 1.15),
+        curiosidade: rand(0.85, 1.15),
+        ritmo: rand(0.85, 1.15),
+        agilidade: rand(0.85, 1.15)
+      },
+      // Variáveis internas e memória curta (0-100) moduladas pelo horário real (dia ativo / noite serena)
+      mente: {
+        curiosity: Math.min(100, Math.max(15, (especie.curiosaCursor ? 68 : 48) + (ehDia ? 14 : -12) + rand(-10, 10))),
+        caution: Math.min(100, Math.max(10, (especie.timidaCongela ? 58 : 30) + rand(-8, 8))),
+        energy: Math.min(100, Math.max(35, (ehDia ? 86 : 68) + rand(-10, 10))),
+        memoriaMedo: 0 // segundos restantes lembrando de movimento brusco do cursor
+      },
+      _evadirFoco: null,
+      // Terreno UI (relevo 0/1/2), limite de permanência em hotZone e macro-exploração
+      _currentElevation: 0,
+      _lastTargetElev: 0,
+      _stepClimbTimer: 0,
+      _hotZoneDwellTime: 0,
+      _exitingHotZone: null,
+      _uiTarget: null,
+      _edgeWalk: null,
+      _underCard: null,
+      // Ciclo orgânico de arrancada e pausa (Burst & Pause — estilo vídeo Itsy + Dossiê)
+      _burst: {
+        fase: "andando",
+        tempo: 0,
+        duracao: rand(bCfg.moveMin, bCfg.moveMax),
+        pausaDuracao: rand(bCfg.pauseMin, bCfg.pauseMax),
+        olharOffset: 0
+      },
+      _alturaZ: 0,
       comportamentoAtual: sortearComportamentoPausa(especie),
       tempoComportamento: 0,
       ancoraMarcada: false,
@@ -1996,6 +2475,10 @@ const AranhasAtelie = (() => {
 
   function removerPresa(presa) {
     if (!presa) return;
+    if (presa.teiaPresa && presa.teiaPresa.presaPresa === presa) {
+      presa.teiaPresa.presaPresa = null;
+    }
+    presa.teiaPresa = null;
     if (presa.wrap && presa.wrap.parentNode) presa.wrap.parentNode.removeChild(presa.wrap);
     if (presa.disputaRef) {
       presa.disputaRef.presaRemovida = true;
@@ -2016,6 +2499,12 @@ const AranhasAtelie = (() => {
   function limparAcaoEspecial(inst) {
     if (!inst || !inst.acaoEspecial) return;
     const ac = inst.acaoEspecial;
+    if (ac.tipo === "cacar_na_teia_canto" && ac.web) {
+      if (ac.web.dona === inst) ac.web.dona = null;
+      if (ac.web.consumindo && teiasCantoPersistentes.includes(ac.web)) {
+        removerTeiaPersistente(ac.web);
+      }
+    }
     if (ac.tipo === "disputa_presa" && ac.disputa) {
       // Se esta aranha fugiu/saiu antes da resolução, a rival vence automaticamente por W.O.!
       const d = ac.disputa;
@@ -2041,6 +2530,15 @@ const AranhasAtelie = (() => {
     if (!inst) return;
     limparFioCaca(inst);
     limparAcaoEspecial(inst);
+    if (inst.estado && inst.estado._teiaPersistenteRef) {
+      const webRef = inst.estado._teiaPersistenteRef;
+      if (webRef.dona === inst) webRef.dona = null;
+      if (inst.fioSvg === webRef.svg) {
+        inst.fioSvg = null;
+        inst.fioPath = null;
+        inst.estabPath = null;
+      }
+    }
     if (inst.caca && inst.caca.presa) {
       const p = inst.caca.presa;
       if (p.modo === "capturada") {
@@ -2064,6 +2562,7 @@ const AranhasAtelie = (() => {
       const el = efeitosSolo.pop();
       if (el && el.parentNode) el.parentNode.removeChild(el);
     }
+    limparTeias();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -2084,7 +2583,7 @@ const AranhasAtelie = (() => {
       fase:
         estilo === "tecela_teia"
           ? "aguardando_teia"
-          : estilo === "caranguejo_abraco"
+          : estilo === "pavao_bote"
             ? "emboscada_imovel"
             : estilo === "golias_emboscada"
               ? (opcoes.comTocaFios ? "chegando_toca" : "armando_fios")
@@ -2092,7 +2591,7 @@ const AranhasAtelie = (() => {
       tempoFase: 0,
       tempoTotal: 0,
       podeEscapar,
-      furtiva: estilo === "caranguejo_abraco" || estilo === "golias_emboscada",
+      furtiva: estilo === "pavao_bote" || estilo === "golias_emboscada",
       congeladaFurtiva: 0,
       cicloEspreita: 0,
       ladoFlanqueio: Math.random() < 0.5 ? 1 : -1,
@@ -2125,12 +2624,23 @@ const AranhasAtelie = (() => {
 
     // Caso especial 1: Aranha Tecelã de Canto emboscando inseto na teia de canto!
     if (especieId === "tecela_canto") {
+      if (!podeCriarNovaTeia(ignorarFoco)) {
+        if (!ignorarFoco) return null;
+        if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) {
+          const ociosa = teiasCantoPersistentes.find((w) => !w.presaPresa && (!w.dona || !ativas.includes(w.dona)));
+          if (!ociosa) return null;
+          removerTeiaPersistente(ociosa);
+        }
+      }
       const ancora = encontrarTeiasDeCantoVisiveis();
       const aranha = gerarAranha("tecela_canto", "repouso_teia_canto", true, {
         ancoraForcada: ancora,
         iniciarNoCentro: true
       });
-      if (!aranha) return null;
+      if (!aranha || aranha.estado.tipo !== "repouso_teia_canto") {
+        if (aranha) removerInstancia(aranha);
+        return null;
+      }
 
       const sgn = ancora.canto === "top-right" ? -1 : 1;
       const alvoTeiaX = Math.max(26, Math.min(W - 26, ancora.px + sgn * 36));
@@ -2224,11 +2734,6 @@ const AranhasAtelie = (() => {
       return null;
     }
 
-    if (especieId === "caranguejo") {
-      aranha.estado.x = palcoX + (daEsquerda ? 54 : -54);
-      aranha.estado.y = palcoY + rand(-18, 18);
-    }
-
     vincularCaca(aranha, presa, podeEscapar);
     return { aranha, presa, titulo: `${aranha.especie.nome} × ${presa.def.nome}` };
   }
@@ -2242,7 +2747,7 @@ const AranhasAtelie = (() => {
     const yEnc = rand(H * 0.34, H * 0.68);
     const xCentro = rand(W * 0.42, W * 0.58);
 
-    const todasMenosGolias = ["nandu", "papa_moscas", "tecela_renda", "caranguejo", "tecela_canto", "filhote"];
+    const todasMenosGolias = ["nandu", "papa_moscas", "aranha_joro", "aranha_pavao", "tecela_canto", "filhote"];
     const esp1Id = comGolias
       ? "tarantula_golias"
       : todasMenosGolias[Math.floor(Math.random() * todasMenosGolias.length)];
@@ -2320,7 +2825,7 @@ const AranhasAtelie = (() => {
   function iniciarCenaCamuflagemGalhinho() {
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
-    const aranha = gerarAranha(Math.random() < 0.6 ? "tecela_renda" : "caranguejo", "travessia_curva", true, {
+    const aranha = gerarAranha("aranha_joro", "travessia_curva", true, {
       p0: { x: W * 0.36, y: H * 0.56 },
       p1: { x: W * 0.5, y: H * 0.52 },
       p2: { x: W * 0.65, y: H * 0.48 },
@@ -2329,7 +2834,7 @@ const AranhasAtelie = (() => {
     if (!aranha) return null;
     aranha.camuflagemRestante = 3.4;
     aranha.camuflagemFeita = true;
-    return { aranha, titulo: `${aranha.especie.nome} — Camuflagem de Galhinho` };
+    return { aranha, titulo: `${aranha.especie.nome} — Congelamento Tímido` };
   }
 
   // Helper compartilhado para iniciar o ritual completo de cortejo Salticidae entre Macho e Fêmea
@@ -2476,7 +2981,7 @@ const AranhasAtelie = (() => {
     const cy = rand(H * 0.34, H * 0.66);
 
     // Todas as espécies elegíveis (EXCETO Tarântula Golias!)
-    const pool = ["nandu", "papa_moscas", "tecela_renda", "caranguejo", "tecela_canto", "filhote"];
+    const pool = ["nandu", "papa_moscas", "aranha_joro", "aranha_pavao", "tecela_canto", "filhote"];
     const esp1 = pool[Math.floor(Math.random() * pool.length)];
     const pool2 = pool.filter((id) => id !== esp1);
     const esp2 = pool2[Math.floor(Math.random() * pool2.length)];
@@ -2578,7 +3083,7 @@ const AranhasAtelie = (() => {
     if (!ignorarFoco && (modoAtual === "desligado" || animacoesReduzidasAtivas() || emZonaDeFocoProtegida())) return null;
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
-    const pool = ["nandu", "tecela_renda", "tarantula_golias"];
+    const pool = ["nandu", "aranha_joro", "tarantula_golias"];
     const espId = especieId || pool[Math.floor(Math.random() * pool.length)];
     const alvoX = rand(W * 0.3, W * 0.7);
     const alvoY = rand(H * 0.34, H * 0.7);
@@ -2671,9 +3176,10 @@ const AranhasAtelie = (() => {
       }
       const inseto = Math.random() < 0.52 ? "mosca" : "mosquito";
       if (Math.random() < probs.chanceCacaInseto) {
+        const podeTeia = podeCriarNovaTeia(false);
         const cacadores = inseto === "mosquito"
-          ? ["tecela_canto", "tecela_renda", "papa_moscas", "nandu", "filhote"]
-          : ["papa_moscas", "caranguejo", "nandu", "tecela_canto", "tecela_renda"];
+          ? (podeTeia ? ["tecela_canto", "aranha_joro", "papa_moscas", "nandu", "filhote"] : ["aranha_joro", "papa_moscas", "nandu", "filhote"])
+          : (podeTeia ? ["papa_moscas", "aranha_pavao", "nandu", "tecela_canto", "aranha_joro"] : ["papa_moscas", "aranha_pavao", "nandu", "aranha_joro"]);
         const escolhido = cacadores[Math.floor(Math.random() * cacadores.length)];
         iniciarCenaCaca(escolhido, inseto, false);
       } else {
@@ -2924,6 +3430,25 @@ const AranhasAtelie = (() => {
     const prevY = presa.y;
     const pred = presa.cacador && ativas.includes(presa.cacador) ? presa.cacador : null;
 
+    // 0. Presa enroscada em uma teia de canto persistente: debate-se freneticamente vibrando os fios!
+    if (presa.modo === "presa_na_teia_persistente") {
+      const web = presa.teiaPresa;
+      const intensidadeDebate = Math.max(0.08, 1 - (presa.casuloProgresso || 0));
+      const tremX = Math.sin(presa.tempoVida * 56) * 3.8 * intensidadeDebate;
+      const tremY = Math.cos(presa.tempoVida * 49) * 3.4 * intensidadeDebate;
+      presa.x = (presa.anchorX != null ? presa.anchorX : presa.x) + tremX;
+      presa.y = (presa.anchorY != null ? presa.anchorY : presa.y) + tremY;
+      presa.angulo += Math.sin(presa.tempoVida * 42) * 180 * dt * intensidadeDebate;
+      if (web && intensidadeDebate > 0.2) {
+        web.webVibVel += Math.sin(presa.tempoVida * 38) * 190 * intensidadeDebate * dt;
+      }
+      animarAnatomiaPresa(presa, dt, intensidadeDebate > 0.25);
+      const meiaP = presa.tamPx / 2;
+      const escP = presa._escalaConsumo != null ? presa._escalaConsumo : 1;
+      presa.wrap.style.transform = `translate3d(${(presa.x - meiaP).toFixed(1)}px, ${(presa.y - meiaP).toFixed(1)}px, 0) rotate(${presa.angulo.toFixed(1)}deg) scale(${escP.toFixed(3)})`;
+      return;
+    }
+
     // Detecção ativa do predador enquanto a presa está tranquila/pousada/livre
     if (
       pred &&
@@ -2934,7 +3459,7 @@ const AranhasAtelie = (() => {
       presa.casuloProgresso < 0.2
     ) {
       const c = pred.caca;
-      // Aranha-Caranguejo ultra-furtiva ou predador congelado em estátua NÃO dispara o alerta!
+      // Aranha-Pavão ultra-furtiva ou predador congelado em estátua NÃO dispara o alerta!
       const predFurtivo = c && (c.furtiva || c.congeladaFurtiva > 0 || c.fase === "aguardando_teia");
       const distPred = Math.hypot(pred.estado.x - presa.x, pred.estado.y - presa.y);
       const raioAlerta = presa.def.id === "lagartinho" ? 275 : presa.def.id === "barata" ? 240 : presa.def.id === "lagarta" ? 215 : 172;
@@ -3533,7 +4058,7 @@ const AranhasAtelie = (() => {
         flags.andando = false;
         flags.emPosturaX = true;
         st.anguloAlvo = st.anguloRepouso + Math.sin(inst.tempoVida) * 2.5;
-        if (p.modo === "presa_na_teia") {
+        if (p.modo === "presa_na_teia" || p.modo === "presa_na_teia_persistente") {
           c.fase = "beliscando_alvo";
           c.tempoFase = 0;
           st.vibracaoRestante = 0.55;
@@ -3629,9 +4154,9 @@ const AranhasAtelie = (() => {
     }
 
     // ----------------------------------------------------------------------
-    // ESTILO B: ARANHA-CARANGUEJO (Furtividade Ultra-Lenta em "U" → Pinça Relâmpago!)
+    // ESTILO B (legado, sem espécie ativa): furtividade ultra-lenta em "U" → pinça relâmpago
     // ----------------------------------------------------------------------
-    if (c.estilo === "caranguejo_abraco") {
+    if (c.estilo === "pavao_bote") {
       c.furtiva = true;
       if (c.fase === "emboscada_imovel") {
         flags.andando = false;
@@ -4103,9 +4628,9 @@ const AranhasAtelie = (() => {
     }
 
     // ----------------------------------------------------------------------
-    // ESTILO E: TECELÃ-DE-RENDA (Distância Tática + 3 Rajadas de Fios em Arco!)
+    // ESTILO E: ARANHA-JORO (Aproximação graciosa + envolve a presa em seda dourada)
     // ----------------------------------------------------------------------
-    if (c.estilo === "renda_arremesso") {
+    if (c.estilo === "joro_seda_dourada") {
       if (c.fase === "detectando") {
         flags.andando = false;
         st.anguloAlvo = angParaPresa;
@@ -4116,11 +4641,11 @@ const AranhasAtelie = (() => {
       } else if (c.fase === "espreitando") {
         st.anguloAlvo = angParaPresa;
         const vel = inst.especie.velocidadeBase * 1.45;
-        if (dist <= 74) {
+        if (dist <= 40) {
           c.fase = "arremessando_seda";
           c.tempoFase = 0;
           c.rajadasSeda = 0;
-          const fio = criarSvgFio();
+          const fio = criarSvgFio("fio-seda-dourada");
           c.fioSvg = fio.svg;
           c.fioPath = fio.path;
         } else {
@@ -4130,8 +4655,8 @@ const AranhasAtelie = (() => {
       } else if (c.fase === "arremessando_seda") {
         flags.andando = false;
         flags.arremessandoSeda = true;
-        // Mantém distância segura recuando suavemente se a presa vier perto demais
-        if (dist < 56) {
+        // Mantém distância de manipulação recuando suavemente se a presa vier perto demais
+        if (dist < 24) {
           st.x -= (dx / Math.max(1, dist)) * 32 * dt;
           st.y -= (dy / Math.max(1, dist)) * 32 * dt;
         }
@@ -4370,8 +4895,8 @@ const AranhasAtelie = (() => {
       case "filhote": return 275;     // Ultra-sensível às vibrações pesadas da Golias
       case "nandu": return 235;
       case "tecela_canto": return 225;
-      case "caranguejo": return 215;
-      case "tecela_renda": return 210;
+      case "aranha_pavao": return 215;
+      case "aranha_joro": return 210;
       default: return 230;
     }
   }
@@ -4411,8 +4936,8 @@ const AranhasAtelie = (() => {
             gigante.cooldownInteracao = 6;
           }
 
-          if (idMenor === "papa_moscas") {
-            // Visão excelente: detecta de longe, foca por 0.26s e salta imediatamente para longe!
+          if (idMenor === "papa_moscas" || idMenor === "aranha_pavao") {
+            // Salticidae (Papa-Moscas / Aranha-Pavão): detecta de longe, fecha o leque, foca e salta para longe!
             menor.interacao = {
               tipo: "fuga_visual_salto",
               tempo: 0,
@@ -4425,18 +4950,9 @@ const AranhasAtelie = (() => {
           } else if (idMenor === "filhote") {
             // Pânico de dispersão: sobressalto breve e fuga aérea em ballooning!
             menor.interacao = { tipo: "fuga_ballooning_panico", tempo: 0, duracao: 0.28, outro: gigante };
-          } else if (idMenor === "caranguejo") {
-            // Achatada/camuflada por instantes, depois corre de lado em marcha caranguejo mantendo frente em guarda!
-            menor.interacao = {
-              tipo: "camuflagem_depois_caranguejo",
-              tempo: 0,
-              duracao: 1.35,
-              outro: gigante,
-              ladoLateral: Math.random() < 0.5 ? 1 : -1
-            };
-          } else if (idMenor === "tecela_renda") {
-            // Postura críptica de "galhinho" esticada tentando não ser vista, depois dispara em fuga!
-            menor.interacao = { tipo: "galhinho_depois_fuga", tempo: 0, duracao: 0.92, outro: gigante };
+          } else if (idMenor === "aranha_joro") {
+            // FREEZE_SHY: trava perfeitamente imóvel por 2–5 s antes de se afastar com cautela
+            menor.interacao = { tipo: "galhinho_depois_fuga", tempo: 0, duracao: rand(2.0, 3.6), outro: gigante };
           } else if (idMenor === "tecela_canto") {
             // Vibração defensiva rápida (web-bouncing) e fuga veloz!
             menor.interacao = { tipo: "balanco_fuga_tecela", tempo: 0, duracao: 0.52, outro: gigante };
@@ -4471,6 +4987,21 @@ const AranhasAtelie = (() => {
           break;
         }
 
+        // 2A'. Aranha-Pavão × Papa-Moscas / Ñanduobyeté: abre o leque e executa a PEACOCK_DANCE!
+        const aPavao = a.especie.id === "aranha_pavao";
+        const bPavao = b.especie.id === "aranha_pavao";
+        if (aPavao !== bPavao) {
+          const pavao = aPavao ? a : b;
+          const plateia = aPavao ? b : a;
+          if ((plateia.especie.id === "papa_moscas" || plateia.especie.id === "nandu") && Math.random() < 0.72) {
+            pavao.interacao = { tipo: "danca_pavao_exibicao", tempo: 0, duracao: rand(3.4, 4.6), outro: plateia, ladoDesvio: Math.random() < 0.5 ? 1 : -1 };
+            plateia.interacao = { tipo: "guarda_cautela", tempo: 0, duracao: 2.6, outro: pavao, ladoDesvio: -1 };
+            a.cooldownInteracao = 12;
+            b.cooldownInteracao = 12;
+            break;
+          }
+        }
+
         // 2B. Diferença relevante de porte (>= 1.28x): Intimidação / Predação Intraguilda!
         const razaoPorte = Math.max(a.tamPx, b.tamPx) / Math.max(1, Math.min(a.tamPx, b.tamPx));
         if (razaoPorte >= 1.28 && a.especie.id !== b.especie.id) {
@@ -4479,7 +5010,7 @@ const AranhasAtelie = (() => {
           maior.interacao = { tipo: "intimidacao_porte", tempo: 0, duracao: 0.85, outro: menor };
           if (menor.especie.id === "filhote") {
             menor.interacao = { tipo: "fuga_ballooning_panico", tempo: 0, duracao: 0.3, outro: maior };
-          } else if (menor.especie.id === "papa_moscas") {
+          } else if (menor.especie.id === "papa_moscas" || menor.especie.id === "aranha_pavao") {
             menor.interacao = {
               tipo: "fuga_visual_salto",
               tempo: 0,
@@ -4508,14 +5039,14 @@ const AranhasAtelie = (() => {
           break;
         }
 
-        // 2D. Espécie críptica (Tecelã-de-Renda ou Caranguejo) congela imóvel para a outra passar direto
-        const aCriptica = a.especie.id === "tecela_renda" || a.especie.id === "caranguejo";
-        const bCriptica = b.especie.id === "tecela_renda" || b.especie.id === "caranguejo";
+        // 2D. Aranha-Joro (tímida) congela imóvel para a outra passar direto
+        const aCriptica = a.especie.id === "aranha_joro";
+        const bCriptica = b.especie.id === "aranha_joro";
         if ((aCriptica !== bCriptica) && Math.random() < 0.48) {
           const criptica = aCriptica ? a : b;
           const passante = criptica === a ? b : a;
           criptica.interacao = {
-            tipo: criptica.especie.id === "tecela_renda" ? "camuflagem_galhinho_passagem" : "camuflagem_achatada_passagem",
+            tipo: criptica.especie.id === "aranha_joro" ? "camuflagem_galhinho_passagem" : "camuflagem_achatada_passagem",
             tempo: 0,
             duracao: 1.4,
             outro: passante
@@ -4544,7 +5075,7 @@ const AranhasAtelie = (() => {
     if (ativas.length === 0 || presasAtivas.length === 0) return;
     for (let i = 0; i < presasAtivas.length; i++) {
       const p = presasAtivas[i];
-      if (p.emDisputa || p.modo === "capturada" || p.modo === "escapando") continue;
+      if (p.emDisputa || p.modo === "capturada" || p.modo === "escapando" || p.modo === "presa_na_teia_persistente") continue;
 
       // Caso 1: Presa já está sendo espreitada por uma aranha (NÃO-Golias) e outra aranha (NÃO-Golias) chega perto -> BRIGA PELA PRESA!
       if (p.cacador) {
@@ -4602,10 +5133,11 @@ const AranhasAtelie = (() => {
     if (inst.fugindo) return;
     const st = inst.estado;
 
-    // 3. Camuflagem de "Galhinho" (Tetragnatha): Tecelã-de-Renda e Aranha-Caranguejo às vezes congelam esticadas em linha reta!
-    if (inst.especie.podeCamuflarGalhinho && !inst.camuflagemFeita && !inst.caca && !inst.acaoEspecial && Math.random() < 0.55) {
+    // 3. FREEZE_SHY (Aranha-Joro): trava imóvel na posição atual por 2–5 s em vez de fugir
+    const chanceCongelar = inst.especie.timidaCongela ? 0.85 : 0.55;
+    if (inst.especie.podeCamuflarGalhinho && !inst.camuflagemFeita && !inst.caca && !inst.acaoEspecial && Math.random() < chanceCongelar) {
       inst.camuflagemFeita = true;
-      inst.camuflagemRestante = 2.8;
+      inst.camuflagemRestante = inst.especie.timidaCongela ? rand(2, 5) : 2.8;
       return;
     }
 
@@ -4661,10 +5193,33 @@ const AranhasAtelie = (() => {
 
     const alvo = bordaMaisProxima(st.x, st.y, inst.tamPx * 1.4);
     inst.fugaAlvo = { x: alvo.x, y: alvo.y };
-    if (inst.especie.id === "papa_moscas") {
+    if (inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao") {
       st.faseSalto = "no_ar";
       st.saltoT = 0;
     }
+  }
+
+  // PEACOCK_DANCE (Maratus volans): leque iridescente aberto, abdômen erguido tamborilando, 1º/3º pares
+  // acenando e passos laterais em arco com pausas teatrais. A dança oscila em torno de uma base fixa e o
+  // deslocamento lateral volta a zero no fim (envelope), evitando qualquer "teleporte" ao retomar a rota.
+  function aplicarDancaPavao(inst, st, flags, dt, alvo, restante) {
+    if (!inst._baseDanca) inst._baseDanca = { x: st.x, y: st.y, t: 0 };
+    const b = inst._baseDanca;
+    b.t += dt;
+    flags.cortejoExibicao = true;
+    flags.dancaPavao = true;
+    if (alvo && Number.isFinite(alvo.x) && Number.isFinite(alvo.y)) {
+      st.anguloAlvo = (Math.atan2(alvo.y - b.y, alvo.x - b.x) * 180) / Math.PI + 90;
+    }
+    const rad = ((st.angulo || 0) * Math.PI) / 180;
+    const env = Math.max(0, Math.min(1, b.t / 0.35, Math.max(0, restante) / 0.45));
+    const fase = b.t * 2.3;
+    const s = Math.sin(fase);
+    // Senoide "achatada" nos extremos = passo lateral rápido + pausa teatral
+    const lateral = Math.sign(s) * Math.pow(Math.abs(s), 0.55) * 15 * env;
+    st.x = b.x + Math.cos(rad) * lateral;
+    st.y = b.y + Math.sin(rad) * lateral;
+    flags.andando = Math.abs(Math.cos(fase)) > 0.4 && env > 0.2;
   }
 
   function animarPatasEComportamentos(inst, dt, andando, desloc, noAr, agachando, extras = {}) {
@@ -4693,6 +5248,12 @@ const AranhasAtelie = (() => {
     const chuteUrticante = Boolean(extras.chuteUrticante);
     const bebendoAgua = Boolean(extras.bebendoAgua);
     const dancaCortejo = Boolean(extras.dancaCortejo);
+    const dancaPavao = Boolean(extras.dancaPavao);
+    if (inst._classeDancaPavao !== dancaPavao) {
+      inst._classeDancaPavao = dancaPavao;
+      inst.wrap.classList.toggle("danca-pavao", dancaPavao);
+    }
+    if (!dancaPavao && inst._baseDanca) inst._baseDanca = null;
     const cortejoZigueZague = Boolean(extras.cortejoZigueZague);
     const cortejoExibicao = Boolean(extras.cortejoExibicao);
     const cortejoCongelar = Boolean(extras.cortejoCongelar);
@@ -4906,8 +5467,9 @@ const AranhasAtelie = (() => {
     }
 
     if (inst.cefalo) {
-      // Soma saccades visuais discretas na Papa-Moscas (head-tracking Salticidae)
-      const rotCefFinal = rotCefalo + (inst.especie.id === "papa_moscas" ? (inst._headSaccadeAng || 0) : 0);
+      // Soma saccades visuais discretas nas Salticidae (Papa-Moscas e Aranha-Pavão)
+      const ehSalticidae = inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao";
+      const rotCefFinal = rotCefalo + (ehSalticidae ? (inst._headSaccadeAng || 0) : 0);
       const txCef = `rotate(${rotCefFinal.toFixed(1)}deg)`;
       if (txCef !== inst._lastCefTx) {
         inst._lastCefTx = txCef;
@@ -5095,7 +5657,7 @@ const AranhasAtelie = (() => {
           alvoAng = p.lado * 5;
         }
       } else if (emboscadaBracos) {
-        // Aranha-Caranguejo: abre bem os pares I e II em "U" de emboscada enquanto os pares III e IV caminham via IK!
+        // Aranha-Pavão: abre bem os pares I e II em "U" de emboscada enquanto os pares III e IV caminham via IK!
         if (p.par === 0) {
           alvoAng = p.lado * -22;
           alvoDistalAng = p.lado * 14;
@@ -5109,7 +5671,7 @@ const AranhasAtelie = (() => {
           alvoAng = p.lado * 4;
         }
       } else if (arremessandoSeda) {
-        // Tecelã-de-Renda: movimenta rapidamente o 4º par traseiro arremessando seda!
+        // Aranha-Joro: movimenta rapidamente o 4º par traseiro arremessando seda!
         if (p.par === 3) {
           alvoAng = p.lado * (14 + Math.sin(t * 24 + (p.lado === 1 ? Math.PI : 0)) * 18);
           alvoDistalAng = p.lado * (-16 + Math.cos(t * 24 + (p.lado === 1 ? Math.PI : 0)) * 16);
@@ -5222,13 +5784,28 @@ const AranhasAtelie = (() => {
         alvoDistalAng = -alvoAng * 0.38;
       }
 
-      // Quando SpiderLeg + Vec2 IK está ativo, os próprios vértices (Coxa -> Joelho -> Tíbia -> Tarso)
-      // já foram recalculados pela Lei dos Cossenos e gravados diretamente no SVG!
-      // Só aplicamos rotação suplementar caso haja um gesto ocioso específico (grooming/banho/soneca).
-      const pivOx = ikP && ikP.anchorSvg ? ikP.anchorSvg.x : p.ox;
-      const pivOy = ikP && ikP.anchorSvg ? ikP.anchorSvg.y : p.oy;
-      const pivKx = ikP && ikP.kneeSvg ? ikP.kneeSvg.x : p.kx;
-      const pivKy = ikP && ikP.kneeSvg ? ikP.kneeSvg.y : p.ky;
+      // Quando SpiderLeg + Vec2 IK está ativo, 100% da geometria das patas (inclusive
+      // posturas especiais, grooming, soneca/espreguiçar, postura em X e beliscar teia)
+      // já é resolvida suavemente nos vértices reais em AranhasCinematicaIK!
+      // Portanto garantimos ZERO transform rígido duplicado nos grupos <g>.
+      if (ikP) {
+        if (p._angEscrito !== 0) {
+          p._angEscrito = 0;
+          p.angAtual = 0;
+          p.el.removeAttribute("transform");
+        }
+        if (p.distalEl && p._angDistalEscrito !== 0) {
+          p._angDistalEscrito = 0;
+          p.angDistalAtual = 0;
+          p.distalEl.removeAttribute("transform");
+        }
+        continue;
+      }
+
+      const pivOx = p.ox;
+      const pivOy = p.oy;
+      const pivKx = p.kx;
+      const pivKy = p.ky;
 
       p.angAtual = lerp(p.angAtual, alvoAng, Math.min(1, dt * 18));
       if (Math.abs(p.angAtual) < 0.12) {
@@ -5256,10 +5833,25 @@ const AranhasAtelie = (() => {
     }
   }
 
-  function desenharTeiaCantoDinamica(inst, st) {
+  function desenharTeiaCantoDinamica(inst, st, dt = 0.016) {
     if (!inst.fioPath) return;
     const opSeda = Math.max(0, Math.min(1, st.progressoSeda));
-    if (inst.fioSvg) inst.fioSvg.style.opacity = (0.44 * opSeda).toFixed(3);
+    if (inst.fioSvg) inst.fioSvg.style.opacity = (0.48 * opSeda).toFixed(3);
+
+    // Física elástica amortecida (estilo Verlet/mola) para vibração orgânica dos fios da teia
+    if (st.webVibAmp == null) {
+      st.webVibAmp = 0;
+      st.webVibVel = 0;
+    }
+    if (st.vibracaoRestante > 0) {
+      st.webVibVel += Math.sin(inst.tempoVida * 36) * 260 * dt;
+    } else if (st.beliscoRestante > 0) {
+      st.webVibVel += Math.sin(inst.tempoVida * 20) * 120 * dt;
+    }
+    const springK = 240;
+    const damping = 7.5;
+    st.webVibVel += (-springK * st.webVibAmp - damping * st.webVibVel) * dt;
+    st.webVibAmp = Math.max(-12, Math.min(12, st.webVibAmp + st.webVibVel * dt));
 
     const dx = st.px - st.vx;
     const dy = st.py - st.vy;
@@ -5268,18 +5860,35 @@ const AranhasAtelie = (() => {
     const uy = dy / dist;
     const nx = -uy;
     const ny = ux;
-    const vib = st.vibracaoRestante > 0 ? Math.sin(inst.tempoVida * 38) * 3.8 : st.beliscoRestante > 0 ? Math.sin(inst.tempoVida * 16) * 1.8 : 0;
+    const vib = st.webVibAmp;
 
     let dTeia = `M ${st.vx.toFixed(1)} ${st.vy.toFixed(1)} Q ${((st.vx + st.x) * 0.5 + nx * vib).toFixed(1)} ${((st.vy + st.y) * 0.5 + ny * vib).toFixed(1)} ${st.x.toFixed(1)} ${st.y.toFixed(1)}`;
     if (st.teiaPropria) {
       const r = st.raioTeia;
-      const sgn = st.canto === "top-right" ? -1 : 1;
-      for (const ang of [0.12, 0.5, 0.92, 1.32]) {
-        dTeia += ` M ${st.vx.toFixed(1)} ${st.vy.toFixed(1)} L ${(st.vx + sgn * Math.cos(ang) * r).toFixed(1)} ${(st.vy + Math.sin(ang) * r).toFixed(1)}`;
+      const sgnX = st.canto === "top-right" || st.canto === "bottom-right" ? -1 : 1;
+      const sgnY = st.canto === "bottom-left" || st.canto === "bottom-right" ? -1 : 1;
+      const angs = [0.06, 0.28, 0.52, 0.78, 1.05, 1.30, 1.51];
+      // Fios radiais surgem progressivamente enquanto a aranha ancora a estrutura da casa (0 -> 0.48)
+      const radiaisVisiveis = Math.max(1, Math.ceil(Math.min(1, opSeda / 0.48) * angs.length));
+      for (let i = 0; i < radiaisVisiveis; i++) {
+        const ang = angs[i];
+        const fracR = i === radiaisVisiveis - 1 && opSeda < 0.48 ? Math.min(1, (opSeda / 0.48) * angs.length - i) : 1;
+        const ex = st.vx + sgnX * Math.cos(ang) * r * fracR;
+        const ey = st.vy + sgnY * Math.sin(ang) * r * fracR;
+        const vibFio = vib * (0.45 + 0.55 * Math.sin(i * 1.1 + inst.tempoVida * 6));
+        const mx = (st.vx + ex) * 0.5 + nx * vibFio * 0.45;
+        const my = (st.vy + ey) * 0.5 + ny * vibFio * 0.45;
+        dTeia += ` M ${st.vx.toFixed(1)} ${st.vy.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`;
       }
-      for (const f of [0.34, 0.62, 0.9]) {
+      // Espirais concêntricas tecidas progressivamente conforme a aranha percorre o canto (0.45 -> 1.0)
+      const aneis = [0.20, 0.36, 0.52, 0.68, 0.84, 0.96];
+      const progEspiral = Math.max(0, (opSeda - 0.42) / 0.58);
+      const aneisVisiveis = Math.floor(progEspiral * aneis.length);
+      for (let j = 0; j < aneisVisiveis; j++) {
+        const f = aneis[j];
         const rr = r * f;
-        dTeia += ` M ${(st.vx + sgn * rr).toFixed(1)} ${(st.vy + 2).toFixed(1)} Q ${(st.vx + sgn * rr * 0.68 + nx * vib * 0.5).toFixed(1)} ${(st.vy + rr * 0.68 + ny * vib * 0.5).toFixed(1)} ${(st.vx + sgn * 2).toFixed(1)} ${(st.vy + rr).toFixed(1)}`;
+        const sag = 0.66 + vib * 0.008 * f;
+        dTeia += ` M ${(st.vx + sgnX * rr).toFixed(1)} ${(st.vy + sgnY * 2).toFixed(1)} Q ${(st.vx + sgnX * rr * sag + nx * vib * 0.72 * f).toFixed(1)} ${(st.vy + sgnY * rr * sag + ny * vib * 0.72 * f).toFixed(1)} ${(st.vx + sgnX * 2).toFixed(1)} ${(st.vy + sgnY * rr).toFixed(1)}`;
       }
     }
     if (dTeia !== inst._lastTeiaD) {
@@ -5299,7 +5908,7 @@ const AranhasAtelie = (() => {
         for (let k = 1; k <= passos; k++) {
           const frac = k / 7;
           const lado = k % 2 === 0 ? -1 : 1;
-          dZ += ` L ${(xIni + ux * (compZ * frac) + nx * (lado * ampZ + vib * 0.6)).toFixed(1)} ${(yIni + uy * (compZ * frac) + ny * (lado * ampZ + vib * 0.6)).toFixed(1)}`;
+          dZ += ` L ${(xIni + ux * (compZ * frac) + nx * (lado * ampZ + vib * 0.65)).toFixed(1)} ${(yIni + uy * (compZ * frac) + ny * (lado * ampZ + vib * 0.65)).toFixed(1)}`;
         }
       }
       if (dZ !== inst._lastEstabD) {
@@ -5315,6 +5924,142 @@ const AranhasAtelie = (() => {
     const st = inst.estado;
     if (!ac) return false;
     ac.tempo += dt;
+
+    // 0. CAÇADA NA TEIA DE CANTO PERSISTENTE: corre -> embala -> alimenta -> repousa -> devora a teia -> sai!
+    if (ac.tipo === "cacar_na_teia_canto") {
+      const web = ac.web;
+      const pr = ac.presa;
+      if (!web) {
+        inst.acaoEspecial = null;
+        return false;
+      }
+      if (ac.fase === "correndo_presa") {
+        if (!pr || !presasAtivas.includes(pr)) {
+          ac.fase = "devorando_teia";
+          ac.tempo = 0;
+          web.consumindo = true;
+          return true;
+        }
+        const dx = pr.x - st.x;
+        const dy = pr.y - st.y;
+        const dist = Math.hypot(dx, dy);
+        const vel = 168;
+        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (dist <= 16) {
+          ac.fase = "embalando";
+          ac.tempo = 0;
+          ac.cx = pr.x;
+          ac.cy = pr.y;
+        } else {
+          st.x += (dx / dist) * vel * dt;
+          st.y += (dy / dist) * vel * dt;
+          flags.andando = true;
+        }
+      } else if (ac.fase === "embalando") {
+        // Gira rapidamente em volta da presa envolvendo-a em um casulo de seda branca!
+        const durEmb = 1.95;
+        const frac = Math.min(1, ac.tempo / durEmb);
+        const angOrb = ac.tempo * 7.8;
+        const rOrb = 12;
+        st.x = ac.cx + Math.cos(angOrb) * rOrb;
+        st.y = ac.cy + Math.sin(angOrb) * rOrb;
+        st.anguloAlvo = (Math.atan2(ac.cy - st.y, ac.cx - st.x) * 180) / Math.PI + 90;
+        flags.arremessandoSeda = true;
+        flags.andando = true;
+        if (pr) {
+          pr.casuloProgresso = frac;
+          if (Math.random() < dt * 4) criarRastroPonto(ac.cx, ac.cy, true);
+        }
+        web.webVibVel += Math.sin(ac.tempo * 30) * 110 * dt;
+        if (ac.tempo >= durEmb) {
+          ac.fase = "alimentando";
+          ac.tempo = 0;
+        }
+      } else if (ac.fase === "alimentando") {
+        // Alimenta-se da presa embalada (sucção rítmica enquanto a presa encolhe e some)
+        const durAli = 2.8;
+        const frac = Math.min(1, ac.tempo / durAli);
+        flags.andando = false;
+        flags.digestaoSuccao = true;
+        flags.contendoPresa = true;
+        st.x = lerp(st.x, ac.cx, Math.min(1, dt * 6));
+        st.y = lerp(st.y, ac.cy, Math.min(1, dt * 6));
+        if (pr) {
+          pr._escalaConsumo = Math.max(0.15, 1 - frac * 0.85);
+          if (pr.wrap) pr.wrap.style.opacity = Math.max(0, 1 - frac).toFixed(2);
+        }
+        if (ac.tempo >= durAli) {
+          if (pr) {
+            criarBolusExoesqueleto(ac.cx, ac.cy);
+            removerPresa(pr);
+          }
+          web.presaPresa = null;
+          ac.presa = null;
+          ac.fase = "repouso_pos_refeicao";
+          ac.tempo = 0;
+        }
+      } else if (ac.fase === "repouso_pos_refeicao") {
+        // Espera um pouco no centro da teia em postura "X" após comer
+        const dx = web.px - st.x;
+        const dy = web.py - st.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 10) {
+          st.x += (dx / d) * 85 * dt;
+          st.y += (dy / d) * 85 * dt;
+          st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+          flags.andando = true;
+        } else {
+          flags.andando = false;
+          flags.emPosturaX = true;
+          st.anguloAlvo = web.anguloRepouso;
+        }
+        if (ac.tempo >= 2.6) {
+          ac.fase = "devorando_teia";
+          ac.tempo = 0;
+          web.consumindo = true;
+        }
+      } else if (ac.fase === "devorando_teia") {
+        // Devora a própria teia em espiral reversa (reciclando a seda!) até sumir por completo
+        const durDev = 3.6;
+        const frac = Math.min(1, ac.tempo / durDev);
+        const sgnX = web.canto === "top-right" || web.canto === "bottom-right" ? -1 : 1;
+        const sgnY = web.canto === "bottom-left" || web.canto === "bottom-right" ? -1 : 1;
+        const angCanto = 0.14 + Math.abs(Math.sin(frac * 3.0 * Math.PI)) * 1.28;
+        const raioDev = web.raioTeia * (0.84 * (1 - frac) + 0.08);
+        const proxX = web.vx + sgnX * Math.cos(angCanto) * raioDev;
+        const proxY = web.vy + sgnY * Math.sin(angCanto) * raioDev;
+        st.anguloAlvo = (Math.atan2(proxY - st.y, proxX - st.x) * 180) / Math.PI + 90;
+        st.x = lerp(st.x, proxX, Math.min(1, dt * 8));
+        st.y = lerp(st.y, proxY, Math.min(1, dt * 8));
+        flags.andando = true;
+        flags.digestaoSuccao = true;
+        web.progressoSeda = Math.max(0, 1 - frac);
+        web.webVibVel += Math.sin(ac.tempo * 22) * 75 * dt;
+        if (ac.tempo >= durDev) {
+          removerTeiaPersistente(web);
+          ac.fase = "saindo";
+          ac.tempo = 0;
+          const ehDir = web.canto === "top-right" || web.canto === "bottom-right";
+          const ehInf = web.canto === "bottom-left" || web.canto === "bottom-right";
+          ac.exitX = ehDir ? web.vx + inst.tamPx * 1.6 : web.vx - inst.tamPx * 1.6;
+          ac.exitY = ehInf ? web.vy + inst.tamPx * 1.6 : web.vy - inst.tamPx * 1.6;
+        }
+      } else {
+        const dx = ac.exitX - st.x;
+        const dy = ac.exitY - st.y;
+        const d = Math.hypot(dx, dy);
+        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (d <= 12 || estaForaDaTela(st.x, st.y, inst.tamPx)) {
+          inst.acaoEspecial = null;
+          flags.terminado = true;
+        } else {
+          st.x += (dx / d) * 95 * dt;
+          st.y += (dy / d) * 95 * dt;
+          flags.andando = true;
+        }
+      }
+      return true;
+    }
 
     // 1. BEBER GOTA DE ORVALHO
     if (ac.tipo === "beber_orvalho") {
@@ -5539,7 +6284,7 @@ const AranhasAtelie = (() => {
         // Patas traseiras dão passos reais durante o movimento circular; 1º par fica erguido em ameaça!
         flags.andando = true;
         flags.disputaAmeaca = true;
-        flags.escalaX = inst.especie.id === "caranguejo" ? 1.09 : 1.05;
+        flags.escalaX = inst.especie.id === "aranha_pavao" ? 1.09 : 1.05;
         flags.escalaY = 1.07;
         flags.sombraExtra = 4.2;
 
@@ -5767,8 +6512,8 @@ const AranhasAtelie = (() => {
             st.anguloAlvo = angParaRival;
             flags.escalaX = 0.95;
             flags.escalaY = 1.04;
-          } else if (inst.especie.id === "caranguejo" && disp.tempoFase < 0.60) {
-            // Aranha-Caranguejo foge primeiro em arrancada lateral típica (Thomisidae) antes de disparar!
+          } else if (inst.especie.id === "aranha_pavao" && disp.tempoFase < 0.60) {
+            // Aranha-Pavão foge primeiro em arrancada lateral típica (Thomisidae) antes de disparar!
             if (!disp.sedaPerdedoraMarcada) {
               disp.sedaPerdedoraMarcada = true;
               criarRastroPonto(st.x, st.y, true);
@@ -6244,6 +6989,8 @@ const AranhasAtelie = (() => {
       chuteUrticante: false,
       bebendoAgua: false,
       dancaCortejo: false,
+      dancaPavao: false,
+      cortejoExibicao: false,
       ecdiseContraindo: false,
       tateandoCursor: false,
       espreguicando: false,
@@ -6251,13 +6998,174 @@ const AranhasAtelie = (() => {
       terminado: false
     };
 
-    // 0. Camuflagem de "Galhinho" (Tetragnatha) — imóvel em linha reta até o perigo passar!
-    if (inst.camuflagemRestante > 0) {
+    // 0. Consciência e Memória Curta (curiosity / caution / energy) + Relevo Físico da UI + HotZone Dwell Limit
+    if (inst._startleCooldown > 0) inst._startleCooldown = Math.max(0, inst._startleCooldown - dt);
+    if (inst._stepClimbTimer > 0) inst._stepClimbTimer = Math.max(0, inst._stepClimbTimer - dt);
+
+    const temUIScanner = typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.getElevationAt === "function";
+    const emHotZone = temUIScanner ? AranhasCinematicaIK.isInsideHotZone(st.x, st.y) : false;
+    if (temUIScanner) {
+      const targetElev = AranhasCinematicaIK.getElevationAt(st.x, st.y);
+      if (targetElev !== inst._lastTargetElev) {
+        inst._lastTargetElev = targetElev;
+        // Breve desaceleração de 0.15s–0.25s simulando subir/descer o degrau do card ou botão!
+        inst._stepClimbTimer = rand(0.15, 0.25);
+      }
+      inst._currentElevation = lerp(inst._currentElevation || 0, targetElev, Math.min(1, dt * 10));
+    }
+
+    // Regra "Passagem Livre, Sem Acampar" (HotZone Dwell Limit: 2.2s normal / 3.0s Golias)
+    const limiteHotZone = inst.especie.id === "tarantula_golias" ? 3.0 : 2.2;
+    if (emHotZone && !inst.caca && !inst.acaoEspecial && !inst.fugindo && st.tipo !== "repouso_teia_canto") {
+      inst._hotZoneDwellTime = (inst._hotZoneDwellTime || 0) + dt;
+      if (inst._hotZoneDwellTime >= limiteHotZone && !inst._exitingHotZone) {
+        inst._exitingHotZone = AranhasCinematicaIK.getNearestPerchPoint(st.x, st.y);
+        st.pausaRestante = 0;
+        if (inst._burst) inst._burst.fase = "andando";
+      }
+    } else if (!emHotZone) {
+      inst._hotZoneDwellTime = 0;
+      if (inst._exitingHotZone) inst._exitingHotZone = null;
+    }
+
+    if (inst.mente) {
+      const m = inst.mente;
+      if (m.memoriaMedo > 0) {
+        m.memoriaMedo = Math.max(0, m.memoriaMedo - dt);
+        m.caution = Math.max(25, m.caution - dt * 0.22);
+      } else {
+        // Ambiente calmo (especialmente se usuário concentrado 20-40s sem mexer o mouse): habituação/confiança!
+        const calmaMult = cursorAtual.paradoTempo >= 20 ? 2.4 : 1.0;
+        m.caution = Math.max(12, m.caution - dt * 1.4 * calmaMult);
+        m.curiosity = Math.min(95, m.curiosity + dt * (cursorAtual.paradoTempo >= 20 ? 1.8 : 0.45));
+      }
+      // Energia cai devagar andando e recupera em pausa
+      m.energy = Math.max(10, Math.min(100, m.energy + (flags.andando ? -dt * 1.1 : dt * 2.2)));
+    }
+
+    // Esconderijo "Por Baixo do Card" (UNDER_CARD) — para aranhas pequenas/médias (nunca Golias)
+    if (inst._underCard) {
+      const uc = inst._underCard;
+      uc.tempo += dt;
+      const c = uc.card;
+      const meiaU = inst.tamPx * 0.5;
+      if (uc.fase === "entrando") {
+        const dx = uc.alvoX - st.x;
+        const dy = uc.alvoY - st.y;
+        const d = Math.hypot(dx, dy);
+        const v = Math.max(85, inst.especie.velocidadeBase * 1.45);
+        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (d <= v * dt + 4 || uc.tempo > 1.2) {
+          uc.fase = "espiando";
+          uc.tempo = 0;
+          st.anguloAlvo = uc.angEspia;
+        } else {
+          st.x += (dx / d) * v * dt;
+          st.y += (dy / d) * v * dt;
+        }
+      } else if (uc.fase === "espiando") {
+        flags.andando = false;
+        st.anguloAlvo = uc.angEspia + Math.sin(uc.tempo * 2.5) * 8;
+        inst.comportamentoAtual = "probing";
+        if (uc.tempo >= uc.duracaoEspia) {
+          uc.fase = "saindo";
+          uc.tempo = 0;
+        }
+      } else {
+        const dx = uc.saidaX - st.x;
+        const dy = uc.saidaY - st.y;
+        const d = Math.hypot(dx, dy);
+        const v = Math.max(70, inst.especie.velocidadeBase * 1.15);
+        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (d <= v * dt + 4 || uc.tempo > 1.1) {
+          inst._underCard = null;
+          if (inst.wrap) inst.wrap.style.clipPath = "";
+        } else {
+          st.x += (dx / d) * v * dt;
+          st.y += (dy / d) * v * dt;
+        }
+      }
+      // Máscara inversa dinâmica: esconde a parte do corpo que entrou sob o retângulo do card!
+      if (inst._underCard && inst.wrap) {
+        const leftW = st.x - meiaU;
+        const topW = st.y - meiaU;
+        let clip = "";
+        if (uc.lado === "left") {
+          const cutRight = Math.max(0, leftW + inst.tamPx - c.left);
+          clip = `inset(0px ${cutRight.toFixed(1)}px 0px 0px)`;
+        } else if (uc.lado === "right") {
+          const cutLeft = Math.max(0, c.right - leftW);
+          clip = `inset(0px 0px 0px ${cutLeft.toFixed(1)}px)`;
+        } else if (uc.lado === "top") {
+          const cutBottom = Math.max(0, topW + inst.tamPx - c.top);
+          clip = `inset(0px 0px ${cutBottom.toFixed(1)}px 0px)`;
+        } else {
+          const cutTop = Math.max(0, c.bottom - topW);
+          clip = `inset(${cutTop.toFixed(1)}px 0px 0px 0px)`;
+        }
+        inst.wrap.style.clipPath = clip;
+      }
+    } else if (inst._exitingHotZone) {
+      // Prioridade máxima de saída da HotZone: caminha com determinação (+30%) até o poleiro mais próximo!
+      const pt = inst._exitingHotZone;
+      const dx = pt.x - st.x;
+      const dy = pt.y - st.y;
+      const d = Math.hypot(dx, dy);
+      st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      const angDiffHz = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
+      if (d <= 14) {
+        inst._exitingHotZone = null;
+        inst._hotZoneDwellTime = 0;
+        if (pt.angleDeg != null) st.anguloAlvo = pt.angleDeg;
+      } else if (angDiffHz <= 28) {
+        const velExit = inst.especie.velocidadeBase * 1.32;
+        st.x += (dx / d) * velExit * dt;
+        st.y += (dy / d) * velExit * dt;
+        flags.andando = true;
+      } else {
+        flags.andando = false;
+      }
+    } else if (inst._evadirFoco && inst._evadirFoco.tempo > 0) {
+      inst._evadirFoco.tempo -= dt;
+      flags.andando = true;
+      st.anguloAlvo = inst._evadirFoco.angAlvo;
+      const radEv = (((st.angulo || 0) - 90) * Math.PI) / 180;
+      const velEv = Math.max(95, inst.especie.velocidadeBase * 1.55);
+      st.x += Math.cos(radEv) * velEv * dt;
+      st.y += Math.sin(radEv) * velEv * dt;
+      if (inst._evadirFoco.tempo <= 0) inst._evadirFoco = null;
+    } else if (inst._startle && inst._startle.tempo > 0) {
+      inst._startle.tempo -= dt;
+      if (inst._startle.tipo === "freeze") {
+        flags.andando = false;
+        st.velEscalar = lerp(st.velEscalar || 0, 0, Math.min(1, dt * 18));
+      } else if (inst._startle.tipo === "recoil") {
+        flags.andando = true;
+        const radBack = (((st.angulo || 0) + 90) * Math.PI) / 180;
+        const recuoVel = Math.max(48, inst.especie.velocidadeBase * 0.95);
+        st.x += Math.cos(radBack) * recuoVel * dt;
+        st.y += Math.sin(radBack) * recuoVel * dt;
+        st.velEscalar = 0.6;
+      } else if (inst._startle.tipo === "veer") {
+        flags.andando = true;
+        st.anguloAlvo = inst._startle.angAlvo;
+        const angDiffS = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
+        if (angDiffS <= 28) {
+          const radGo = (((st.angulo || 0) - 90) * Math.PI) / 180;
+          const vVeer = inst.especie.velocidadeBase * 1.45;
+          st.x += Math.cos(radGo) * vVeer * dt;
+          st.y += Math.sin(radGo) * vVeer * dt;
+        }
+      }
+      if (inst._startle.tempo <= 0) inst._startle = null;
+    } else if (inst.camuflagemRestante > 0) {
       inst.camuflagemRestante -= dt;
       flags.andando = false;
-      flags.camuflagemGalhinho = true;
-      flags.escalaX = 0.88;
-      flags.escalaY = 1.07;
+      if (!inst.especie.timidaCongela) {
+        flags.camuflagemGalhinho = true;
+        flags.escalaX = 0.88;
+        flags.escalaY = 1.07;
+      }
     } else if (inst.defesaRestante > 0) {
       inst.defesaRestante -= dt;
       flags.andando = false;
@@ -6333,7 +7241,7 @@ const AranhasAtelie = (() => {
         flags.agachando = true;
         st.anguloAlvo = angParaOutro;
       } else if (inter.tipo === "camuflagem_depois_caranguejo") {
-        // Aranha-Caranguejo: congela achatada (0.55s), depois corre de lado mantendo garras voltadas à gigante!
+        // Aranha-Pavão: congela achatada (0.55s), depois corre de lado mantendo garras voltadas à gigante!
         st.anguloAlvo = angParaOutro;
         if (inter.tempo < 0.55) {
           flags.andando = false;
@@ -6350,11 +7258,11 @@ const AranhasAtelie = (() => {
           st.y += (perpY * 0.78 + uy * 0.62) * velLat * dt;
         }
       } else if (inter.tipo === "galhinho_depois_fuga") {
-        // Tecelã-de-Renda: postura críptica de galhinho imóvel tentando não ser notada
+        // Aranha-Joro (FREEZE_SHY): imóvel na posição atual até a Golias passar
         flags.andando = false;
-        flags.camuflagemGalhinho = true;
-        flags.escalaX = 0.9;
-        flags.escalaY = 1.08;
+      } else if (inter.tipo === "danca_pavao_exibicao") {
+        // Aranha-Pavão: PEACOCK_DANCE voltada para a outra aranha
+        aplicarDancaPavao(inst, st, flags, dt, outro ? outro.estado : null, inter.duracao - inter.tempo);
       } else if (inter.tipo === "balanco_fuga_tecela") {
         // Aranha Tecelã: balanço defensivo rápido (web-bouncing) antes de fugir
         flags.andando = false;
@@ -6401,9 +7309,6 @@ const AranhasAtelie = (() => {
         st.anguloAlvo = angParaOutro;
       } else if (inter.tipo === "camuflagem_galhinho_passagem") {
         flags.andando = false;
-        flags.camuflagemGalhinho = true;
-        flags.escalaX = 0.9;
-        flags.escalaY = 1.07;
       } else if (inter.tipo === "camuflagem_achatada_passagem") {
         flags.andando = false;
         flags.encolhida = true;
@@ -6451,6 +7356,7 @@ const AranhasAtelie = (() => {
           tipoFim === "avaliacao_visual" ||
           tipoFim === "advertencia_mutua" ||
           tipoFim === "guarda_cautela" ||
+          tipoFim === "danca_pavao_exibicao" ||
           tipoFim === "inspecao_breve"
         ) {
           desviarRotaAposEncontro(inst, outro, ladoFim, tipoFim === "guarda_e_contorno_largo" ? 1.55 : 1.05);
@@ -6502,7 +7408,11 @@ const AranhasAtelie = (() => {
           const dx = alvo.x - st.x;
           const dy = alvo.y - st.y;
           const dist = Math.hypot(dx, dy);
-          const vel = inst.especie.velocidadeBase * 0.92;
+          // Ñanduobyeté desacelera suavemente para ~35 px/s ao contornar quinas de cards (Dossiê 2.2)
+          const pertoQuina = dist < 42;
+          const fatorQuina = pertoQuina ? Math.max(0.45, dist / 42) : 1.0;
+          const velBase = inst.especie.velocidadeBase * ((inst.personalidade && inst.personalidade.agilidade) || 1.0);
+          const vel = Math.max(24, velBase * 0.94 * fatorQuina);
           if (dist <= vel * dt + 5) {
             st.x = alvo.x;
             st.y = alvo.y;
@@ -6511,12 +7421,22 @@ const AranhasAtelie = (() => {
               st.pausaFeita = true;
               st.pausaRestante = rand(1.4, 2.5);
               inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
+            } else if (st.idxAtual < st.rota.length && Math.random() < 0.45) {
+              // Breve pausa de alerta na quina antes de virar 90°
+              st.pausaRestante = rand(0.28, 0.62);
+              inst.comportamentoAtual = "probing";
             }
             if (st.idxAtual >= st.rota.length) flags.terminado = true;
           } else {
-            st.x += (dx / dist) * vel * dt;
-            st.y += (dy / dist) * vel * dt;
             st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+            // Regra Turn-Before-Move: nas quinas de 90°, gira no próprio eixo antes de avançar!
+            const angDiffCard = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
+            if (angDiffCard <= 25) {
+              st.x += (dx / dist) * vel * dt;
+              st.y += (dy / dist) * vel * dt;
+            } else {
+              flags.andando = false;
+            }
           }
         }
       }
@@ -6557,21 +7477,33 @@ const AranhasAtelie = (() => {
           st.tempoFase = 0;
         }
       } else if (st.fase === "reparando_teia") {
+        // Tecelagem viva em espiral no canto da tela (como se estivesse construindo sua casa no layout!)
         st.tempoFase += dt;
-        const frac = Math.min(1, st.tempoFase / st.duracaoReparo);
-        const angArco = frac * Math.PI * 2;
-        const raioArco = 11 * Math.sin(frac * Math.PI);
-        st.x = st.px + Math.cos(angArco) * raioArco;
-        st.y = st.py + Math.sin(angArco) * raioArco;
-        st.anguloAlvo = (Math.atan2(Math.cos(angArco), -Math.sin(angArco)) * 180) / Math.PI + 90;
-        st.progressoSeda = Math.min(1, 0.45 + frac * 0.55);
-        if (frac > 0.35 && frac < 0.72 && Math.random() < dt * 1.4) {
+        const durTecer = Math.max(4.4, st.duracaoReparo * 1.7);
+        const frac = Math.min(1, st.tempoFase / durTecer);
+        const sgnX = st.canto === "top-right" || st.canto === "bottom-right" ? -1 : 1;
+        const sgnY = st.canto === "bottom-left" || st.canto === "bottom-right" ? -1 : 1;
+        const voltas = 3.0;
+        // Vai e volta em arcos de 90° no canto expandindo do centro até a borda e voltando ao centro
+        const faseArco = frac * voltas * Math.PI;
+        const angCanto = 0.14 + Math.abs(Math.sin(faseArco)) * 1.28;
+        const raioEsp = st.raioTeia * (0.24 + Math.sin(frac * Math.PI) * 0.64);
+        const proxX = st.vx + sgnX * Math.cos(angCanto) * raioEsp;
+        const proxY = st.vy + sgnY * Math.sin(angCanto) * raioEsp;
+        st.anguloAlvo = (Math.atan2(proxY - st.y, proxX - st.x) * 180) / Math.PI + 90;
+        st.x = lerp(st.x, proxX, Math.min(1, dt * 7.5));
+        st.y = lerp(st.y, proxY, Math.min(1, dt * 7.5));
+        st.progressoSeda = Math.min(1, 0.42 + frac * 0.58);
+        if (Math.random() < dt * 1.8) {
           criarRastroPonto(st.x, st.y, true);
         }
-        if (st.tempoFase >= st.duracaoReparo) {
+        if (st.tempoFase >= durTecer) {
           st.fase = "aguardando_em_x";
           st.tempoFase = 0;
           st.progressoSeda = 1;
+          // Registra a teia concluída como persistente para permanecer no canto mesmo quando a aranha sair!
+          const webReg = registrarTeiaPersistente(inst, st);
+          if (webReg) webReg.dona = inst;
         }
       } else if (st.fase === "aguardando_em_x") {
         flags.andando = false;
@@ -6616,11 +7548,22 @@ const AranhasAtelie = (() => {
         const ease = st.t * st.t;
         const ox = st.origemPartidaX != null ? st.origemPartidaX : st.px;
         const oy = st.origemPartidaY != null ? st.origemPartidaY : st.py;
-        const destinoX = st.canto === "top-right" ? st.vx + inst.tamPx * 1.55 : st.vx - inst.tamPx * 1.55;
-        const destinoY = st.vy - inst.tamPx * 1.55;
+        const ehDir = st.canto === "top-right" || st.canto === "bottom-right";
+        const ehInf = st.canto === "bottom-left" || st.canto === "bottom-right";
+        const destinoX = ehDir ? st.vx + inst.tamPx * 1.55 : st.vx - inst.tamPx * 1.55;
+        const destinoY = ehInf ? st.vy + inst.tamPx * 1.55 : st.vy - inst.tamPx * 1.55;
         st.x = lerp(ox, destinoX, ease);
         st.y = lerp(oy, destinoY, ease);
-        st.progressoSeda = Math.max(0, 1 - ease * 1.15);
+        // Ao sair, a teia PERMANECE no canto esperando presas! (desvincula o SVG da instância)
+        if (st._teiaPersistenteRef) {
+          st._teiaPersistenteRef.dona = null;
+          st.progressoSeda = 1;
+          inst.fioSvg = null;
+          inst.fioPath = null;
+          inst.estabPath = null;
+        } else {
+          st.progressoSeda = Math.max(0, 1 - ease * 1.15);
+        }
         st.anguloAlvo = (Math.atan2(destinoY - oy, destinoX - ox) * 180) / Math.PI + 90;
         if (st.t >= 1 || estaForaDaTela(st.x, st.y, inst.tamPx)) {
           if (estaForaDaTela(st.x, st.y, inst.tamPx)) {
@@ -6699,20 +7642,25 @@ const AranhasAtelie = (() => {
           }
         }
       }
-    } else if (st.tipo === "lateral_caranguejo") {
+    } else if (st.tipo === "danca_pavao") {
       if (st.pausaRestante > 0) {
         flags.andando = false;
         st.velEscalar = lerp(st.velEscalar, 0, dt * 9);
         st.pausaRestante -= dt;
+        if (inst.especie.dancaPavao && inst.comportamentoAtual === "danca_pavao" && !inst.fugindo) {
+          const alvoC = cursorAtual.ativo && Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y) <= 320 ? cursorAtual : null;
+          aplicarDancaPavao(inst, st, flags, dt, alvoC, st.pausaRestante);
+        }
       } else {
         st.tempoAtePausa -= dt;
         if (st.tempoAtePausa <= 0) {
-          st.pausaRestante = rand(1.1, 2.2);
+          st.pausaRestante = inst.especie.dancaPavao ? rand(2.8, 4.2) : rand(1.1, 2.2);
           st.tempoAtePausa = rand(2.2, 4.0);
           inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
         } else {
           const pulso = 0.85 + Math.sin(inst.tempoVida * 3.1) * 0.18;
           st.velEscalar = lerp(st.velEscalar, pulso, dt * 5);
+          st.anguloAlvo = st.dir > 0 ? 90 : -90;
           st.x += st.dir * inst.especie.velocidadeBase * st.velEscalar * dt;
           st.y = st.yBase + Math.sin(st.x * 0.035) * 3.5;
           if ((st.dir > 0 && st.x >= st.xFim) || (st.dir < 0 && st.x <= st.xFim)) {
@@ -6742,34 +7690,183 @@ const AranhasAtelie = (() => {
             st.anguloAlvo = (Math.atan2(cursorAtual.y - st.y, cursorAtual.x - st.x) * 180) / Math.PI + 90;
           }
         }
+        if (inst.especie.dancaPavao && inst.comportamentoAtual === "danca_pavao" && !inst.fugindo && st.pausaRestante > 0.6) {
+          const alvoC = cursorAtual.ativo && Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y) <= 320 ? cursorAtual : null;
+          aplicarDancaPavao(inst, st, flags, dt, alvoC, st.pausaRestante);
+        }
       } else {
-        let alvoVel = 0.88 + Math.sin(inst.tempoVida * 2.6 + inst.uid) * 0.16;
+        // 1. Macro-Exploração pela Interface (uiTarget + EDGE_WALK) + Wander Steering + Turn-Before-Move + Burst & Hesitate
+        const spCfg = typeof AranhasCinematicaIK !== "undefined" && AranhasCinematicaIK.SPECIES_CONFIG
+          ? AranhasCinematicaIK.SPECIES_CONFIG[inst.especie.id]
+          : null;
+        const bCfg = (spCfg && spCfg.burstCfg) || { moveMin: 0.35, moveMax: 1.15, pauseMin: 0.45, pauseMax: 1.85, burstPower: 1.18, brakeSharpness: 11 };
+        const ritmoP = (inst.personalidade && inst.personalidade.ritmo) || 1.0;
+        const agilP = (inst.personalidade && inst.personalidade.agilidade) || 1.0;
+        const ehSalticidae = inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao";
+        const ehGolias = inst.especie.id === "tarantula_golias";
+
+        let alvoVel = 0.95;
+        let freioLerp = bCfg.brakeSharpness || 10;
         let offsetSaltoY = 0;
         let recuoMolaPx = 0;
+        let microRecuoAtivo = false;
 
-        // Papa-moscas sempre realiza ciclos de preparação + salto longo e veloz durante seus deslocamentos!
+        // Garante um Macro-objetivo real na interface (quina/borda de outro card ou sidebar a >= 220px)
+        if (!inst._uiTarget && !inst._edgeWalk && st.t < 0.85 && temUIScanner) {
+          inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+        }
+
+        // Calcula direção orgânica combinando Macro-objetivo (uiTarget / EDGE_WALK) + Wander Steering suave
+        let dirOrg = { targetAngleDeg: st.anguloAlvo, inOpenCenter: false, nearCorner: false };
+        if (st.t < 0.85 && typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.calcularDirecaoOrganica === "function") {
+          dirOrg = AranhasCinematicaIK.calcularDirecaoOrganica(inst, dt, st.anguloAlvo, inst.tempoVida);
+          if (inst._edgeWalk) {
+            // EDGE_WALK: caminha 80-200px seguindo a moldura do card antes de descansar ou trocar de destino!
+            const ew = inst._edgeWalk;
+            const dxE = ew.endX - st.x;
+            const dyE = ew.endY - st.y;
+            const distE = Math.hypot(dxE, dyE);
+            if (distE < 18 || ew.tempo > 5.5) {
+              inst._edgeWalk = null;
+              inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+              if (!emHotZone) {
+                st.pausaRestante = rand(0.9, 1.8);
+                inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
+              }
+            } else {
+              ew.tempo += dt;
+              dirOrg.targetAngleDeg = (Math.atan2(dyE, dxE) * 180) / Math.PI + 90;
+            }
+          } else if (inst._uiTarget) {
+            const ut = inst._uiTarget;
+            const dxU = ut.x - st.x;
+            const dyU = ut.y - st.y;
+            const distU = Math.hypot(dxU, dyU);
+            if (distU < 36) {
+              // Chegou na borda escolhida: inicia EDGE_WALK ao longo da moldura do card!
+              if (ut.edge && !emHotZone) {
+                const e = ut.edge;
+                const eLen = Math.max(1, Math.hypot(e.x2 - e.x1, e.y2 - e.y1));
+                const uxE = (e.x2 - e.x1) / eLen;
+                const uyE = (e.y2 - e.y1) / eLen;
+                const stepLen = Math.min(eLen * 0.7, rand(80, 200));
+                const dirSign = Math.hypot(e.x2 - st.x, e.y2 - st.y) > Math.hypot(e.x1 - st.x, e.y1 - st.y) ? 1 : -1;
+                inst._edgeWalk = {
+                  endX: Math.max(24, Math.min(vpW - 24, st.x + uxE * dirSign * stepLen)),
+                  endY: Math.max(24, Math.min(vpH - 24, st.y + uyE * dirSign * stepLen)),
+                  tempo: 0
+                };
+              } else {
+                inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+                if (!emHotZone) {
+                  st.pausaRestante = rand(0.7, 1.5);
+                  inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
+                }
+              }
+              inst._uiTarget = null;
+            } else {
+              const angMacro = (Math.atan2(dyU, dxU) * 180) / Math.PI + 90;
+              // 68% rumo ao Macro-objetivo + 32% Wander orgânico (garante cruzar a tela toda sem rodar em círculos!)
+              dirOrg.targetAngleDeg = lerpAngulo(angMacro, dirOrg.targetAngleDeg, 0.32);
+            }
+          }
+        } else if (st.p3) {
+          // Na reta final da visita, direciona suavemente para sair pela borda
+          dirOrg.targetAngleDeg = (Math.atan2(st.p3.y - st.y, st.p3.x - st.x) * 180) / Math.PI + 90;
+        }
+
+        // Ritmo Selvagem: Burst & Hesitate (nunca inicia pausa dentro de uma HotZone!)
+        if (st.faseSalto !== "agachando" && st.faseSalto !== "no_ar" && st.faseSalto !== "aterrissando" && inst._burst) {
+          const b = inst._burst;
+          b.tempo += dt;
+          if (b.fase === "pausa_curta") {
+            if (emHotZone) {
+              // Proibido acampar dentro de HotZone: retoma caminhada imediatamente!
+              b.fase = "andando";
+              b.tempo = 0;
+              b.duracao = rand(bCfg.moveMin, bCfg.moveMax) / ritmoP;
+            } else {
+              flags.andando = false;
+              alvoVel = 0;
+              freioLerp = Math.max(14, bCfg.brakeSharpness * 1.35);
+
+              // Micro-recuo cauteloso (5–10 px) no início de ~28% das hesitações
+              if (b.recuoRestantePx > 0 && b.tempo < 0.35) {
+                const passoRec = Math.min(b.recuoRestantePx, 28 * dt);
+                b.recuoRestantePx -= passoRec;
+                const radBack = (((st.angulo || 0) + 90) * Math.PI) / 180;
+                st.x += Math.cos(radBack) * passoRec;
+                st.y += Math.sin(radBack) * passoRec;
+                microRecuoAtivo = true;
+                flags.andando = true;
+              }
+
+              // Durante a hesitação, Salticidae olha em blocos para o cursor/lados; demais mudam rumo (20°–70°)
+              if (ehSalticidae && cursorAtual.ativo) {
+                const dC = Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y);
+                if (dC >= 85 && dC <= 320) {
+                  const angC = (Math.atan2(cursorAtual.y - st.y, cursorAtual.x - st.x) * 180) / Math.PI + 90;
+                  st.anguloAlvo = Math.round(angC / 16) * 16;
+                }
+              } else if (b.olharOffset && b.tempo > b.pausaDuracao * 0.45) {
+                st.anguloAlvo = st.angulo + b.olharOffset;
+                b.olharOffset = 0;
+              }
+
+              if (b.tempo >= b.pausaDuracao) {
+                b.fase = "andando";
+                b.tempo = 0;
+                b.duracao = rand(bCfg.moveMin, bCfg.moveMax) / ritmoP;
+              }
+            }
+          } else {
+            const fracB = Math.min(1, b.tempo / Math.max(0.14, b.duracao));
+            const easeRamp = 1 - Math.pow(1 - Math.min(1, fracB * 2.6), 3);
+            const easeBrake = 1 - Math.pow(fracB, 2.4) * 0.38;
+            const bonusCentro = dirOrg.inOpenCenter ? 1.32 : 1.0;
+            // Desaceleração breve ao subir/descer degrau de relevo (0.15s–0.25s)
+            const fatorDegrau = inst._stepClimbTimer > 0 ? 0.46 : 1.0;
+            alvoVel = (bCfg.burstPower || 1.15) * easeRamp * easeBrake * agilP * bonusCentro * fatorDegrau;
+
+            st.anguloAlvo = lerpAngulo(st.anguloAlvo, dirOrg.targetAngleDeg, Math.min(1, dt * (ehGolias ? 2.6 : 4.6)));
+
+            const pararPorQuina = !emHotZone && dirOrg.nearCorner && b.tempo > 0.35 && Math.random() < dt * 2.2;
+            if (!emHotZone && (b.tempo >= b.duracao || pararPorQuina) && st.t > 0.06 && st.t < 0.88) {
+              b.fase = "pausa_curta";
+              b.tempo = 0;
+              b.pausaDuracao = rand(bCfg.pauseMin, bCfg.pauseMax) / ritmoP;
+              b.olharOffset = (Math.random() < 0.5 ? 1 : -1) * rand(20, ehSalticidae ? 48 : 70);
+              b.recuoRestantePx = Math.random() < 0.28 ? rand(5, 10) : 0;
+              inst.comportamentoAtual = ehSalticidae
+                ? "curiosa"
+                : ehGolias
+                  ? "probing"
+                  : sortearComportamentoPausa(inst.especie);
+            }
+          }
+        }
+
+        // Papa-moscas: saltinhos ocasionais com preparação agachada + arco parabólico de altura z
         if (st.tipo === "saltinhos" || inst.especie.id === "papa_moscas") {
-          if (st.faseSalto === "andando" && st.t >= st.proximoSaltoT && st.t < 0.82) {
+          if (st.faseSalto === "andando" && st.t >= st.proximoSaltoT && st.t < 0.82 && (!inst._burst || inst._burst.fase === "andando")) {
             st.faseSalto = "agachando";
             st.saltoT = 0;
             st.ancoraSaltoCriada = false;
-            st.proximoSaltoT = st.t + rand(0.16, 0.24);
+            st.proximoSaltoT = st.t + rand(0.14, 0.24);
           }
 
           if (st.faseSalto === "agachando") {
-            // PREPARAÇÃO PARA PULAR (~0.45s): para, ancora seda, recua como mola, achata o corpo,
-            // flexiona profundamente os pares III e IV e ergue o Par I mirando à frente!
             flags.andando = false;
             flags.agachando = true;
             flags.preparandoSalto = true;
             alvoVel = 0;
-            st.saltoT += dt * 2.22;
+            st.saltoT += dt * 2.35;
             const p = Math.min(1, st.saltoT);
             if (!st.ancoraSaltoCriada && p >= 0.25) {
               st.ancoraSaltoCriada = true;
               criarRastroPonto(st.x, st.y, true);
             }
-            recuoMolaPx = Math.sin(p * Math.PI * 0.85) * 6.5;
+            recuoMolaPx = Math.sin(p * Math.PI * 0.85) * 6.0;
             flags.escalaX = 1 + p * 0.16;
             flags.escalaY = 1 - p * 0.22;
             if (st.saltoT >= 1) {
@@ -6778,15 +7875,14 @@ const AranhasAtelie = (() => {
               st.saltoT = 0;
             }
           } else if (st.faseSalto === "no_ar") {
-            // SALTO BALÍSTICO LONGO E VELOZ (~0.21s cobrindo grande distância com arco alto!)
             flags.andando = false;
             flags.noAr = true;
-            alvoVel = 5.35;
+            alvoVel = 3.2;
             st.saltoT += dt * 4.65;
             const arco = Math.sin(Math.min(1, st.saltoT) * Math.PI);
-            offsetSaltoY = -arco * 24;
+            offsetSaltoY = -arco * 22;
             flags.escalaX = 1 + arco * 0.12;
-            flags.escalaY = 1 + arco * 0.34;
+            flags.escalaY = 1 + arco * 0.32;
             flags.sombraExtra = arco * 17;
             if (st.saltoT >= 1) {
               st.faseSalto = "aterrissando";
@@ -6794,37 +7890,65 @@ const AranhasAtelie = (() => {
             }
           } else if (st.faseSalto === "aterrissando") {
             flags.andando = false;
-            alvoVel = 0.12;
+            alvoVel = 0.08;
             st.saltoT += dt * 5.8;
             const bounce = Math.sin(Math.min(1, st.saltoT) * Math.PI);
             flags.escalaX = 1 + bounce * 0.11;
             flags.escalaY = 1 - bounce * 0.11;
             if (st.saltoT >= 1) {
               st.faseSalto = "andando";
-              st.pausaRestante = rand(0.65, 1.25);
+              st.pausaRestante = rand(0.55, 1.15);
               inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
             }
           }
         }
 
-        st.velEscalar = lerp(st.velEscalar, alvoVel, Math.min(1, dt * (flags.noAr ? 24 : flags.agachando ? 18 : 6)));
-        st.t += (dt * st.velEscalar) / st.duracao;
+        // 2. REGRA DE "VIRAR ANTES DE ANDAR" (Turn-Before-Move):
+        // Se a diferença angular ultrapassar 25°, reduz velocidade linear para quase zero e gira no próprio eixo primeiro!
+        const angDiffMove = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
+        if (!flags.noAr && !flags.agachando && !microRecuoAtivo && angDiffMove > 25) {
+          alvoVel = Math.min(alvoVel, 0.04);
+          flags.andando = false;
+        }
+
+        st.velEscalar = lerp(st.velEscalar, alvoVel, Math.min(1, dt * (flags.noAr ? 24 : flags.agachando ? 18 : freioLerp)));
+
+        // Avança tempo de vida da travessia (para sair organicamente ao concluir a visita)
+        st.t += dt / Math.max(9.0, st.duracao * 1.25);
+
+        // Pausas de tato no meio do caminho para a Tarântula Golias
+        if (st.pausasTato && st.pausasTato.length > 0 && st.t >= st.pausasTato[0]) {
+          st.pausasTato.shift();
+          st.pausaRestante = rand(1.4, 2.3);
+          inst.comportamentoAtual = "probing";
+          st.anguloAlvo = st.angulo + (Math.random() < 0.5 ? 1 : -1) * rand(22, 48);
+        }
 
         if (!st.pausaFeita && st.faseSalto !== "no_ar" && st.faseSalto !== "agachando" && st.t >= st.pausaT) {
           st.pausaFeita = true;
-          st.pausaRestante = rand(1.3, 2.5);
-          inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
+          st.pausaRestante = ehGolias ? rand(1.5, 2.4) : rand(1.0, 2.1);
+          inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
         }
 
         if (st.t >= 1) {
           flags.terminado = true;
-        } else {
-          const pos = pontoBezierCubica(st.t, st.p0, st.p1, st.p2, st.p3);
-          const tan = derivadaBezierCubica(st.t, st.p0, st.p1, st.p2, st.p3);
-          const lenTan = Math.max(1, Math.hypot(tan.x, tan.y));
-          st.x = pos.x - (tan.x / lenTan) * recuoMolaPx;
-          st.y = pos.y - (tan.y / lenTan) * recuoMolaPx + offsetSaltoY;
-          st.anguloAlvo = (Math.atan2(tan.y, tan.x) * 180) / Math.PI + 90;
+        } else if (!microRecuoAtivo && (st.velEscalar > 0.018 || flags.agachando || flags.noAr)) {
+          // Deslocamento real ao longo do eixo atual do corpo (garante que nunca anda "de lado" nem em reta rígida!)
+          const radFwd = (((st.angulo || 0) - 90) * Math.PI) / 180;
+          const velPx = inst.especie.velocidadeBase * st.velEscalar;
+          if (flags.agachando) {
+            st.x -= Math.cos(radFwd) * recuoMolaPx * dt * 3.5;
+            st.y -= Math.sin(radFwd) * recuoMolaPx * dt * 3.5;
+          } else {
+            st.x += Math.cos(radFwd) * velPx * dt;
+            st.y += Math.sin(radFwd) * velPx * dt + offsetSaltoY * dt * 4.5;
+          }
+          // Mantém dentro da viewport enquanto está explorando (t < 0.85)
+          if (st.t < 0.85) {
+            const pad = Math.max(22, inst.tamPx * 0.32);
+            st.x = Math.max(pad, Math.min(vpW - pad, st.x));
+            st.y = Math.max(pad, Math.min(vpH - pad, st.y));
+          }
         }
       }
     }
@@ -6854,8 +7978,26 @@ const AranhasAtelie = (() => {
       }
     }
 
-    st.angulo = lerpAngulo(st.angulo, st.anguloAlvo, dt * (inst.fugindo ? 16 : 8));
+    // Taxa de giro fiel à espécie (Golias gira devagar/imponente; Salticidae gira em blocos rápidos)
+    const turnCfg = typeof AranhasCinematicaIK !== "undefined" && AranhasCinematicaIK.SPECIES_CONFIG
+      ? AranhasCinematicaIK.SPECIES_CONFIG[inst.especie.id]
+      : null;
+    const turnRate = inst.fugindo
+      ? Math.max(12, (turnCfg ? turnCfg.turnRateBase * 1.8 : 16))
+      : (turnCfg ? turnCfg.turnRateBase : 8);
+    st.angulo = lerpAngulo(st.angulo, st.anguloAlvo, Math.min(1, dt * turnRate));
     const desloc = Math.hypot(st.x - prevX, st.y - prevY);
+
+    // Altura Z dinâmica (agachamento cola sombra no corpo; salto/rapel/ballooning afasta sombra)
+    inst._alturaZ = flags.agachando || flags.encolhida
+      ? -1.8
+      : flags.sombraExtra > 0.1
+        ? flags.sombraExtra
+        : st.tipo === "ballooning"
+          ? 16
+          : st.tipo === "rapel_fio"
+            ? 7
+            : 0;
 
     // Watchdog anti-travamento nas bordas/cantos: nenhuma aranha pode ficar parada pela metade sem se mexer!
     if (!isFinite(st.x) || !isFinite(st.y)) {
@@ -6915,7 +8057,7 @@ const AranhasAtelie = (() => {
 
     if (inst.fioPath) {
       if (st.temTeiaCanto) {
-        desenharTeiaCantoDinamica(inst, st);
+        desenharTeiaCantoDinamica(inst, st, dt);
       } else if (st.temFio) {
         const yPonta = Math.max(0, st.y);
         const mx = (st.fioX + st.x) * 0.5;
@@ -6934,16 +8076,19 @@ const AranhasAtelie = (() => {
       }
     }
 
-    const bobCorpo = flags.andando && desloc > 0.05 ? Math.sin(inst.fasePassada * 2) * (inst.especie.id === "tarantula_golias" ? 1.15 : 0.65) : 0;
-    // 7. Inércia ao rolar a página (scroll): balanço pendular em fios + micro-agachada de aderência!
-    const offsetScrollX = (st.tipo === "rapel_fio" || st.tipo === "ballooning") ? inst.balancoScroll : 0;
-    if (inst.scrollAgachada > 0 && flags.andando) {
-      const fS = Math.sin((inst.scrollAgachada / 0.24) * Math.PI);
-      flags.escalaX *= 1 + fS * 0.06;
-      flags.escalaY *= 1 - fS * 0.06;
-    }
+    // Suspensão biomecânica real vinda do apoio tetrapode do IK (peso vertical + oscilação lateral/sway!)
+    const bobCorpo = Number.isFinite(inst._bodyBobY)
+      ? inst._bodyBobY
+      : (flags.andando && desloc > 0.05 ? Math.sin(inst.fasePassada * 2) * (inst.especie.id === "tarantula_golias" ? 1.1 : 0.55) : 0);
+    const swayLat = Number.isFinite(inst._bodySwayX) ? inst._bodySwayX : 0;
+    const radCorpo = ((st.angulo || 0) * Math.PI) / 180;
+    const swayOffX = Math.cos(radCorpo) * swayLat;
+    const swayOffY = Math.sin(radCorpo) * swayLat;
+    const rollCorpo = Number.isFinite(inst._bodyRollDeg) ? inst._bodyRollDeg : 0;
+    // Relevo visual: escala sutilmente maior quando apoiada em cards (1.035) ou botões (1.06)
+    const elevScale = 1 + (inst._currentElevation || 0) * 0.03;
     const meia = inst.tamPx / 2;
-    const txWrap = `translate3d(${(st.x - meia + offsetScrollX).toFixed(1)}px, ${(st.y - meia + bobCorpo).toFixed(1)}px, 0) rotate(${(st.angulo + offsetScrollX * 0.45).toFixed(1)}deg) scale(${flags.escalaX.toFixed(3)}, ${flags.escalaY.toFixed(3)})`;
+    const txWrap = `translate3d(${(st.x - meia + swayOffX).toFixed(1)}px, ${(st.y - meia + bobCorpo + swayOffY).toFixed(1)}px, 0) rotate(${(st.angulo + rollCorpo).toFixed(1)}deg) scale(${(flags.escalaX * elevScale).toFixed(3)}, ${(flags.escalaY * elevScale).toFixed(3)})`;
     if (txWrap !== inst._lastWrapTx) {
       inst._lastWrapTx = txWrap;
       inst.wrap.style.transform = txWrap;
@@ -7000,6 +8145,7 @@ const AranhasAtelie = (() => {
 
       verificarEncontrosEntreAranhas();
       verificarOportunidadesDeCaca();
+      atualizarTeiasPersistentes(dt);
       for (let i = ativas.length - 1; i >= 0; i--) {
         atualizarInstancia(ativas[i], dt);
       }
@@ -7069,9 +8215,11 @@ const AranhasAtelie = (() => {
     lerConfiguracoes();
     if (modoAtual === "desligado" || animacoesReduzidasAtivas()) {
       cancelarAgendamento();
+      cancelarAgendamentoTeia();
       limparTodas();
     } else {
       agendarProxima(false);
+      agendarProximaTeia(true);
     }
   }
 
@@ -7085,10 +8233,12 @@ const AranhasAtelie = (() => {
         return iniciarCenaCaca("papa_moscas", "mosca", true);
       case "caca_tecela_teia":
         return iniciarCenaCaca("tecela_canto", "mosquito", true);
+      case "caca_pavao_mosca":
       case "caca_caranguejo_mosca":
-        return iniciarCenaCaca("caranguejo", "mosca", true);
+        return iniciarCenaCaca("aranha_pavao", "mosca", true);
+      case "caca_joro_mosquito":
       case "caca_renda_mosquito":
-        return iniciarCenaCaca("tecela_renda", "mosquito", true);
+        return iniciarCenaCaca("aranha_joro", "mosquito", true);
       case "caca_nandu_mosca":
         return iniciarCenaCaca("nandu", "mosca", true);
       case "caca_filhote_mosquito":
@@ -7127,38 +8277,123 @@ const AranhasAtelie = (() => {
   let ultimoCheckCursorTs = 0;
 
   function processarPonteiro(clientX, clientY) {
+    const agora = performance.now();
+    if (cursorAtual.ativo && cursorAtual.lastTs > 0) {
+      const dtC = Math.max(0.008, (agora - cursorAtual.lastTs) / 1000);
+      const vx = (clientX - cursorAtual.x) / dtC;
+      const vy = (clientY - cursorAtual.y) / dtC;
+      cursorAtual.vx = lerp(cursorAtual.vx || 0, vx, 0.45);
+      cursorAtual.vy = lerp(cursorAtual.vy || 0, vy, 0.45);
+      cursorAtual.speed = Math.hypot(cursorAtual.vx, cursorAtual.vy);
+    }
     cursorAtual.x = clientX;
     cursorAtual.y = clientY;
+    cursorAtual.lastTs = agora;
     cursorAtual.ativo = true;
 
     if (!reagirCursor || (ativas.length === 0 && presasAtivas.length === 0)) return;
-    const agora = performance.now();
-    if (agora - ultimoCheckCursorTs < 75) return;
+    if (agora - ultimoCheckCursorTs < 55) return;
     ultimoCheckCursorTs = agora;
+
+    const cursorRapido = cursorAtual.speed > 420;
 
     for (let i = 0; i < ativas.length; i++) {
       const inst = ativas[i];
       if (inst.fugindo || inst.defesaRestante > 0) continue;
-      // Durante qualquer cena de caça ativa ou ação especial (cortejo, disputa, ecdise, ooteca, orvalho),
-      // protege a cena contra fuga acidental pelo ponteiro do mouse
       if (inst.caca || inst.acaoEspecial) continue;
 
       const dist = Math.hypot(clientX - inst.estado.x, clientY - inst.estado.y);
-      const raioFuga = inst.especie.posturaDefensiva ? 112 : 86;
+      const coragem = (inst.personalidade && inst.personalidade.coragem) || 1.0;
+      const raioBase = inst.especie.posturaDefensiva ? 112 : 84;
+      // Movimento brusco do cursor assusta a uma distância ligeiramente maior (estilo vídeo Itsy)
+      const raioFuga = (raioBase * (cursorRapido ? 1.28 : 1.0)) / coragem;
 
+      // Impulso físico elástico na teia de canto quando o cursor roça perto ou atravessa os fios!
+      if (inst.estado.tipo === "repouso_teia_canto" && inst.estado.temTeiaCanto) {
+        const distVertice = Math.hypot(clientX - inst.estado.vx, clientY - inst.estado.vy);
+        if (distVertice <= (inst.estado.raioTeia || 120) + 28) {
+          inst.estado.webVibVel = (inst.estado.webVibVel || 0) + Math.min(220, Math.max(65, cursorAtual.speed * 0.25)) * (Math.random() < 0.5 ? 1 : -1);
+          if (inst.estado.fase === "aguardando_em_x" && dist >= 84 && inst.estado.cooldownVibracao <= 0) {
+            inst.estado.vibracaoRestante = 0.72;
+            inst.estado.cooldownVibracao = 2.2;
+          }
+        }
+      }
+
+      // Espécies curiosas (Papa-Moscas, Aranha-Pavão, Ñanduobyeté) acompanham cursor calmo com giro de alerta!
       if (
-        inst.estado.tipo === "repouso_teia_canto" &&
-        inst.estado.fase === "aguardando_em_x" &&
-        dist >= 88 &&
-        dist <= 195 &&
-        inst.estado.cooldownVibracao <= 0
+        !cursorRapido &&
+        inst.especie.curiosaCursor &&
+        dist >= raioFuga + 12 &&
+        dist <= 285 &&
+        inst._burst &&
+        inst._burst.fase === "pausa_curta"
       ) {
-        inst.estado.vibracaoRestante = 0.72;
-        inst.estado.cooldownVibracao = 2.6;
+        inst.estado.anguloAlvo = (Math.atan2(clientY - inst.estado.y, clientX - inst.estado.x) * 180) / Math.PI + 90;
+      }
+
+      // Habituação (mouse lento reduz caution e aumenta curiosity) vs Memória de Medo (mouse brusco)
+      if (inst.mente && dist <= 260) {
+        if (cursorRapido) {
+          inst.mente.caution = Math.min(100, inst.mente.caution + 32);
+          inst.mente.memoriaMedo = Math.max(inst.mente.memoriaMedo, 120); // lembra por ~2 min
+        } else if (cursorAtual.speed < 140) {
+          inst.mente.caution = Math.max(8, inst.mente.caution - 2.2);
+          inst.mente.curiosity = Math.min(100, inst.mente.curiosity + 1.8);
+        }
+      }
+
+      // Micro-sustos instintivos variados a média distância diante de movimentos bruscos do cursor!
+      const raioStartle = inst.mente && inst.mente.caution > 65 ? 285 : 245;
+      if (
+        cursorRapido &&
+        dist >= raioFuga &&
+        dist <= raioStartle &&
+        !inst._startle &&
+        (!inst._startleCooldown || inst._startleCooldown <= 0)
+      ) {
+        inst._startleCooldown = rand(2.2, 4.0);
+        if (inst.especie.timidaCongela) {
+          // Aranha-Joro: FREEZE_SHY (2-5s completamente imóvel)
+          inst._startle = { tipo: "freeze", tempo: rand(2.0, 5.0) };
+        } else {
+          const rStartle = Math.random();
+          if (rStartle < 0.34) {
+            inst._startle = { tipo: "freeze", tempo: rand(0.7, 1.6) };
+          } else if (rStartle < 0.67) {
+            inst.estado.anguloAlvo = (Math.atan2(clientY - inst.estado.y, clientX - inst.estado.x) * 180) / Math.PI + 90;
+            inst._startle = { tipo: "recoil", tempo: rand(0.24, 0.40) };
+          } else {
+            const angLonge = (Math.atan2(inst.estado.y - clientY, inst.estado.x - clientX) * 180) / Math.PI + 90;
+            inst._startle = { tipo: "veer", tempo: rand(0.45, 0.75), angAlvo: angLonge + rand(-35, 35) };
+          }
+        }
         continue;
       }
 
       if (dist < raioFuga) {
+        // Esconderijo "Por Baixo do Card" (UNDER_CARD) ocasional para aranhas pequenas/médias (nunca Golias!)
+        if (
+          inst.especie.id !== "tarantula_golias" &&
+          !inst._underCard &&
+          Math.random() < 0.35 &&
+          typeof AranhasCinematicaIK !== "undefined" &&
+          typeof AranhasCinematicaIK.obterCardProximoParaEsconderijo === "function"
+        ) {
+          const nearC = AranhasCinematicaIK.obterCardProximoParaEsconderijo(inst.estado.x, inst.estado.y, 120);
+          if (nearC) {
+            const c = nearC.card;
+            const l = nearC.lado;
+            const half = inst.tamPx * 0.36;
+            const alvoX = l === "left" ? c.left + half : l === "right" ? c.right - half : Math.max(c.left + 30, Math.min(c.right - 30, inst.estado.x));
+            const alvoY = l === "top" ? c.top + half : l === "bottom" ? c.bottom - half : Math.max(c.top + 30, Math.min(c.bottom - 30, inst.estado.y));
+            const saidaX = l === "left" ? c.left - inst.tamPx * 0.65 : l === "right" ? c.right + inst.tamPx * 0.65 : alvoX;
+            const saidaY = l === "top" ? c.top - inst.tamPx * 0.65 : l === "bottom" ? c.bottom + inst.tamPx * 0.65 : alvoY;
+            const angEspia = l === "left" ? -90 : l === "right" ? 90 : l === "top" ? 0 : 180;
+            inst._underCard = { card: c, lado: l, fase: "entrando", tempo: 0, duracaoEspia: rand(1.5, 2.6), alvoX, alvoY, saidaX, saidaY, angEspia };
+            continue;
+          }
+        }
         acionarFuga(inst);
       }
     }
@@ -7180,43 +8415,57 @@ const AranhasAtelie = (() => {
       if (t) processarPonteiro(t.clientX, t.clientY);
     }, { passive: true });
 
-    // 8. Reação à vibração de cliques na bancada + Ponto de Interesse (POI) vetorial
-    window.addEventListener("pointerdown", (e) => {
+    // 8. Respeito ao Foco do Usuário + Atenção ao Clique na bancada!
+    function liberarAreaDeFoco(elAlvo, clickX = null, clickY = null) {
       if (ativas.length === 0) return;
-      if (typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.definirPontoInteresse === "function") {
-        const tag = (e.target?.tagName || "").toLowerCase();
-        if (!["button", "input", "select", "textarea", "a", "label"].includes(tag)) {
-          AranhasCinematicaIK.definirPontoInteresse(e.clientX, e.clientY);
+      let zona = null;
+      if (elAlvo && typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.registrarZonaFocoUsuario === "function") {
+        const ehInterativo = elAlvo.matches && elAlvo.matches("input, textarea, select, button, a, [contenteditable='true'], .btn-toque, .card-contador");
+        if (ehInterativo) {
+          zona = AranhasCinematicaIK.registrarZonaFocoUsuario(elAlvo, 4500);
         }
       }
-      if (!reagirCursor) return;
+
       for (let i = 0; i < ativas.length; i++) {
         const a = ativas[i];
-        if (a.fugindo || a.caca || a.acaoEspecial || a.interacao || a.defesaRestante > 0 || a.camuflagemRestante > 0) continue;
-        const d = Math.hypot(e.clientX - a.estado.x, e.clientY - a.estado.y);
-        if (d >= 95 && d <= 460) {
-          a.atencaoClique = { x: e.clientX, y: e.clientY, tempo: 0.65 };
+        if (a.fugindo) continue;
+        const ax = a.estado.x;
+        const ay = a.estado.y;
+
+        // Se a aranha estiver sobre o elemento clicado/focado ou muito perto do clique (< 72 px), vai rápido para a borda!
+        const sobreZona = zona && ax >= zona.left && ax <= zona.right && ay >= zona.top && ay <= zona.bottom;
+        const distClique = clickX != null && clickY != null ? Math.hypot(clickX - ax, clickY - ay) : 9999;
+        if (sobreZona || distClique < 72) {
+          if (typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.getNearestPerchPoint === "function") {
+            a._exitingHotZone = AranhasCinematicaIK.getNearestPerchPoint(ax, ay);
+          } else {
+            const refX = zona ? zona.cx : clickX;
+            const refY = zona ? zona.cy : clickY;
+            const angAfasta = (Math.atan2(ay - refY, ax - refX) * 180) / Math.PI + 90;
+            a._evadirFoco = { tempo: 0.65, angAlvo: angAfasta + rand(-25, 25) };
+          }
+          a.estado.pausaRestante = 0;
+          continue;
+        }
+
+        // Vibração de UI: aranhas a até 180px pausam e giram para olhar na direção do clique!
+        if (reagirCursor && clickX != null && !a.caca && !a.acaoEspecial && !a.interacao && a.defesaRestante <= 0 && a.camuflagemRestante <= 0) {
+          if (distClique >= 72 && distClique <= 180) {
+            a.atencaoClique = { x: clickX, y: clickY, tempo: 0.95 };
+          }
         }
       }
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (e.target && e.target.closest && e.target.closest("#aranhas-debug-hud")) return;
+      liberarAreaDeFoco(e.target, e.clientX, e.clientY);
     }, { passive: true });
 
-    // 7. Inércia ao rolar a página (scroll)
-    let ultimoScrollTs = 0;
-    document.addEventListener("scroll", () => {
-      if (ativas.length === 0) return;
-      const agora = performance.now();
-      if (agora - ultimoScrollTs < 85) return;
-      ultimoScrollTs = agora;
-      scrollImpulso = (Math.random() < 0.5 ? 1 : -1) * rand(10, 18);
-      for (let i = 0; i < ativas.length; i++) {
-        const a = ativas[i];
-        if (a.estado.tipo === "rapel_fio" || a.estado.tipo === "ballooning") {
-          a.balancoScroll = Math.max(-24, Math.min(24, a.balancoScroll + scrollImpulso));
-        } else if (!a.fugindo && !a.acaoEspecial) {
-          a.scrollAgachada = 0.24;
-        }
-      }
-    }, { passive: true, capture: true });
+    window.addEventListener("focusin", (e) => {
+      if (e.target && e.target.closest && e.target.closest("#aranhas-debug-hud")) return;
+      liberarAreaDeFoco(e.target, null, null);
+    }, { passive: true });
 
     // Atualiza cache de dimensões da viewport apenas no resize
     window.addEventListener("resize", () => {
@@ -7230,6 +8479,7 @@ const AranhasAtelie = (() => {
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         cancelarAgendamento();
+        cancelarAgendamentoTeia();
         if (rafId) {
           cancelAnimationFrame(rafId);
           rafId = null;
@@ -7240,6 +8490,7 @@ const AranhasAtelie = (() => {
           iniciarLoop();
         }
         agendarProxima(false);
+        agendarProximaTeia(true);
       }
     });
 
@@ -7249,16 +8500,71 @@ const AranhasAtelie = (() => {
 
     if (modoAtual !== "desligado" && !animacoesReduzidasAtivas()) {
       agendarProxima(true);
+      agendarProximaTeia(false);
     }
+  }
+
+  function invocarPresa(tipoPresa) {
+    return gerarPresa(tipoPresa);
+  }
+
+  function forcarCenaRaridade(nivel) {
+    if (nivel === "comum") {
+      const sp = ["nandu", "papa_moscas", "tecela_canto", "aranha_joro", "aranha_pavao", "filhote"][Math.floor(Math.random() * 6)];
+      return invocarAgora(sp);
+    }
+    if (nivel === "incomum") {
+      const cenas = ["caca_nandu_mosca", "caca_papa_mosca", "caca_tecela_teia", "caca_joro_mosquito", "caca_pavao_mosca", "caca_filhote_mosquito"];
+      return invocarCena(cenas[Math.floor(Math.random() * cenas.length)]);
+    }
+    if (nivel === "raro") {
+      return Math.random() < 0.5 ? invocarCena("caca_golias_barata") : invocarCena("encontro_aranhas");
+    }
+    if (nivel === "lendario") {
+      return Math.random() < 0.5 ? invocarCena("caca_golias_lagartinho") : invocarCena("caca_golias_lagarta");
+    }
+    return dispararEventoNatural();
+  }
+
+  function limparTeias() {
+    while (teiasCantoPersistentes.length > 0) {
+      removerTeiaPersistente(teiasCantoPersistentes[0]);
+    }
+    for (let i = 0; i < ativas.length; i++) {
+      const a = ativas[i];
+      if (a.fioSvg) a.fioSvg.style.opacity = "0";
+      if (a.estado && a.estado.temTeiaCanto) {
+        a.estado.progressoSeda = 0;
+      }
+    }
+  }
+
+  function obterResumoEcossistema() {
+    const porEspecie = {};
+    for (let i = 0; i < ativas.length; i++) {
+      const id = ativas[i].especie.id;
+      porEspecie[id] = (porEspecie[id] || 0) + 1;
+    }
+    return {
+      totalAranhas: ativas.length,
+      totalPresas: presasAtivas.length,
+      totalTeias: contarTeiasAtivas(),
+      teiasPersistentes: teiasCantoPersistentes.length,
+      porEspecie
+    };
   }
 
   const api = {
     init,
     invocarAgora,
+    invocarPresa,
     invocarCena,
+    forcarCenaRaridade,
+    limparTeias,
+    obterResumoEcossistema,
     aplicarConfiguracao,
     limparTodas,
-    ESPECIES: ESPECIES.map((e) => ({ id: e.id, nome: e.nome })),
+    ESPECIES: ESPECIES.map((e) => ({ id: e.id, nome: e.nome, raridade: e.raridade })),
     PRESAS: Object.values(PRESAS_CATALOGO).map((p) => ({ id: p.id, nome: p.nome }))
   };
 

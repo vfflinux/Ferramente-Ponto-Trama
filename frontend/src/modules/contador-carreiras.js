@@ -21,7 +21,7 @@ const ContadorCarreiras = (() => {
     historicoRitmoPorCard.set(id, lista);
   }
 
-  function calcularTextoRitmoETA(cardId, carreiras, meta) {
+  function calcularTextoRitmoETA(cardId, carreiras, meta, unidade = "carr") {
     const lista = historicoRitmoPorCard.get(String(cardId || "1")) || [];
     if (lista.length < 2) return "";
     const intervalos = [];
@@ -32,8 +32,8 @@ const ContadorCarreiras = (() => {
     if (intervalos.length === 0) return "";
     const mediaSeg = intervalos.reduce((a, b) => a + b, 0) / intervalos.length;
     const ritmoFmt = mediaSeg < 60
-      ? `${Math.round(mediaSeg)}s/carr`
-      : `${Math.floor(mediaSeg / 60)}m${String(Math.round(mediaSeg % 60)).padStart(2, "0")}s/carr`;
+      ? `${Math.round(mediaSeg)}s/${unidade}`
+      : `${Math.floor(mediaSeg / 60)}m${String(Math.round(mediaSeg % 60)).padStart(2, "0")}s/${unidade}`;
     const m = parseInt(meta, 10) || 0;
     const c = parseInt(carreiras, 10) || 0;
     if (m > c) {
@@ -94,6 +94,7 @@ const ContadorCarreiras = (() => {
   // Atualiza cálculos de pontos, lembrete de motivo e verifica disparo de alarme
   function atualizarContador(card) {
     if (!card) return;
+    const ehPontos = card.dataset.tipo === "pontos";
     const inputCarreiras = card.querySelector(".input-carreiras");
     const inputPontos = card.querySelector(".input-pontos-carreira");
     const totalPontosElem = card.querySelector(".valor-total-pontos");
@@ -107,7 +108,7 @@ const ContadorCarreiras = (() => {
       inputCarreiras.value = 0;
     }
 
-    let pontosPorCarreira = parseInt(inputPontos.value, 10);
+    let pontosPorCarreira = parseInt(inputPontos?.value, 10);
     if (isNaN(pontosPorCarreira) || pontosPorCarreira < 0) {
       pontosPorCarreira = 0;
     }
@@ -119,10 +120,11 @@ const ContadorCarreiras = (() => {
     }
 
     // 4# Checagem de Meta
-    const statusMeta = verificarMeta(carreiras, inputMeta.value);
+    const statusMeta = verificarMeta(carreiras, inputMeta?.value);
     if (statusMeta.definida) {
       if (statusMeta.atingida) {
-        dispararAlarmeCard(card, `${nomeContador} atingiu a meta de ${statusMeta.meta} carreiras!`);
+        const unidPlural = ehPontos ? "pontos" : "carreiras";
+        dispararAlarmeCard(card, `${nomeContador} atingiu a meta de ${statusMeta.meta} ${unidPlural}!`);
         if (badgeStatus) {
           badgeStatus.textContent = "Meta atingida!";
           badgeStatus.className = "badge-status-alarme disparado";
@@ -191,7 +193,7 @@ const ContadorCarreiras = (() => {
 
     // 6# Previsão Inteligente de Tempo (Ritmo & ETA)
     let badgeEta = card.querySelector(".badge-ritmo-eta");
-    const txtEta = calcularTextoRitmoETA(card.dataset.id || "1", carreiras, inputMeta?.value);
+    const txtEta = calcularTextoRitmoETA(card.dataset.id || "1", carreiras, inputMeta?.value, ehPontos ? "pt" : "carr");
     if (txtEta) {
       if (!badgeEta) {
         badgeEta = document.createElement("div");
@@ -275,72 +277,23 @@ const ContadorCarreiras = (() => {
     }
   }
 
-  // 2# Cria novo card com animação de inflar
-  function criarElementoContador(id) {
+  // 2# Cria novo card com animação de inflar (tipo: "carreiras" | "pontos")
+  function criarElementoContador(id, tipo = "carreiras") {
+    const ehPontos = tipo === "pontos";
     const card = document.createElement("article");
     card.className = "card-contador animar-inflar";
     card.id = `contador-${id}`;
     card.dataset.id = id;
+    card.dataset.tipo = ehPontos ? "pontos" : "carreiras";
 
-    card.innerHTML = `
-      <div class="card-topo">
-        <input type="text" class="nome-contador" value="Contador #${id}" title="Clique para renomear" />
-        <button type="button" class="btn-expandir-contador" title="Abrir em modo Toque na Tela Toda" aria-label="Abrir em modo Toque na Tela Toda">⛶</button>
-        <button type="button" class="btn-remover-contador" title="Remover este contador">✕</button>
-      </div>
+    const nomePadrao = ehPontos ? `Pontos #${id}` : `Contador #${id}`;
+    const rotuloUnid = ehPontos ? "Pontos" : "Carreiras";
+    const unidSing = ehPontos ? "ponto" : "carreira";
+    const unidPlural = ehPontos ? "pontos" : "carreiras";
 
-      <div class="secao-carreiras">
-        <span class="label-secao">Carreiras</span>
-        <div class="controle-carreiras">
-          <button
-            type="button"
-            class="btn-toque btn-menos"
-            id="btn-menos-${id}"
-            title="Diminuir 1 carreira"
-            aria-label="Diminuir 1 carreira"
-          >
-            −
-          </button>
-          <input
-            type="text"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            class="input-carreiras"
-            id="carreiras-${id}"
-            value="0"
-            aria-label="Número de carreiras"
-            title="Número de carreiras (clique para digitar manualmente)"
-          />
-          <button
-            type="button"
-            class="btn-toque btn-mais"
-            id="btn-mais-${id}"
-            title="Adicionar 1 carreira"
-            aria-label="Adicionar 1 carreira"
-          >
-            +
-          </button>
-        </div>
-      </div>
-
-      <div class="linha-zerar">
-        <button type="button" class="btn-zerar" id="btn-zerar-${id}" title="Zerar contador">
-          <svg
-            class="icone-zerar"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-          <span>Zerar</span>
-        </button>
-      </div>
-
+    const secaoCalculoHtml = ehPontos
+      ? ""
+      : `
       <div class="secao-calculo">
         <div class="linha-input-pontos">
           <label for="pontos-carreira-${id}" class="label-pontos">Pontos por carreira:</label>
@@ -362,24 +315,11 @@ const ContadorCarreiras = (() => {
             <span class="unidade-pontos">pontos</span>
           </div>
         </div>
-      </div>
+      </div>`;
 
-      <div class="secao-alarme">
-        <div class="linha-meta">
-          <label for="meta-${id}" class="label-meta">Avisar na carreira:</label>
-          <input
-            type="text"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            id="meta-${id}"
-            class="input-meta"
-            placeholder="0"
-            aria-label="Meta de carreiras para disparar alarme"
-            title="Clique para digitar a carreira de aviso"
-          />
-        </div>
-      </div>
-
+    const secaoMotivoHtml = ehPontos
+      ? ""
+      : `
       <div class="secao-motivo-vinculado">
         <div class="motivo-cabecalho">
           <button type="button" class="btn-toggle-motivo" aria-expanded="false" title="Configurar lembrete periódico ou repetição de motivo">
@@ -404,7 +344,83 @@ const ContadorCarreiras = (() => {
             <input type="text" id="motivo-texto-${id}" class="input-motivo-texto" placeholder="Ex: Fazer aumento! / Trocar cor" />
           </div>
         </div>
+      </div>`;
+
+    card.innerHTML = `
+      <div class="card-topo">
+        <input type="text" class="nome-contador" value="${nomePadrao}" title="Clique para renomear" />
+        <button type="button" class="btn-expandir-contador" title="Abrir em modo Toque na Tela Toda" aria-label="Abrir em modo Toque na Tela Toda">⛶</button>
+        <button type="button" class="btn-remover-contador" title="Remover este contador">✕</button>
       </div>
+
+      <div class="secao-carreiras">
+        <span class="label-secao">${rotuloUnid}</span>
+        <div class="controle-carreiras">
+          <button
+            type="button"
+            class="btn-toque btn-menos"
+            id="btn-menos-${id}"
+            title="Diminuir 1 ${unidSing}"
+            aria-label="Diminuir 1 ${unidSing}"
+          >
+            −
+          </button>
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            class="input-carreiras"
+            id="carreiras-${id}"
+            value="0"
+            aria-label="Número de ${unidPlural}"
+            title="Número de ${unidPlural} (clique para digitar manualmente)"
+          />
+          <button
+            type="button"
+            class="btn-toque btn-mais"
+            id="btn-mais-${id}"
+            title="Adicionar 1 ${unidSing}"
+            aria-label="Adicionar 1 ${unidSing}"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div class="linha-zerar">
+        <button type="button" class="btn-zerar" id="btn-zerar-${id}" title="Zerar contador">
+          <svg
+            class="icone-zerar"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span>Zerar</span>
+        </button>
+      </div>
+      ${secaoCalculoHtml}
+      <div class="secao-alarme">
+        <div class="linha-meta">
+          <label for="meta-${id}" class="label-meta">${ehPontos ? "Avisar no ponto:" : "Avisar na carreira:"}</label>
+          <input
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            id="meta-${id}"
+            class="input-meta"
+            placeholder="0"
+            aria-label="Meta de ${unidPlural} para disparar alarme"
+            title="Clique para digitar ${ehPontos ? "o ponto" : "a carreira"} de aviso"
+          />
+        </div>
+      </div>
+      ${secaoMotivoHtml}
     `;
 
     return card;
@@ -424,6 +440,7 @@ const ContadorCarreiras = (() => {
 
       cards.forEach((card) => {
         const id = card.dataset.id || card.id.replace("contador-", "") || "1";
+        const tipo = card.dataset.tipo === "pontos" ? "pontos" : "carreiras";
         const nome = (card.querySelector(".nome-contador")?.value || "").trim();
         const carreiras = parseInt(card.querySelector(".input-carreiras")?.value, 10) || 0;
         const pontosPorCarreira = parseInt(card.querySelector(".input-pontos-carreira")?.value, 10) || 0;
@@ -434,6 +451,7 @@ const ContadorCarreiras = (() => {
 
         dados.push({
           id,
+          tipo,
           nome,
           carreiras,
           pontosPorCarreira,
@@ -479,7 +497,8 @@ const ContadorCarreiras = (() => {
       const numId = parseInt(idStr, 10);
       if (!isNaN(numId) && numId > maxId) maxId = numId;
 
-      const card = criarElementoContador(idStr);
+      const tipo = item.tipo === "pontos" ? "pontos" : "carreiras";
+      const card = criarElementoContador(idStr, tipo);
       const inputNome = card.querySelector(".nome-contador");
       if (inputNome && item.nome) inputNome.value = item.nome;
 
@@ -559,13 +578,14 @@ const ContadorCarreiras = (() => {
     });
   }
 
-  function adicionarNovoContador() {
+  function adicionarNovoContador(tipo = "carreiras") {
+    const tipoFinal = tipo === "pontos" ? "pontos" : "carreiras";
     contadorIdCounter++;
     const areaContadores = document.getElementById("area-contadores");
     if (!areaContadores) return;
 
     const cardsExistentes = areaContadores.querySelectorAll(".card-contador");
-    const novoCard = criarElementoContador(contadorIdCounter);
+    const novoCard = criarElementoContador(contadorIdCounter, tipoFinal);
 
     Animacoes.animarDeslocamento(cardsExistentes, () => {
       areaContadores.appendChild(novoCard);
@@ -575,6 +595,10 @@ const ContadorCarreiras = (() => {
     atualizarVisibilidadeBotoesRemover();
     salvarEstadoContadores();
     novoCard.scrollIntoView({ behavior: "smooth", inline: "end", block: "nearest" });
+  }
+
+  function adicionarNovoContadorPontos() {
+    adicionarNovoContador("pontos");
   }
 
   function removerContador(card) {
@@ -607,6 +631,8 @@ const ContadorCarreiras = (() => {
 
   function atualizarTelaToda() {
     if (!cardTelaToda) return;
+    const ehPontos = cardTelaToda.dataset.tipo === "pontos";
+    const unidPlural = ehPontos ? "pontos" : "carreiras";
     const nome = (cardTelaToda.querySelector(".nome-contador")?.value || "Contador").trim();
     const carreiras = parseInt(cardTelaToda.querySelector(".input-carreiras")?.value, 10) || 0;
     const ptsCarr = parseInt(cardTelaToda.querySelector(".input-pontos-carreira")?.value, 10) || 0;
@@ -625,13 +651,13 @@ const ContadorCarreiras = (() => {
     if (elNome) elNome.textContent = nome;
     if (elNum) elNum.textContent = String(carreiras);
     if (elPts) {
-      elPts.textContent = ptsCarr > 0 ? `${(carreiras * ptsCarr).toLocaleString("pt-BR")} pontos no total` : "";
+      elPts.textContent = !ehPontos && ptsCarr > 0 ? `${(carreiras * ptsCarr).toLocaleString("pt-BR")} pontos no total` : "";
     }
     if (elMeta) {
       if (meta > 0 && carreiras >= meta) {
-        elMeta.textContent = `🔔 Meta atingida (${meta} carreiras)!`;
+        elMeta.textContent = `🔔 Meta atingida (${meta} ${unidPlural})!`;
       } else if (meta > 0) {
-        elMeta.textContent = `Meta: ${carreiras} / ${meta} carreiras`;
+        elMeta.textContent = `Meta: ${carreiras} / ${meta} ${unidPlural}`;
       } else {
         elMeta.textContent = "Toque em qualquer lugar da tela para somar +1";
       }
@@ -786,10 +812,15 @@ const ContadorCarreiras = (() => {
 
   function init() {
     const btnAdicionarContador = document.getElementById("btn-adicionar-contador");
+    const btnAdicionarContadorPontos = document.getElementById("btn-adicionar-contador-pontos");
     const btnSilenciarAlarme = document.getElementById("btn-silenciar-alarme");
 
     if (btnAdicionarContador) {
-      btnAdicionarContador.addEventListener("click", adicionarNovoContador);
+      btnAdicionarContador.addEventListener("click", () => adicionarNovoContador("carreiras"));
+    }
+
+    if (btnAdicionarContadorPontos) {
+      btnAdicionarContadorPontos.addEventListener("click", adicionarNovoContadorPontos);
     }
 
     if (btnSilenciarAlarme) {
@@ -951,7 +982,7 @@ const ContadorCarreiras = (() => {
   }
 
   function definirCarreiraPrincipal(valor, origem = "externo") {
-    const card = document.querySelector(".card-contador");
+    const card = document.querySelector('.card-contador:not([data-tipo="pontos"])') || document.querySelector(".card-contador");
     const n = Math.max(0, parseInt(valor, 10) || 0);
     if (!card) {
       try {

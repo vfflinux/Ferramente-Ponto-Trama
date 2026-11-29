@@ -206,8 +206,8 @@
                     <option value="tarantula_golias">1. Tarântula Golias (Theraphosa blondi)</option>
                     <option value="papa_moscas">2. Papa-moscas (Salticidae)</option>
                     <option value="tecela">3. Aranha Tecelã (Araneidae / Nephila)</option>
-                    <option value="tecela_renda">4. Tecelã-de-renda (Amaurobiidae)</option>
-                    <option value="caranguejo">5. Aranha-caranguejo (Thomisidae)</option>
+                    <option value="aranha_joro">4. Aranha-Joro (Trichonephila clavata)</option>
+                    <option value="aranha_pavao">5. Aranha-Pavão (Maratus volans)</option>
                 </select>
                 <p id="species-desc" style="margin:5px 0 0;font-size:11px;opacity:0.75;line-height:1.35">
                     Corpo massivo com cerdas, pedipalpos longos e caminhar pesado e cadenciado.
@@ -443,73 +443,73 @@
                     { ax: -13, ay: 9, ix: -84, iy: 54, f: 52, t: 66, bendFront: false }
                 ]
             },
-            tecela_renda: {
-                id: 'tecela_renda',
-                name: 'Tecelã-de-renda (Amaurobiidae)',
-                desc: 'Corpo compacto e aveludado com chevrons claros, patas intermediárias e andar ágil e raso.',
-                baseMaxSpeed: 142,
-                baseMaxForce: 340,
-                turnRate: 7.2,
-                abdomenFollow: 5.0,
-                stepThreshold: 26,
-                emergencyThreshold: 52,
-                stepDurMin: 0.09,
-                stepDurMax: 0.16,
-                liftScale: 0.75,
-                topDownKneeRatio: 0.14,
-                femurRadius: 4.3,
-                kneeRadius: 2.8,
-                tipRadius: 1.15,
+            aranha_joro: {
+                id: 'aranha_joro',
+                name: 'Aranha-Joro (Trichonephila clavata)',
+                desc: 'Pernas longas aneladas em preto e dourado, abdômen listrado em ouro/azul-escuro e caminhar gracioso.',
+                baseMaxSpeed: 105,
+                baseMaxForce: 260,
+                turnRate: 5.8,
+                abdomenFollow: 4.6,
+                stepThreshold: 30,
+                emergencyThreshold: 58,
+                stepDurMin: 0.11,
+                stepDurMax: 0.19,
+                liftScale: 1.0,
+                topDownKneeRatio: 0.16,
+                femurRadius: 3.8,
+                kneeRadius: 2.6,
+                tipRadius: 1.05,
                 palpLen1: 11,
                 palpLen2: 9,
-                cephRx: 15.5, cephRy: 12,
-                abdDist: 26, abdRx: 21.5, abdRy: 16,
+                cephRx: 14, cephRy: 11.5,
+                abdDist: 30, abdRx: 26, abdRy: 13.5,
                 colors: {
-                    femur0: '#14224A', femur1: '#1F346E', femur2: '#0E1938',
-                    tibia0: '#1A2C5E', tibia1: '#0F1B3D', tip: '#D6E4FF',
-                    joint: '#2E4B94', body0: '#233A78', body1: '#121F45', body2: '#070E26',
-                    accent: 'rgba(214, 228, 255, 0.48)'
+                    femur0: '#182032', femur1: '#E8C547', femur2: '#111827',
+                    tibia0: '#182032', tibia1: '#D9B23B', tip: '#F2D16B',
+                    joint: '#E8C547', body0: '#F2D16B', body1: '#C9A332', body2: '#182032',
+                    accent: 'rgba(200, 35, 51, 0.85)'
                 },
                 pairs: [
-                    { ax: 13, ay: 10, ix: 60, iy: 42, f: 38, t: 48, bendFront: true },
-                    { ax: 4,  ay: 12, ix: 20, iy: 70, f: 35, t: 45, bendFront: true },
-                    { ax: -4, ay: 12, ix: -20, iy: 68, f: 35, t: 45, bendFront: false },
-                    { ax: -12, ay: 10, ix: -60, iy: 42, f: 39, t: 50, bendFront: false }
+                    { ax: 13, ay: 9,  ix: 78, iy: 48, f: 48, t: 62, bendFront: true },
+                    { ax: 4,  ay: 11, ix: 28, iy: 84, f: 44, t: 56, bendFront: true },
+                    { ax: -4, ay: 11, ix: -24, iy: 74, f: 38, t: 48, bendFront: false },
+                    { ax: -12, ay: 9, ix: -76, iy: 48, f: 46, t: 58, bendFront: false }
                 ]
             },
-            caranguejo: {
-                id: 'caranguejo',
-                name: 'Aranha-caranguejo (Thomisidae)',
-                desc: 'Abdômen trapezoidal em escudo, pares dianteiros I e II longos em arco e caminhar lateral.',
-                baseMaxSpeed: 132,
-                baseMaxForce: 310,
-                turnRate: 6.2,
-                abdomenFollow: 6.2,
-                stepThreshold: 25,
-                emergencyThreshold: 50,
-                stepDurMin: 0.10,
-                stepDurMax: 0.17,
-                liftScale: 0.85,
-                topDownKneeRatio: 0.16,
-                femurRadius: 5.4,
-                kneeRadius: 3.5,
+            aranha_pavao: {
+                id: 'aranha_pavao',
+                name: 'Aranha-Pavão (Maratus volans)',
+                desc: 'Compacta e ágil (Salticidae), arrancadas curtas, 3º par de pernas robusto e leque abdominal iridescente.',
+                baseMaxSpeed: 165,
+                baseMaxForce: 420,
+                turnRate: 11.0,
+                abdomenFollow: 8.2,
+                stepThreshold: 22,
+                emergencyThreshold: 44,
+                stepDurMin: 0.06,
+                stepDurMax: 0.11,
+                liftScale: 0.9,
+                topDownKneeRatio: 0.18,
+                femurRadius: 4.8,
+                kneeRadius: 3.1,
                 tipRadius: 1.25,
-                crabWalk: true,
+                startStop: true,
                 palpLen1: 11,
                 palpLen2: 9,
-                cephRx: 16.5, cephRy: 15,
-                abdDist: 24, abdRx: 21.5, abdRy: 20.5,
+                cephRx: 16, cephRy: 14.5,
+                abdDist: 22, abdRx: 17.5, abdRy: 16,
                 colors: {
-                    femur0: '#243E7D', femur1: '#385CB0', femur2: '#182B59',
-                    tibia0: '#2D4C96', tibia1: '#172954', tip: '#FCF1D0',
-                    joint: '#527AD6', body0: '#3D64BD', body1: '#1D336B', body2: '#0B1638',
-                    accent: 'rgba(252, 241, 208, 0.58)'
+                    femur0: '#1E293B', femur1: '#334155', femur2: '#0F172A',
+                    tibia0: '#1E293B', tibia1: '#0F172A', tip: '#F8FAFC',
+                    joint: '#00B4D8', body0: '#00B4D8', body1: '#FF5400', body2: '#111827',
+                    accent: 'rgba(255, 183, 3, 0.78)'
                 },
                 pairs: [
-                    { ax: 14, ay: 11, ix: 74, iy: 58, f: 52, t: 62, bendFront: true },
-                    { ax: 5,  ay: 14, ix: 32, iy: 90, f: 48, t: 58, bendFront: true },
-                    { ax: -5, ay: 12, ix: -20, iy: 54, f: 28, t: 34, bendFront: false },
-                    { ax: -12, ay: 10, ix: -46, iy: 36, f: 29, t: 35, bendFront: false }
+                    { ax: 12, ay: 10, ix: 50, iy: 38, f: 32, t: 38, bendFront: true },
+                    { ax: 4,  ay: 12, ix: 18, iy: 60, f: 33, t: 39, bendFront: true },
+                    { ax: -4, ay: 12, ix: -22, iy: 68, f: 40, t: 48, bendFront: false },
+                    { ax: -11, ay: 10, ix: -48, iy: 38, f: 35, t: 42, bendFront: false }
                 ]
             }
         };
@@ -1270,21 +1270,8 @@
             }
 
             function drawPointOfInterest(now) {
-                if (!spider.poi) return;
-                const { pos, life, maxLife } = spider.poi;
-                const fade = Math.min(1, (maxLife - life) * 1.5);
-                const pulse = (now * 0.002) % 1;
-                ctx.save();
-                ctx.strokeStyle = `rgba(252, 241, 208, ${(1 - pulse) * 0.45 * fade})`;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.arc(pos.x, pos.y, 8 + pulse * 26, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.fillStyle = `rgba(252, 241, 208, ${0.9 * fade})`;
-                ctx.beginPath();
-                ctx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.restore();
+                // Onda pulsante de toque removida
+                return;
             }
 
             function animate(now) {
