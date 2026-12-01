@@ -1370,23 +1370,25 @@ const AranhasCinematicaIK = (() => {
       const osc = Math.sin(t * 44 + (s === 1 ? Math.PI : 0)) * 12;
       return { fx: centroSvg + s * (32 + osc), fy: 146 + Math.abs(osc), lift: 0.5 };
     }
-    if (flags.dancaPavao && p === 2) {
-      // Aranha-Pavão: 3º par (robusto, pontas claras) erguido bem acima da cabeça, acenando alternado
-      const aceno = Math.sin(t * 9 + (s === 1 ? 0 : Math.PI)) * 7;
-      return { fx: centroSvg + s * (30 + aceno * 0.6), fy: 14 + aceno, lift: 1.0 };
-    }
-    if (flags.cortejoExibicao && (p === 0 || p === 2)) {
-      // Semáforos Maratus/Salticidae com 1º e 3º pares erguidos e vibrantes
-      const osc = Math.sin(t * 18 + s) * 8;
-      return {
-        fx: ideal.x + s * (10 + osc),
-        fy: ideal.y - (p === 0 ? 10 : 18) + Math.cos(t * 16) * 5,
-        lift: 0.85
-      };
-    }
-    if ((flags.cortejoZigueZague || flags.dancaCortejo) && p === 0) {
-      const osc = Math.sin(t * 11) * 6;
-      return { fx: ideal.x + s * (12 + osc), fy: ideal.y - 8, lift: 0.75 };
+    if (inst && inst.especie && inst.especie.id === "aranha_pavao") {
+      if (flags.dancaPavao && p === 2) {
+        // Aranha-Pavão: 3º par (robusto, pontas claras) erguido bem acima da cabeça, acenando alternado
+        const aceno = Math.sin(t * 9 + (s === 1 ? 0 : Math.PI)) * 7;
+        return { fx: centroSvg + s * (30 + aceno * 0.6), fy: 14 + aceno, lift: 1.0 };
+      }
+      if (flags.cortejoExibicao && (p === 0 || p === 2)) {
+        // Semáforos exclusivos da Aranha-Pavão (Maratus) com 1º e 3º pares erguidos e vibrantes
+        const osc = Math.sin(t * 18 + s) * 8;
+        return {
+          fx: ideal.x + s * (10 + osc),
+          fy: ideal.y - (p === 0 ? 10 : 18) + Math.cos(t * 16) * 5,
+          lift: 0.85
+        };
+      }
+      if ((flags.cortejoZigueZague || flags.dancaCortejo) && p === 0) {
+        const osc = Math.sin(t * 11) * 6;
+        return { fx: ideal.x + s * (12 + osc), fy: ideal.y - 8, lift: 0.75 };
+      }
     }
     if (flags.disputaCombate && p <= 1) {
       const golpe = Math.sin(t * 28 + (s === 1 ? 0 : Math.PI) + p) * 11;

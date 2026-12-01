@@ -1905,9 +1905,18 @@ const EditorGraficos = (() => {
     const canvas = gerarCanvasExportacao(opts);
     const dataUrl = canvas.toDataURL("image/png");
     const slug = (estado.nome || "grafico").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grafico";
+    const nomeArq = `ponto-e-trama-${slug}.png`;
+
+    if (window.PontoETramaAndroid && typeof window.PontoETramaAndroid.salvarArquivoBase64 === "function") {
+      const base64 = dataUrl.split(",")[1] || "";
+      window.PontoETramaAndroid.salvarArquivoBase64(nomeArq, "image/png", base64);
+      mostrarToast("🖼️ Gráfico PNG pronto para salvar!");
+      return;
+    }
+
     const a = document.createElement("a");
     a.href = dataUrl;
-    a.download = `ponto-e-trama-${slug}.png`;
+    a.download = nomeArq;
     document.body.appendChild(a);
     a.click();
     a.remove();

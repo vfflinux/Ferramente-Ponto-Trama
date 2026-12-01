@@ -2105,11 +2105,10 @@ const GerenciadorProjetos = (() => {
 
     // Atalhos de Teclado para o Contador no Workspace (Espaço, ↑, ↓)
     document.addEventListener("keydown", (e) => {
-      const ws = document.getElementById("projetos-visao-workspace");
       const secao = document.getElementById("secao-projetos");
-      if (!secao || secao.style.display === "none" || !ws || ws.style.display === "none") return;
+      if (!secao || secao.style.display === "none") return;
 
-      // Fecha modais com ESC
+      // Fecha modais com ESC em qualquer visão (grade de pastas ou workspace)
       if (e.key === "Escape") {
         fecharTelinhaPasta();
         fecharDrawerForm();
@@ -2119,6 +2118,9 @@ const GerenciadorProjetos = (() => {
         if (lb) lb.style.display = "none";
         return;
       }
+
+      const ws = document.getElementById("projetos-visao-workspace");
+      if (!ws || ws.style.display === "none") return;
 
       // Ignora atalho se estiver digitando em um campo ou com modal aberto
       const tag = (document.activeElement?.tagName || "").toLowerCase();

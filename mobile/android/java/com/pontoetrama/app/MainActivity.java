@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
         webView.addJavascriptInterface(new PonteAndroidNativa(), "PontoETramaAndroid");
 
@@ -167,7 +167,7 @@ public class MainActivity extends Activity {
                     String mime = detectarMime(rel);
                     String encoding = isTexto(mime) ? "UTF-8" : null;
                     Map<String, String> headers = new HashMap<>();
-                    headers.put("Cache-Control", "public, max-age=86400");
+                    headers.put("Cache-Control", "no-store, must-revalidate");
                     byte[] dados = cacheAssets.get(rel);
                     if (dados == null) {
                         dados = lerAssetEmMemoria(assets, "frontend/" + rel);
@@ -343,12 +343,14 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.evaluateJavascript(
                 "(function(){" +
+                "  var hud = document.querySelector('#aranhas-debug-hud.aberto');" +
+                "  if (hud) { if (typeof AranhasDebugHud !== 'undefined' && AranhasDebugHud.alternarPainel) AranhasDebugHud.alternarPainel(false); else hud.classList.remove('aberto'); return 'hud'; }" +
+                "  var abertos = document.querySelectorAll('.modal-busca-global-overlay[style*=\"flex\"], .modal-overlay-atelie-pro[style*=\"flex\"], .popover-ponto-receita[style*=\"flex\"], #popover-termo-traduzido[style*=\"block\"], #popover-termo-traduzido[style*=\"flex\"], .overlay-contador-tela-toda[style*=\"flex\"], .overlay-pasta-aberta.aberto, .overlay-pasta-aberta[style*=\"flex\"], .drawer-overlay-proj.aberto, .drawer-overlay-proj[style*=\"flex\"], .drawer-overlay-bib.aberto, .drawer-overlay-bib[style*=\"flex\"], .drawer-overlay-estoque.aberto, .drawer-overlay-estoque[style*=\"flex\"], .modal-overlay-graf[style*=\"flex\"], .modal-overlay-cfg[style*=\"flex\"], .modal-overlay-proj[style*=\"flex\"], .modal-overlay-fio[style*=\"flex\"], .modal-overlay-bib[style*=\"flex\"], .modal-overlay-amostra[style*=\"flex\"], .modal-overlay-banco[style*=\"flex\"]');" +
+                "  if (abertos.length > 0) { document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'})); return 'closed'; }" +
                 "  var popupFer = document.querySelector('.popup-ferramentas-lateral.aberto');" +
                 "  if (popupFer) { popupFer.classList.remove('aberto'); return 'popup'; }" +
                 "  var chk = document.getElementById('opcao-menu');" +
                 "  if (window.innerWidth <= 768 && chk && !chk.checked) { chk.checked = true; return 'menu'; }" +
-                "  var abertos = document.querySelectorAll('.modal-busca-global-overlay[style*=\"flex\"], .modal-overlay-atelie-pro[style*=\"flex\"], .popover-ponto-receita[style*=\"flex\"], .overlay-contador-tela-toda[style*=\"flex\"], .overlay-pasta-aberta.aberto, .drawer-overlay-proj.aberto, .drawer-overlay-bib.aberto, .drawer-overlay-estoque.aberto, .modal-overlay-graf[style*=\"flex\"], .modal-overlay-cfg[style*=\"flex\"], .modal-overlay-proj[style*=\"flex\"], .modal-overlay-fio[style*=\"flex\"], .modal-overlay-bib[style*=\"flex\"], .modal-overlay-amostra[style*=\"flex\"], .modal-overlay-banco[style*=\"flex\"]');" +
-                "  if (abertos.length > 0) { document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape'})); return 'closed'; }" +
                 "  var home = document.getElementById('secao-home');" +
                 "  if (home && home.style.display === 'none') {" +
                 "    var btnHome = document.querySelector('.barraLateral .botaoFerramenta[data-ferramenta=\"home\"]');" +

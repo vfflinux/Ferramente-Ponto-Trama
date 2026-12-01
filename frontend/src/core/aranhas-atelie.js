@@ -259,12 +259,6 @@ const AranhasAtelie = (() => {
           <circle class="palpo-mancha" cx="71" cy="27.5" r="2.4" fill="#FFFFFF" stroke="none" opacity="0.5"></circle>
         </g>
         <g class="aranha-abdomen">
-          <g class="papa-abas-cortejo">
-            <path d="M44 74 C31 64 26 76 33 88 C39 95 45 92 48 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.4"></path>
-            <path d="M76 74 C89 64 94 76 87 88 C81 95 75 92 72 86 Z" fill="var(--aranha-acento)" fill-opacity="0.72" stroke="currentColor" stroke-width="1.4"></path>
-            <circle cx="36" cy="79" r="2.4" fill="#FFFFFF" opacity="0.88"></circle>
-            <circle cx="84" cy="79" r="2.4" fill="#FFFFFF" opacity="0.88"></circle>
-          </g>
           <ellipse cx="60" cy="79" rx="17.5" ry="19.5" fill="url(#papa-vol-${gid})" stroke="currentColor" stroke-width="1.9"></ellipse>
           <path d="M48 72 Q60 67 72 72 M46.5 81 Q60 76 73.5 81 M50 89.5 Q60 85.5 70 89.5" fill="none" stroke="var(--aranha-acento)" stroke-width="1.7" stroke-linecap="round" opacity="0.85"></path>
           <ellipse cx="55" cy="71" rx="4.2" ry="6.2" fill="#FFFFFF" opacity="0.1"></ellipse>
@@ -1138,8 +1132,8 @@ const AranhasAtelie = (() => {
   let cursorAtual = { x: -9999, y: -9999, vx: 0, vy: 0, speed: 0, lastTs: 0, ativo: false, ultimoMovX: -9999, ultimoMovY: -9999, paradoTempo: 0 };
   let scrollImpulso = 0;
 
-  const MAX_TEIAS_SIMULTANEAS = 2;
-  const TEIA_COOLDOWN_MIN_MS = 60 * 1000;
+  const MAX_TEIAS_SIMULTANEAS = 1;
+  const TEIA_COOLDOWN_MIN_MS = 2 * 60 * 1000;
   const TEIA_COOLDOWN_MAX_MS = 5 * 60 * 1000;
 
   const ativas = [];
@@ -1188,6 +1182,8 @@ const AranhasAtelie = (() => {
   function agendarProximaTeia(manterHorarioAtual = false) {
     cancelarAgendamentoTeia();
     if (modoAtual === "desligado" || animacoesReduzidasAtivas()) return;
+    // Enquanto já houver uma teia na tela, não agenda outra (só conta os 2–5 min após ela ser retirada)
+    if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) return;
 
     const agora = Date.now();
     if (!manterHorarioAtual || proximaTeiaPermitidaEm <= agora) {
@@ -1212,23 +1208,27 @@ const AranhasAtelie = (() => {
           }
           return;
         }
+        return;
       }
       agendarProximaTeia(false);
     }, espera);
   }
 
-  function marcarTeiaCriada() {
+  function marcarTeiaRetirada() {
     proximaTeiaPermitidaEm = Date.now() + Math.round(rand(TEIA_COOLDOWN_MIN_MS, TEIA_COOLDOWN_MAX_MS));
     if (modoAtual !== "desligado" && !animacoesReduzidasAtivas() && !document.hidden) {
       agendarProximaTeia(true);
     }
   }
 
-  function removerTeiaPersistente(web) {
+  function removerTeiaPersistente(web, agendarCooldown = true) {
     if (!web) return;
     if (web.svg && web.svg.parentNode) web.svg.parentNode.removeChild(web.svg);
     const idx = teiasCantoPersistentes.indexOf(web);
     if (idx !== -1) teiasCantoPersistentes.splice(idx, 1);
+    if (idx !== -1 && agendarCooldown && contarTeiasAtivas() === 0) {
+      marcarTeiaRetirada();
+    }
   }
 
   function registrarTeiaPersistente(inst, st) {
@@ -1236,12 +1236,12 @@ const AranhasAtelie = (() => {
     // Substitui teia antiga no mesmo canto se já existir
     for (let i = teiasCantoPersistentes.length - 1; i >= 0; i--) {
       if (teiasCantoPersistentes[i].canto === st.canto) {
-        removerTeiaPersistente(teiasCantoPersistentes[i]);
+        removerTeiaPersistente(teiasCantoPersistentes[i], false);
       }
     }
-    // Mantém no máximo 2 teias persistentes simultâneas para não poluir a tela
+    // Mantém no máximo 1 teia persistente simultânea na tela
     while (teiasCantoPersistentes.length >= MAX_TEIAS_SIMULTANEAS) {
-      removerTeiaPersistente(teiasCantoPersistentes[0]);
+      removerTeiaPersistente(teiasCantoPersistentes[0], false);
     }
     const web = {
       canto: st.canto,
@@ -1373,14 +1373,21 @@ const AranhasAtelie = (() => {
             web.presaPresa = pr;
             web.webVibVel += 220;
 
-            // Se a dona já não estiver cuidando desta teia, nasce no canto para vir embalar e comer!
+            // Se a dona já não estiver cuidando desta teia, entra de fora do canto para vir embalar e comer!
             if (!web.dona || !ativas.includes(web.dona)) {
               const aranha = gerarAranha("tecela_canto", "travessia_curva", true);
               if (aranha) {
-                aranha.estado.x = web.vx;
-                aranha.estado.y = web.vy;
-                aranha.estado.angulo = web.anguloRepouso;
-                aranha.estado.anguloAlvo = web.anguloRepouso;
+                const ehDirW = web.canto === "top-right" || web.canto === "bottom-right";
+                const ehInfW = web.canto === "bottom-left" || web.canto === "bottom-right";
+                const offFora = Math.max(48, Math.round(aranha.tamPx * 1.15));
+                aranha.estado.x = ehDirW ? vpW + offFora : -offFora;
+                aranha.estado.y = ehInfW ? vpH + offFora : -offFora;
+                aranha.estado.angulo = (Math.atan2(pr.y - aranha.estado.y, pr.x - aranha.estado.x) * 180) / Math.PI + 90;
+                aranha.estado.anguloAlvo = aranha.estado.angulo;
+                if (aranha.wrap) {
+                  const meiaRet = aranha.tamPx / 2;
+                  aranha.wrap.style.transform = `translate3d(${(aranha.estado.x - meiaRet).toFixed(2)}px, ${(aranha.estado.y - meiaRet).toFixed(2)}px, 0) rotate(${aranha.estado.angulo.toFixed(2)}deg)`;
+                }
                 aranha.acaoEspecial = {
                   tipo: "cacar_na_teia_canto",
                   web,
@@ -1533,6 +1540,19 @@ const AranhasAtelie = (() => {
     return x < -margem || x > W + margem || y < -margem || y > H + margem;
   }
 
+  function garantirOrigemForaDaTela(x, y, refX, refY, margem) {
+    const W = window.innerWidth || vpW || 1200;
+    const H = window.innerHeight || vpH || 800;
+    const m = Math.max(48, margem || 72);
+    if (x != null && y != null && (x <= -28 || x >= W + 28 || y <= -28 || y >= H + 28)) {
+      return { x, y };
+    }
+    const rx = isFinite(refX) ? refX : (isFinite(x) ? x : W * 0.5);
+    const ry = isFinite(refY) ? refY : (isFinite(y) ? y : H * 0.5);
+    const b = bordaMaisProxima(rx, ry, m);
+    return { x: b.x, y: b.y };
+  }
+
   // Garante transição suave e contínua da posição atual (st.x, st.y) até fora da borda mais próxima
   function encaminharParaSaidaBorda(inst, velMult = 1.0, pausaInicial = 0) {
     if (!inst || !inst.estado) return;
@@ -1558,6 +1578,8 @@ const AranhasAtelie = (() => {
     st.temTeiaCanto = false;
     st.temFioVento = false;
     st.elAlvo = null;
+    st.saindoParaBorda = true;
+    st.rotaGuiada = true;
     st.p0 = { x: st.x, y: st.y };
     st.p1 = { x: lerp(st.x, saida.x, 0.35), y: lerp(st.y, saida.y, 0.35) };
     st.p2 = { x: lerp(st.x, saida.x, 0.7), y: lerp(st.y, saida.y, 0.7) };
@@ -1565,6 +1587,7 @@ const AranhasAtelie = (() => {
     st.t = 0;
     st.velEscalar = Math.max(0.55, mult);
     st.pausaFeita = true;
+    st.pausasTato = [];
     st.pausaRestante = Math.max(0, pausaInicial || 0);
     st.faseSalto = "andando";
     st.duracao = Math.max(1.5, dist / (inst.especie.velocidadeBase * mult));
@@ -1647,12 +1670,12 @@ const AranhasAtelie = (() => {
     return el;
   }
 
-  // 1. Gota translúcida de orvalho (com reflexo especular)
-  function criarGotaOrvalho(x, y) {
+  // 1. Gota translúcida de orvalho (escorre suavemente de fora da borda superior para dentro)
+  function criarGotaOrvalho(x, yIni) {
     const el = document.createElement("div");
     el.className = "gota-orvalho-atelie";
     el.style.left = `${x.toFixed(1)}px`;
-    el.style.top = `${y.toFixed(1)}px`;
+    el.style.top = `${yIni.toFixed(1)}px`;
     el.innerHTML = `
       <svg viewBox="0 0 32 32" aria-hidden="true">
         <ellipse cx="16" cy="17" rx="11.5" ry="10" fill="var(--aranha-acento)" fill-opacity="0.28" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.72"/>
@@ -1701,10 +1724,11 @@ const AranhasAtelie = (() => {
     return el;
   }
 
-  // 12. Ooteca (casulo esférico prateado de ovos carregado pela Ñanduobyeté Mãe)
-  function criarOotecaSeda() {
+  // 12. Ooteca (casulo esférico prateado de ovos carregado pela Ñanduobyeté Mãe desde fora da tela)
+  function criarOotecaSeda(xIni = -120, yIni = -120) {
     const el = document.createElement("div");
     el.className = "ooteca-seda";
+    el.style.transform = `translate3d(${(xIni - 12).toFixed(1)}px, ${(yIni - 12).toFixed(1)}px, 0)`;
     el.innerHTML = `
       <svg viewBox="0 0 28 28" aria-hidden="true">
         <circle cx="14" cy="14" r="10.5" fill="var(--aranha-tinta)" fill-opacity="0.82" stroke="var(--aranha-acento)" stroke-width="1.5"/>
@@ -1860,7 +1884,11 @@ const AranhasAtelie = (() => {
 
     if (tipo === "repouso_teia_canto") {
       const ancora = opcoes.ancoraForcada || encontrarTeiasDeCantoVisiveis();
-      const angChegada = (Math.atan2(ancora.py - ancora.vy, ancora.px - ancora.vx) * 180) / Math.PI + 90;
+      const ehDirCanto = ancora.canto === "top-right" || ancora.canto === "bottom-right";
+      const ehInfCanto = ancora.canto === "bottom-left" || ancora.canto === "bottom-right";
+      const xEntradaCanto = ehDirCanto ? W + margem : -margem;
+      const yEntradaCanto = ehInfCanto ? H + margem : -margem;
+      const angChegada = (Math.atan2(ancora.py - yEntradaCanto, ancora.px - xEntradaCanto) * 180) / Math.PI + 90;
       return {
         tipo,
         elAlvo: ancora.el,
@@ -1873,17 +1901,19 @@ const AranhasAtelie = (() => {
         vy: ancora.vy,
         px: ancora.px,
         py: ancora.py,
-        x: opcoes.iniciarNoCentro ? ancora.px : ancora.vx,
-        y: opcoes.iniciarNoCentro ? ancora.py : ancora.vy,
-        angulo: opcoes.iniciarNoCentro ? ancora.anguloRepouso : angChegada,
-        anguloAlvo: opcoes.iniciarNoCentro ? ancora.anguloRepouso : angChegada,
+        xEntradaCanto,
+        yEntradaCanto,
+        x: xEntradaCanto,
+        y: yEntradaCanto,
+        angulo: angChegada,
+        anguloAlvo: angChegada,
         anguloRepouso: ancora.anguloRepouso,
-        fase: opcoes.iniciarNoCentro ? "aguardando_em_x" : "chegando",
+        fase: "chegando",
         t: 0,
         tempoFase: 0,
         duracaoReparo: rand(2.3, 3.4),
         duracaoVigilia: rand(8.5, 13.5),
-        progressoSeda: opcoes.iniciarNoCentro ? 1 : 0,
+        progressoSeda: 0,
         proximoBelisco: rand(1.8, 3.6),
         beliscoRestante: 0,
         vibracaoRestante: 0,
@@ -2071,8 +2101,11 @@ const AranhasAtelie = (() => {
     let ladoFim = opcoes.ladoFim != null ? opcoes.ladoFim : (ladoIni + 1 + Math.floor(Math.random() * 3)) % 4;
     if (ladoFim === ladoIni) ladoFim = (ladoIni + 1) % 4;
 
-    const p0 = opcoes.p0 || bordaPonto(ladoIni);
+    const p0Bruto = opcoes.p0 || bordaPonto(ladoIni);
     const p3 = opcoes.p3 || bordaPonto(ladoFim);
+    const p0 = opcoes.permitirOrigemInterna
+      ? p0Bruto
+      : garantirOrigemForaDaTela(p0Bruto.x, p0Bruto.y, (opcoes.p1 ? opcoes.p1.x : p3.x), (opcoes.p1 ? opcoes.p1.y : p3.y), margem);
     const dxS = p3.x - p0.x;
     const dyS = p3.y - p0.y;
     const lenS = Math.max(120, Math.hypot(dxS, dyS));
@@ -2102,6 +2135,8 @@ const AranhasAtelie = (() => {
       p1,
       p2,
       p3,
+      rotaGuiada: Boolean(opcoes.rotaGuiada),
+      jaEntrouNaTela: false,
       x: p0.x,
       y: p0.y,
       angulo: ang0,
@@ -2196,7 +2231,7 @@ const AranhasAtelie = (() => {
       if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) {
         estado = criarEstadoCoreografia("patrulha_borda", especie, opcoesEstado);
       } else {
-        marcarTeiaCriada();
+        cancelarAgendamentoTeia();
       }
     }
     const escalaTela = obterEscalaTela();
@@ -2352,12 +2387,15 @@ const AranhasAtelie = (() => {
     const tamPx = Math.round(def.tamanho * escalaTela);
     const margem = Math.round(tamPx * 1.05);
 
-    // Origem na borda e ponto de pouso/passagem no centro do palco
+    // Origem sempre fora da borda da tela e ponto de pouso/passagem no interior do palco
     const esq = opcoes.daEsquerda != null ? opcoes.daEsquerda : Math.random() < 0.5;
-    const x0 = opcoes.x0 != null ? opcoes.x0 : (esq ? -margem : W + margem);
-    const y0 = opcoes.y0 != null ? opcoes.y0 : rand(H * 0.22, H * 0.78);
     const alvoX = opcoes.alvoX != null ? opcoes.alvoX : rand(W * 0.28, W * 0.72);
     const alvoY = opcoes.alvoY != null ? opcoes.alvoY : rand(H * 0.26, H * 0.76);
+    const x0Cand = opcoes.x0 != null ? opcoes.x0 : (esq ? -margem : W + margem);
+    const y0Cand = opcoes.y0 != null ? opcoes.y0 : rand(H * 0.22, H * 0.78);
+    const origFora = garantirOrigemForaDaTela(x0Cand, y0Cand, alvoX, alvoY, Math.max(48, margem));
+    const x0 = origFora.x;
+    const y0 = origFora.y;
     const xSaida = opcoes.xSaida != null ? opcoes.xSaida : (esq ? W + margem : -margem);
     const ySaida = opcoes.ySaida != null ? opcoes.ySaida : rand(H * 0.2, H * 0.8);
 
@@ -2451,7 +2489,13 @@ const AranhasAtelie = (() => {
       timerHover: 0,
       pousosRestantes: def.id === "mosca" ? (opcoes.teiaAncora ? 0 : 2) : def.id === "mosquito" ? (opcoes.teiaAncora ? 0 : 1) : 0,
       tempoLivreTotal: 0,
-      caminhandoPousada: 0
+      caminhandoPousada: 0,
+      // Taxa de curiosidade (0 a 10): quanto mais perto de 10, maior a chance de ir investigar a teia de canto
+      curiosidade: def.voadora
+        ? (opcoes.curiosidade != null ? Math.max(0, Math.min(10, Number(opcoes.curiosidade) || 0)) : Math.floor(Math.random() * 11))
+        : 0,
+      atraidaParaTeia: null,
+      _curiosidadeAvaliada: false
     };
 
     presasAtivas.push(presa);
@@ -2530,6 +2574,7 @@ const AranhasAtelie = (() => {
     if (!inst) return;
     limparFioCaca(inst);
     limparAcaoEspecial(inst);
+    const tinhaTeiaSemPersistente = Boolean(inst.estado && inst.estado.temTeiaCanto && !inst.estado._teiaPersistenteRef);
     if (inst.estado && inst.estado._teiaPersistenteRef) {
       const webRef = inst.estado._teiaPersistenteRef;
       if (webRef.dona === inst) webRef.dona = null;
@@ -2553,6 +2598,9 @@ const AranhasAtelie = (() => {
     if (inst.fioSvg && inst.fioSvg.parentNode) inst.fioSvg.parentNode.removeChild(inst.fioSvg);
     const idx = ativas.indexOf(inst);
     if (idx !== -1) ativas.splice(idx, 1);
+    if (tinhaTeiaSemPersistente && contarTeiasAtivas() === 0) {
+      marcarTeiaRetirada();
+    }
   }
 
   function limparTodas() {
@@ -2562,7 +2610,8 @@ const AranhasAtelie = (() => {
       const el = efeitosSolo.pop();
       if (el && el.parentNode) el.parentNode.removeChild(el);
     }
-    limparTeias();
+    limparTeias(false);
+    cancelarAgendamentoTeia();
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -2629,25 +2678,31 @@ const AranhasAtelie = (() => {
         if (contarTeiasAtivas() >= MAX_TEIAS_SIMULTANEAS) {
           const ociosa = teiasCantoPersistentes.find((w) => !w.presaPresa && (!w.dona || !ativas.includes(w.dona)));
           if (!ociosa) return null;
-          removerTeiaPersistente(ociosa);
+          removerTeiaPersistente(ociosa, false);
         }
       }
       const ancora = encontrarTeiasDeCantoVisiveis();
       const aranha = gerarAranha("tecela_canto", "repouso_teia_canto", true, {
         ancoraForcada: ancora,
-        iniciarNoCentro: true
+        iniciarNoCentro: false
       });
       if (!aranha || aranha.estado.tipo !== "repouso_teia_canto") {
         if (aranha) removerInstancia(aranha);
         return null;
       }
 
-      const sgn = ancora.canto === "top-right" ? -1 : 1;
-      const alvoTeiaX = Math.max(26, Math.min(W - 26, ancora.px + sgn * 36));
-      const alvoTeiaY = Math.max(26, Math.min(H - 26, ancora.py + 30));
+      const ehDirCanto = ancora.canto === "top-right" || ancora.canto === "bottom-right";
+      const ehInfCanto = ancora.canto === "bottom-left" || ancora.canto === "bottom-right";
+      const sgnX = ehDirCanto ? -1 : 1;
+      const sgnY = ehInfCanto ? -1 : 1;
+      const alvoTeiaX = Math.max(26, Math.min(W - 26, ancora.px + sgnX * 36));
+      const alvoTeiaY = Math.max(26, Math.min(H - 26, ancora.py + sgnY * 30));
+      const x0Presa = ehDirCanto ? -68 : W + 68;
+      const y0Presa = rand(H * 0.24, H * 0.76);
       const presa = gerarPresa(tipoPresa || "mosquito", {
-        x0: W * 0.5 + rand(-120, 120),
-        y0: H * 0.62 + rand(-80, 80),
+        daEsquerda: ehDirCanto,
+        x0: x0Presa,
+        y0: y0Presa,
         alvoX: alvoTeiaX,
         alvoY: alvoTeiaY,
         teiaAncora: ancora
@@ -2659,22 +2714,24 @@ const AranhasAtelie = (() => {
     // Caso especial 2: Tarântula Golias (Emboscada Terrestre Oportunista com Fios de Alarme!)
     if (especieId === "tarantula_golias") {
       const goliasNaDir = Math.random() < 0.5;
-      const emboscadaX = goliasNaDir ? W * rand(0.58, 0.66) : W * rand(0.34, 0.42);
-      const emboscadaY = H * rand(0.42, 0.66);
-      const margemG = 115;
-      const xGoliasIni = goliasNaDir ? W + margemG * 0.65 : -margemG * 0.65;
-
-      // Presa entra rumo à zona de emboscada da Golias (lagarta começa já na borda do palco para o encontro ser imediato e fluido)
-      const alvoPresaX = goliasNaDir ? emboscadaX - rand(95, 135) : emboscadaX + rand(95, 135);
-      const alvoPresaY = Math.max(95, Math.min(H - 95, emboscadaY + rand(-48, 48)));
       const tipoP = tipoPresa || "barata";
-      const x0Presa =
-        tipoP === "lagarta"
-          ? (goliasNaDir ? Math.max(85, emboscadaX - rand(220, 270)) : Math.min(W - 85, emboscadaX + rand(220, 270)))
-          : tipoP === "lagartinho"
-            ? (goliasNaDir ? Math.max(60, emboscadaX - rand(280, 340)) : Math.min(W - 60, emboscadaX + rand(280, 340)))
-            : undefined;
-      const y0Presa = Math.max(95, Math.min(H - 95, emboscadaY + rand(-65, 65)));
+      const ehLenta = tipoP === "lagarta" || tipoP === "lagartinho";
+      // Presa e Golias entram sempre pelas bordas opostas fora da tela; para lagarta/lagartinho o ponto de encontro é mais próximo da entrada da presa
+      const alvoPresaX = ehLenta
+        ? (goliasNaDir ? rand(135, Math.min(240, W * 0.28)) : rand(Math.max(W - 240, W * 0.72), W - 135))
+        : (goliasNaDir ? W * rand(0.36, 0.48) : W * rand(0.52, 0.64));
+      const emboscadaY = H * rand(0.42, 0.66);
+      const emboscadaX = ehLenta
+        ? (goliasNaDir ? Math.min(W - 140, alvoPresaX + rand(150, 210)) : Math.max(140, alvoPresaX - rand(150, 210)))
+        : (goliasNaDir ? W * rand(0.58, 0.68) : W * rand(0.32, 0.42));
+      const margemG = 165;
+      const entradaGolias = ehLenta
+        ? bordaMaisProxima(emboscadaX, emboscadaY, margemG)
+        : { x: goliasNaDir ? W + margemG : -margemG, y: emboscadaY };
+
+      const alvoPresaY = Math.max(95, Math.min(H - 95, emboscadaY + rand(-42, 42)));
+      const x0Presa = goliasNaDir ? -92 : W + 92;
+      const y0Presa = Math.max(95, Math.min(H - 95, alvoPresaY + rand(-36, 36)));
 
       const presa = gerarPresa(tipoP, {
         daEsquerda: goliasNaDir,
@@ -2682,12 +2739,12 @@ const AranhasAtelie = (() => {
         y0: y0Presa,
         alvoX: alvoPresaX,
         alvoY: alvoPresaY,
-        duracaoPouso: 12
+        duracaoPouso: 14
       });
       if (!presa) return null;
 
       const aranha = gerarAranha("tarantula_golias", "travessia_curva", true, {
-        p0: { x: xGoliasIni, y: emboscadaY },
+        p0: { x: entradaGolias.x, y: entradaGolias.y },
         p1: { x: emboscadaX, y: emboscadaY },
         p2: { x: emboscadaX, y: emboscadaY },
         p3: { x: goliasNaDir ? -margemG : W + margemG, y: emboscadaY }
@@ -2754,17 +2811,20 @@ const AranhasAtelie = (() => {
     const esp2Pool = todasMenosGolias.filter((id) => id !== esp1Id);
     const esp2Id = esp2Pool[Math.floor(Math.random() * esp2Pool.length)];
 
+    const off1 = esp1Id === "tarantula_golias" ? 125 : 64;
     const a1 = gerarAranha(esp1Id, "travessia_curva", true, {
-      p0: { x: -110, y: yEnc + rand(-24, 24) },
+      rotaGuiada: true,
+      p0: { x: -off1, y: yEnc + rand(-24, 24) },
       p1: { x: xCentro - 120, y: yEnc },
       p2: { x: xCentro + 120, y: yEnc },
-      p3: { x: W + 120, y: yEnc + rand(-30, 30) }
+      p3: { x: W + off1, y: yEnc + rand(-30, 30) }
     });
     const a2 = gerarAranha(esp2Id, "travessia_curva", true, {
-      p0: { x: W + 90, y: yEnc + rand(-24, 24) },
+      rotaGuiada: true,
+      p0: { x: W + 64, y: yEnc + rand(-24, 24) },
       p1: { x: xCentro + 120, y: yEnc },
       p2: { x: xCentro - 120, y: yEnc },
-      p3: { x: -110, y: yEnc + rand(-30, 30) }
+      p3: { x: -64, y: yEnc + rand(-30, 30) }
     });
 
     if (!a1 || !a2) return null;
@@ -2775,16 +2835,17 @@ const AranhasAtelie = (() => {
   // 6B. CENAS DOS NOVOS COMPORTAMENTOS VIVOS (ORVALHO, CORTEJO, ECDISE, OOTECA)
   // ==========================================================================
 
-  // 1. Cena: Beber Gota de Orvalho
+  // 1. Cena: Beber Gota de Orvalho (gota escorre de fora da borda superior e aranha entra pela borda!)
   function iniciarCenaBeberOrvalho(especieId = null, ignorarFoco = false) {
     if (!ignorarFoco && (modoAtual === "desligado" || animacoesReduzidasAtivas() || emZonaDeFocoProtegida())) return null;
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
     const espId = especieId || (Math.random() < 0.35 ? "tarantula_golias" : "nandu");
-    const gx = Math.random() < 0.5 ? rand(110, Math.min(260, W * 0.28)) : rand(Math.max(W - 260, W * 0.72), W - 90);
-    const gy = rand(H * 0.32, H * 0.76);
-    const gotaEl = criarGotaOrvalho(gx, gy);
-    const entrada = bordaMaisProxima(gx, gy, espId === "tarantula_golias" ? 150 : 76);
+    const gx = Math.random() < 0.5 ? rand(170, Math.min(340, W * 0.36)) : rand(Math.max(W - 340, W * 0.64), W - 170);
+    const gy = rand(175, Math.min(285, H * 0.38));
+    const gotaYIni = -32;
+    const gotaEl = criarGotaOrvalho(gx, gotaYIni);
+    const entrada = bordaMaisProxima(gx, gy, espId === "tarantula_golias" ? 115 : 64);
 
     const aranha = gerarAranha(espId, "travessia_curva", true, {
       p0: { x: entrada.x, y: entrada.y },
@@ -2796,77 +2857,98 @@ const AranhasAtelie = (() => {
       if (gotaEl.parentNode) gotaEl.parentNode.removeChild(gotaEl);
       return null;
     }
-    aranha.acaoEspecial = { tipo: "beber_orvalho", fase: "indo", gotaEl, gx, gy, tempo: 0 };
+    aranha.acaoEspecial = { tipo: "beber_orvalho", fase: "indo", gotaEl, gx, gy, gotaYAtual: gotaYIni, tempo: 0 };
     return { aranha, titulo: `${aranha.especie.nome} bebendo gota de orvalho` };
   }
 
-  // 2. Cena teste: Nuvem de Pelos Urticantes da Tarântula Golias
+  // 2. Cena teste: Nuvem de Pelos Urticantes da Tarântula Golias (entra de fora da tela primeiro!)
   function iniciarCenaNuvemUrticante() {
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
-    const cx = W * 0.52;
+    const daEsq = Math.random() < 0.5;
+    const alvoX = daEsq ? Math.min(260, W * 0.34) : Math.max(W - 260, W * 0.66);
     const cy = H * 0.54;
+    const xIni = daEsq ? -170 : W + 170;
     const aranha = gerarAranha("tarantula_golias", "travessia_curva", true, {
-      p0: { x: -150, y: cy },
-      p1: { x: cx, y: cy },
-      p2: { x: cx, y: cy },
-      p3: { x: W + 150, y: cy }
+      p0: { x: xIni, y: cy },
+      p1: { x: alvoX, y: cy },
+      p2: { x: alvoX, y: cy },
+      p3: { x: daEsq ? W + 170 : -170, y: cy }
     });
     if (!aranha) return null;
-    aranha.estado.x = cx - 95;
-    aranha.estado.y = cy;
     aranha.defesaFeita = true;
     aranha.urticanteFeito = true;
-    aranha.acaoEspecial = { tipo: "chute_urticante", fase: "aviso", tempo: 0, particulasLancadas: false };
+    aranha.acaoEspecial = {
+      tipo: "chute_urticante",
+      fase: "entrando",
+      alvoX,
+      alvoY: cy,
+      tempo: 0,
+      particulasLancadas: false
+    };
     return { aranha, titulo: "Tarântula Golias — Nuvem de Pelos Urticantes" };
   }
 
-  // 3. Cena teste: Camuflagem de "Galhinho" (Postura Tetragnatha)
+  // 3. Cena teste: Camuflagem de "Galhinho" (entra de fora da borda e congela ao chegar no palco!)
   function iniciarCenaCamuflagemGalhinho() {
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
+    const daEsq = Math.random() < 0.5;
     const aranha = gerarAranha("aranha_joro", "travessia_curva", true, {
-      p0: { x: W * 0.36, y: H * 0.56 },
-      p1: { x: W * 0.5, y: H * 0.52 },
-      p2: { x: W * 0.65, y: H * 0.48 },
-      p3: { x: W + 90, y: H * 0.46 }
+      rotaGuiada: true,
+      p0: { x: daEsq ? -58 : W + 58, y: H * 0.56 },
+      p1: { x: W * (daEsq ? 0.36 : 0.64), y: H * 0.52 },
+      p2: { x: W * (daEsq ? 0.66 : 0.34), y: H * 0.48 },
+      p3: { x: daEsq ? W + 68 : -68, y: H * 0.46 }
     });
     if (!aranha) return null;
-    aranha.camuflagemRestante = 3.4;
-    aranha.camuflagemFeita = true;
+    aranha._gatilhoCamuflagem = {
+      daEsq,
+      xAlvo: daEsq ? Math.min(240, W * 0.3) : Math.max(W - 240, W * 0.7),
+      duracao: 3.4
+    };
     return { aranha, titulo: `${aranha.especie.nome} — Congelamento Tímido` };
   }
 
   // Helper compartilhado para iniciar o ritual completo de cortejo Salticidae entre Macho e Fêmea
-  function montarRitualCortejoSalticidae(macho, femea, cx, cy, forcarPosicoes = false) {
+  function montarRitualCortejoSalticidae(macho, femea, cx, cy, entrarDeFora = false) {
     const r = Math.random();
     const desfecho = r < 0.45 ? "aceitacao" : r < 0.77 ? "rejeicao_pacifica" : "ataque";
 
-    if (forcarPosicoes) {
+    let femeaAlvoX = femea.estado.x;
+    let femeaAlvoY = femea.estado.y;
+    let machoIniX = macho.estado.x;
+    let machoIniY = macho.estado.y;
+
+    if (entrarDeFora) {
       const angEixo = rand(-0.45, 0.45);
-      femea.estado.x = cx + Math.cos(angEixo) * 76;
-      femea.estado.y = cy + Math.sin(angEixo) * 46 - 24;
-      macho.estado.x = cx - Math.cos(angEixo) * 92;
-      macho.estado.y = cy - Math.sin(angEixo) * 46 + 38;
+      femeaAlvoX = cx + Math.cos(angEixo) * 76;
+      femeaAlvoY = cy + Math.sin(angEixo) * 46 - 24;
+      machoIniX = cx - Math.cos(angEixo) * 92;
+      machoIniY = cy - Math.sin(angEixo) * 46 + 38;
     }
 
-    const dx = macho.estado.x - femea.estado.x;
-    const dy = macho.estado.y - femea.estado.y;
+    const dx = machoIniX - femeaAlvoX;
+    const dy = machoIniY - femeaAlvoY;
     const distIni = Math.max(110, Math.min(195, Math.hypot(dx, dy) || 155));
     const eixoRad = Math.atan2(dy, dx);
 
     const ritual = {
       desfecho,
-      femeaX: femea.estado.x,
-      femeaY: femea.estado.y,
+      chegandoPalco: Boolean(entrarDeFora),
+      tempoChegada: 0,
+      femeaX: femeaAlvoX,
+      femeaY: femeaAlvoY,
+      machoIniX,
+      machoIniY,
       eixoRad,
       distIni,
       ultimoTamborilamento: 0,
       ancoraFugaCriada: false,
-      femeaSaltoOrigX: femea.estado.x,
-      femeaSaltoOrigY: femea.estado.y,
-      machoSaltoOrigX: macho.estado.x,
-      machoSaltoOrigY: macho.estado.y,
+      femeaSaltoOrigX: femeaAlvoX,
+      femeaSaltoOrigY: femeaAlvoY,
+      machoSaltoOrigX: machoIniX,
+      machoSaltoOrigY: machoIniY,
       desfechoIniciado: false
     };
 
@@ -2881,7 +2963,7 @@ const AranhasAtelie = (() => {
   // ==========================================================================
   // EVENTO: DISPUTA POR PRESA (2 Aranhas brigam pelo mesmo inseto — EXCETO Golias!)
   // ==========================================================================
-  function montarDisputaPresa(aranhaA, aranhaB, presa) {
+  function montarDisputaPresa(aranhaA, aranhaB, presa, opcoesArena = {}) {
     if (!aranhaA || !aranhaB || !presa || aranhaA === aranhaB) return null;
     // Regra estrita: Tarântula Golias NUNCA participa de brigas por presa com outras aranhas
     if (aranhaA.especie.id === "tarantula_golias" || aranhaB.especie.id === "tarantula_golias") return null;
@@ -2924,8 +3006,10 @@ const AranhasAtelie = (() => {
     // Define centro seguro da arena e espaçamentos dinâmicos proporcionais ao tamanho (zero sobreposição!)
     const W = window.innerWidth || 1200;
     const H = window.innerHeight || 800;
-    const centroX = Math.max(105, Math.min(W - 105, presa.x));
-    const centroY = Math.max(105, Math.min(H - 105, presa.y));
+    const cxRef = opcoesArena.centroX != null ? opcoesArena.centroX : presa.x;
+    const cyRef = opcoesArena.centroY != null ? opcoesArena.centroY : presa.y;
+    const centroX = Math.max(105, Math.min(W - 105, cxRef));
+    const centroY = Math.max(105, Math.min(H - 105, cyRef));
     const somaTam = (aranhaA.tamPx || 48) + (aranhaB.tamPx || 48);
     const raioOrbita = Math.max(48, somaTam * 0.56);
     const raioEsgrima = Math.max(31, somaTam * 0.41);
@@ -2987,30 +3071,31 @@ const AranhasAtelie = (() => {
     const esp2 = pool2[Math.floor(Math.random() * pool2.length)];
     const insetoId = Math.random() < 0.6 ? "mosca" : "mosquito";
 
-    const presa = gerarPresa(insetoId, { x: cx, y: cy, alvoX: cx, alvoY: cy, modoInicial: "pousada", esquivasRestantes: 0 });
+    const entPresa = bordaMaisProxima(cx, cy + (Math.random() < 0.5 ? -320 : 320), 68);
+    const presa = gerarPresa(insetoId, {
+      x0: entPresa.x,
+      y0: entPresa.y,
+      alvoX: cx,
+      alvoY: cy,
+      esquivasRestantes: 0
+    });
     if (!presa) return null;
 
-    // Ângulos orgânicos de entrada (evita que toda cena seja sempre perfeitamente horizontal)
-    const angA = rand(-0.65, 0.65) + (Math.random() < 0.5 ? Math.PI : 0);
-    const angB = angA + Math.PI + rand(-0.42, 0.42);
-    const distA = rand(140, 172);
-    const distB = rand(140, 172);
-    const x1 = Math.max(42, Math.min(W - 42, cx + Math.cos(angA) * distA));
-    const y1 = Math.max(42, Math.min(H - 42, cy + Math.sin(angA) * distA));
-    const x2 = Math.max(42, Math.min(W - 42, cx + Math.cos(angB) * distB));
-    const y2 = Math.max(42, Math.min(H - 42, cy + Math.sin(angB) * distB));
+    // Entradas reais pelas bordas externas opostas rumo à arena central (nada nasce no meio da tela!)
+    const ent1 = { x: -62, y: Math.max(60, Math.min(H - 60, cy + rand(-110, 110))) };
+    const ent2 = { x: W + 62, y: Math.max(60, Math.min(H - 60, cy + rand(-110, 110))) };
 
     const a1 = gerarAranha(esp1, "travessia_curva", true, {
-      p0: { x: x1, y: y1 },
-      p1: { x: (x1 + cx) * 0.5, y: (y1 + cy) * 0.5 },
+      p0: ent1,
+      p1: { x: lerp(ent1.x, cx, 0.5), y: lerp(ent1.y, cy, 0.5) },
       p2: { x: cx, y: cy },
-      p3: { x: W + 90, y: cy }
+      p3: { x: W + 95, y: cy }
     });
     const a2 = gerarAranha(esp2, "travessia_curva", true, {
-      p0: { x: x2, y: y2 },
-      p1: { x: (x2 + cx) * 0.5, y: (y2 + cy) * 0.5 },
+      p0: ent2,
+      p1: { x: lerp(ent2.x, cx, 0.5), y: lerp(ent2.y, cy, 0.5) },
       p2: { x: cx, y: cy },
-      p3: { x: -90, y: cy }
+      p3: { x: -95, y: cy }
     });
     if (!a1 || !a2) {
       removerPresa(presa);
@@ -3019,16 +3104,7 @@ const AranhasAtelie = (() => {
       return null;
     }
 
-    a1.estado.x = x1;
-    a1.estado.y = y1;
-    a1.estado.angulo = (Math.atan2(cy - y1, cx - x1) * 180) / Math.PI + 90;
-    a1.estado.anguloAlvo = a1.estado.angulo;
-    a2.estado.x = x2;
-    a2.estado.y = y2;
-    a2.estado.angulo = (Math.atan2(cy - y2, cx - x2) * 180) / Math.PI + 90;
-    a2.estado.anguloAlvo = a2.estado.angulo;
-
-    const disputa = montarDisputaPresa(a1, a2, presa);
+    const disputa = montarDisputaPresa(a1, a2, presa, { centroX: cx, centroY: cy });
     if (!disputa) {
       removerPresa(presa);
       return null;
@@ -3041,7 +3117,7 @@ const AranhasAtelie = (() => {
     };
   }
 
-  // 10. Cena Rara: Ritual Completo de Cortejo da Papa-Moscas (Salticidae — 5 fases + 3 desfechos reais)
+  // 10. Cena Rara: Ritual Completo de Cortejo e Dança da Aranha-Pavão (Maratus volans — exclusivo da Aranha-Pavão!)
   function iniciarCenaDancaCortejo(ignorarFoco = false) {
     if (!ignorarFoco && (modoAtual === "desligado" || animacoesReduzidasAtivas() || emZonaDeFocoProtegida())) return null;
     const W = window.innerWidth || 1200;
@@ -3049,21 +3125,21 @@ const AranhasAtelie = (() => {
     const cx = rand(W * 0.36, W * 0.64);
     const cy = rand(H * 0.36, H * 0.66);
 
-    const macho = gerarAranha("papa_moscas", "travessia_curva", true, {
-      p0: { x: -60, y: cy + 36 },
+    const macho = gerarAranha("aranha_pavao", "travessia_curva", true, {
+      p0: { x: -58, y: cy + 36 },
       p1: { x: cx, y: cy + 36 },
       p2: { x: cx, y: cy + 36 },
-      p3: { x: W + 70, y: cy + 36 }
+      p3: { x: W + 68, y: cy + 36 }
     });
-    const femea = gerarAranha("papa_moscas", "travessia_curva", true, {
-      p0: { x: W + 60, y: cy - 36 },
+    const femea = gerarAranha("aranha_pavao", "travessia_curva", true, {
+      p0: { x: W + 58, y: cy - 36 },
       p1: { x: cx, y: cy - 36 },
       p2: { x: cx, y: cy - 36 },
-      p3: { x: -70, y: cy - 36 }
+      p3: { x: -68, y: cy - 36 }
     });
     if (!macho || !femea) return null;
 
-    // Fêmea ligeiramente maior (dimorfismo real em Salticidae)
+    // Fêmea ligeiramente maior (dimorfismo real em Maratus / Salticidae)
     femea.tamPx = Math.round(femea.tamPx * 1.1);
     femea.wrap.style.width = `${femea.tamPx}px`;
     femea.wrap.style.height = `${femea.tamPx}px`;
@@ -3075,7 +3151,7 @@ const AranhasAtelie = (() => {
         : ritual.desfecho === "rejeicao_pacifica"
           ? "Rejeição Pacífica"
           : "Ataque & Fuga";
-    return { dancarino: macho, observadora: femea, titulo: `Cortejo Papa-Moscas (${rotDesfecho})` };
+    return { dancarino: macho, observadora: femea, titulo: `Dança da Aranha-Pavão (${rotDesfecho})` };
   }
 
   // 11. Cena Lendária: Troca de Exoesqueleto / Ecdise (deixa Exúvia translúcida!)
@@ -3087,7 +3163,7 @@ const AranhasAtelie = (() => {
     const espId = especieId || pool[Math.floor(Math.random() * pool.length)];
     const alvoX = rand(W * 0.3, W * 0.7);
     const alvoY = rand(H * 0.34, H * 0.7);
-    const entrada = bordaMaisProxima(alvoX, alvoY, espId === "tarantula_golias" ? 155 : 80);
+    const entrada = bordaMaisProxima(alvoX, alvoY, espId === "tarantula_golias" ? 115 : 64);
 
     const aranha = gerarAranha(espId, "travessia_curva", true, {
       p0: { x: entrada.x, y: entrada.y },
@@ -3108,13 +3184,14 @@ const AranhasAtelie = (() => {
     const esq = Math.random() < 0.5;
     const yLinha = rand(H * 0.44, H * 0.72);
     const aranha = gerarAranha("nandu", "travessia_curva", true, {
-      p0: { x: esq ? -75 : W + 75, y: yLinha },
+      rotaGuiada: true,
+      p0: { x: esq ? -64 : W + 64, y: yLinha },
       p1: { x: W * (esq ? 0.35 : 0.65), y: yLinha - 18 },
       p2: { x: W * (esq ? 0.65 : 0.35), y: yLinha + 18 },
-      p3: { x: esq ? W + 85 : -85, y: yLinha }
+      p3: { x: esq ? W + 75 : -75, y: yLinha }
     });
     if (!aranha) return null;
-    const ootecaEl = criarOotecaSeda();
+    const ootecaEl = criarOotecaSeda(aranha.estado.x, aranha.estado.y);
     aranha.acaoEspecial = {
       tipo: "mae_ooteca",
       fase: "caminhando",
@@ -3185,6 +3262,13 @@ const AranhasAtelie = (() => {
       } else {
         gerarPresa(inseto);
       }
+      return;
+    }
+
+    // Se há teia de canto ativa esperando presa, moscas/mosquitos livres podem surgir e testar sua curiosidade (0–10)
+    const temTeiaEsperando = teiasCantoPersistentes.some((w) => !w.presaPresa && !w.consumindo && w.progressoSeda > 0.6);
+    if (temTeiaEsperando && presasAtivas.length === 0 && Math.random() < 0.28) {
+      gerarPresa(Math.random() < 0.5 ? "mosca" : "mosquito");
       return;
     }
 
@@ -3418,6 +3502,29 @@ const AranhasAtelie = (() => {
     }
   }
 
+  function atualizarAtracaoCuriosidadeTeia(presa) {
+    if (!presa || !presa.def.voadora) return false;
+    if (presa.atraidaParaTeia && (!teiasCantoPersistentes.includes(presa.atraidaParaTeia) || presa.atraidaParaTeia.presaPresa || presa.atraidaParaTeia.consumindo)) {
+      presa.atraidaParaTeia = null;
+    }
+    if (!presa.atraidaParaTeia && !presa.teiaAncora && !presa.emDisputa && !presa.cacador && !presa._curiosidadeAvaliada) {
+      const webDisp = teiasCantoPersistentes.find((w) => !w.presaPresa && !w.consumindo && w.progressoSeda > 0.6);
+      if (webDisp) {
+        presa._curiosidadeAvaliada = true;
+        const chanceCuriosidade = Math.max(0, Math.min(1, (presa.curiosidade || 0) / 10));
+        if (Math.random() < chanceCuriosidade) {
+          const angCentro = Math.atan2(webDisp.py - webDisp.vy, webDisp.px - webDisp.vx) + rand(-0.38, 0.38);
+          const distTeia = webDisp.raioTeia * rand(0.35, 0.72);
+          presa.atraidaParaTeia = webDisp;
+          presa.alvoX = webDisp.vx + Math.cos(angCentro) * distTeia;
+          presa.alvoY = webDisp.vy + Math.sin(angCentro) * distTeia;
+          presa.pousosRestantes = 0;
+        }
+      }
+    }
+    return Boolean(presa.teiaAncora || presa.atraidaParaTeia);
+  }
+
   function atualizarPresa(presa, dt) {
     presa.tempoVida += dt;
     if (presa.cooldownAlerta > 0) presa.cooldownAlerta -= dt;
@@ -3481,31 +3588,43 @@ const AranhasAtelie = (() => {
     if (presa.modo === "capturada") {
       animarAnatomiaPresa(presa, dt, false);
     } else if (presa.emDisputa) {
-      // Encurralada no anel da disputa: tenta se esgueirar nervosamente para a lateral sem conseguir escapar do cerco!
+      // Enquanto vem de fora da tela para a arena da disputa, voa/corre suavemente até o centro; depois fica encurralada!
       const disp = presa.disputaRef;
       let andandoNervosa = false;
       if (disp && isFinite(disp.centroX) && isFinite(disp.centroY)) {
-        const perpX = -Math.sin(disp.eixoRad);
-        const perpY = Math.cos(disp.eixoRad);
-        // Desloca-se para o lado livre perpendicular ao eixo de confronto (até ~22 px do centro)
-        const ladoFuga = disp.sentidoOrbita * -1;
-        const pulso = 0.55 + Math.sin(presa.tempoVida * 3.4) * 0.45;
-        const offsetLat = disp.fase === "convergindo" ? 5 : 15 + pulso * 9;
-        const microX = Math.cos(presa.tempoVida * 7.2) * 4;
-        const microY = Math.sin(presa.tempoVida * 6.5) * 4;
-        const destX = disp.centroX + perpX * ladoFuga * offsetLat + microX;
-        const destY = disp.centroY + perpY * ladoFuga * offsetLat + microY;
-        const dxN = destX - presa.x;
-        const dyN = destY - presa.y;
-        const distN = Math.hypot(dxN, dyN);
-        if (distN > 1.2) {
-          const passo = Math.min(distN, 42 * dt);
-          presa.x += (dxN / distN) * passo;
-          presa.y += (dyN / distN) * passo;
-          presa.anguloAlvo = (Math.atan2(dyN, dxN) * 180) / Math.PI + 90 + Math.sin(presa.tempoVida * 18) * 14;
+        const distCentro = Math.hypot(disp.centroX - presa.x, disp.centroY - presa.y);
+        if (distCentro > 30) {
+          const dxC = disp.centroX - presa.x;
+          const dyC = disp.centroY - presa.y;
+          const velChegada = Math.max(145, presa.def.velocidadeBase * 1.35);
+          const passoC = Math.min(distCentro, velChegada * dt);
+          presa.x += (dxC / distCentro) * passoC;
+          presa.y += (dyC / distCentro) * passoC;
+          presa.anguloAlvo = (Math.atan2(dyC, dxC) * 180) / Math.PI + 90 + Math.sin(presa.tempoVida * 12) * 10;
           andandoNervosa = true;
         } else {
-          presa.anguloAlvo = presa.angulo + Math.sin(presa.tempoVida * 15) * 16;
+          const perpX = -Math.sin(disp.eixoRad);
+          const perpY = Math.cos(disp.eixoRad);
+          // Desloca-se para o lado livre perpendicular ao eixo de confronto (até ~22 px do centro)
+          const ladoFuga = disp.sentidoOrbita * -1;
+          const pulso = 0.55 + Math.sin(presa.tempoVida * 3.4) * 0.45;
+          const offsetLat = disp.fase === "convergindo" ? 5 : 15 + pulso * 9;
+          const microX = Math.cos(presa.tempoVida * 7.2) * 4;
+          const microY = Math.sin(presa.tempoVida * 6.5) * 4;
+          const destX = disp.centroX + perpX * ladoFuga * offsetLat + microX;
+          const destY = disp.centroY + perpY * ladoFuga * offsetLat + microY;
+          const dxN = destX - presa.x;
+          const dyN = destY - presa.y;
+          const distN = Math.hypot(dxN, dyN);
+          if (distN > 1.2) {
+            const passo = Math.min(distN, 42 * dt);
+            presa.x += (dxN / distN) * passo;
+            presa.y += (dyN / distN) * passo;
+            presa.anguloAlvo = (Math.atan2(dyN, dxN) * 180) / Math.PI + 90 + Math.sin(presa.tempoVida * 18) * 14;
+            andandoNervosa = true;
+          } else {
+            presa.anguloAlvo = presa.angulo + Math.sin(presa.tempoVida * 15) * 16;
+          }
         }
       } else {
         presa.anguloAlvo = presa.angulo + Math.sin(presa.tempoVida * 16) * 10;
@@ -3782,17 +3901,19 @@ const AranhasAtelie = (() => {
       }
       animarAnatomiaPresa(presa, dt, movendo);
     } else if (presa.def.id === "mosca") {
-      // MOSCA DOMÉSTICA: voo em guinadas bruscas ("saccades") + loops rápidos até pousar!
+      // MOSCA DOMÉSTICA: voo em guinadas bruscas ("saccades") + loops rápidos até pousar (ou entrar na teia por curiosidade 0–10)!
       presa.tempoLivreTotal += dt;
+      const guiadaTeia = atualizarAtracaoCuriosidadeTeia(presa);
       const dx = presa.alvoX - presa.x;
       const dy = presa.alvoY - presa.y;
       const dist = Math.hypot(dx, dy);
+      const teiaProntaMosca = !presa.teiaAncora || !pred || !pred.estado || pred.estado.progressoSeda == null || pred.estado.progressoSeda >= 0.55;
 
-      if (dist <= (presa.teiaAncora ? 28 : 22) && (presa.tempoLivreTotal > 1.2 || presa.teiaAncora)) {
+      if (dist <= (guiadaTeia ? 28 : 22) && (presa.tempoLivreTotal > 1.2 || guiadaTeia) && teiaProntaMosca) {
         if (presa.teiaAncora) {
           presa.modo = "presa_na_teia";
           criarOndaVibracao(presa.alvoX, presa.alvoY, "teia");
-        } else {
+        } else if (!presa.atraidaParaTeia) {
           presa.jaPousou = true;
           presa.modo = "pousada";
           presa.tempoPausa = 0;
@@ -3803,7 +3924,7 @@ const AranhasAtelie = (() => {
         const angAlvo = Math.atan2(dy, dx);
         if (presa.timerManobra <= 0) {
           // Guinada brusca de 45°–110° em zigue-zague/arco ao redor da direção geral!
-          const pesoGuia = presa.teiaAncora ? 0.82 : dist < 110 ? 0.72 : 0.42;
+          const pesoGuia = guiadaTeia ? 0.82 : dist < 110 ? 0.72 : 0.42;
           const desvioSaccade = (Math.random() < 0.5 ? 1 : -1) * rand(0.65, 1.55) * (1 - pesoGuia * 0.55);
           const diff = Math.atan2(Math.sin(angAlvo - presa.rumoAng), Math.cos(angAlvo - presa.rumoAng));
           presa.rumoAng += diff * pesoGuia + desvioSaccade;
@@ -3812,8 +3933,8 @@ const AranhasAtelie = (() => {
         }
         // Curva contínua + leve atração suave ao ponto de pouso/teia
         const diffGuia = Math.atan2(Math.sin(angAlvo - presa.rumoAng), Math.cos(angAlvo - presa.rumoAng));
-        const forcaGuiaM = presa.teiaAncora ? 4.8 : dist < 130 ? 3.8 : 1.7;
-        presa.rumoAng += (presa.curvaturaAng * (presa.teiaAncora ? 0.4 : 1) + diffGuia * forcaGuiaM) * dt;
+        const forcaGuiaM = guiadaTeia ? 4.8 : dist < 130 ? 3.8 : 1.7;
+        presa.rumoAng += (presa.curvaturaAng * (guiadaTeia ? 0.4 : 1) + diffGuia * forcaGuiaM) * dt;
 
         const vel = presa.def.velocidadeBase * (0.95 + Math.abs(Math.sin(presa.tempoVida * 6.5)) * 0.35);
         presa.x += Math.cos(presa.rumoAng) * vel * dt;
@@ -3827,17 +3948,19 @@ const AranhasAtelie = (() => {
       }
       animarAnatomiaPresa(presa, dt, movendo);
     } else if (presa.def.id === "mosquito") {
-      // MOSQUITO: voo flutuante sinuoso (ondas duplas) + pairadas curtas ("hovering") no ar!
+      // MOSQUITO: voo flutuante sinuoso (ondas duplas) + pairadas curtas (ou atraído à teia por curiosidade 0–10)!
       presa.tempoLivreTotal += dt;
+      const guiadaTeia = atualizarAtracaoCuriosidadeTeia(presa);
       const dx = presa.alvoX - presa.x;
       const dy = presa.alvoY - presa.y;
       const dist = Math.hypot(dx, dy);
+      const teiaProntaMosq = !presa.teiaAncora || !pred || !pred.estado || pred.estado.progressoSeda == null || pred.estado.progressoSeda >= 0.55;
 
-      if (dist <= (presa.teiaAncora ? 28 : 22) && (presa.tempoLivreTotal > 1.5 || presa.teiaAncora)) {
+      if (dist <= (guiadaTeia ? 28 : 22) && (presa.tempoLivreTotal > 1.5 || guiadaTeia) && teiaProntaMosq) {
         if (presa.teiaAncora) {
           presa.modo = "presa_na_teia";
           criarOndaVibracao(presa.alvoX, presa.alvoY, "teia");
-        } else {
+        } else if (!presa.atraidaParaTeia) {
           presa.jaPousou = true;
           presa.modo = "pousada";
           presa.tempoPausa = 0;
@@ -3845,7 +3968,7 @@ const AranhasAtelie = (() => {
       } else {
         movendo = true;
         presa.timerManobra -= dt;
-        if (presa.timerHover > 0 && !presa.teiaAncora) {
+        if (presa.timerHover > 0 && !guiadaTeia) {
           // Pairando no ar (hovering) subindo e descendo suavemente!
           presa.timerHover -= dt;
           presa.x += Math.sin(presa.tempoVida * 5.2) * 16 * dt;
@@ -3853,7 +3976,7 @@ const AranhasAtelie = (() => {
           presa.anguloAlvo += Math.sin(presa.tempoVida * 4.4) * 35 * dt;
         } else {
           if (presa.timerManobra <= 0) {
-            if (!presa.teiaAncora && Math.random() < 0.32 && dist > 65) {
+            if (!guiadaTeia && Math.random() < 0.32 && dist > 65) {
               presa.timerHover = rand(0.32, 0.62);
             } else {
               presa.curvaturaAng = (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 2.1);
@@ -3863,8 +3986,8 @@ const AranhasAtelie = (() => {
           const angAlvo = Math.atan2(dy, dx);
           const diffGuia = Math.atan2(Math.sin(angAlvo - presa.rumoAng), Math.cos(angAlvo - presa.rumoAng));
           const bob = Math.sin(presa.tempoVida * 4.3) * 1.45 + Math.sin(presa.tempoVida * 9.1) * 0.65;
-          const forcaGuia = presa.teiaAncora ? 4.6 : dist < 140 ? 3.2 : 1.5;
-          presa.rumoAng += ((presa.curvaturaAng * 0.7 + bob) * (presa.teiaAncora ? 0.45 : 1) + diffGuia * forcaGuia) * dt;
+          const forcaGuia = guiadaTeia ? 4.6 : dist < 140 ? 3.2 : 1.5;
+          presa.rumoAng += ((presa.curvaturaAng * 0.7 + bob) * (guiadaTeia ? 0.45 : 1) + diffGuia * forcaGuia) * dt;
 
           const vel = presa.def.velocidadeBase * (0.72 + Math.sin(presa.tempoVida * 3.8) * 0.25);
           presa.x += Math.cos(presa.rumoAng) * vel * dt;
@@ -3883,7 +4006,8 @@ const AranhasAtelie = (() => {
       const margem = 92;
       presa.tempoLivreTotal += dt;
 
-      if (presa.pausaSprint > 0) {
+      const foraMargemLag = presa.x < 45 || presa.x > W - 45 || presa.y < 45 || presa.y > H - 45;
+      if (presa.pausaSprint > 0 && !foraMargemLag) {
         // Congelado em vigilância — só a cabeça e a língua bífida se movem!
         presa.pausaSprint -= dt;
         if (presa.pausaSprint <= 0) {
@@ -3899,11 +4023,16 @@ const AranhasAtelie = (() => {
           }
         }
       } else {
+        if (foraMargemLag) {
+          presa.pausaSprint = 0;
+          presa.rumoAng = Math.atan2(presa.alvoY - presa.y, presa.alvoX - presa.x);
+        }
         movendo = true;
         presa.sprintRestante -= dt;
-        if (presa.sprintRestante <= 0) {
+        if (presa.sprintRestante <= 0 && !foraMargemLag) {
           presa.pausaSprint = rand(0.72, 1.38);
         } else {
+          if (presa.sprintRestante <= 0) presa.sprintRestante = 0.8;
           // Mantém dentro da tela com desvio suave nas bordas
           if (presa.x < margem && Math.cos(presa.rumoAng) < 0) presa.rumoAng = rand(-0.75, 0.75);
           else if (presa.x > W - margem && Math.cos(presa.rumoAng) > 0) presa.rumoAng = Math.PI + rand(-0.75, 0.75);
@@ -3937,7 +4066,8 @@ const AranhasAtelie = (() => {
       const margem = 92;
       presa.tempoLivreTotal += dt;
 
-      if (presa.pausaSprint > 0) {
+      const foraMargemCat = presa.x < 45 || presa.x > W - 45 || presa.y < 45 || presa.y > H - 45;
+      if (presa.pausaSprint > 0 && !foraMargemCat) {
         // Pausa de exploração viva: ergue os anéis dianteiros e balança a cabeça escolhendo a próxima curva!
         presa.pausaSprint -= dt;
         if (presa.pausaSprint <= 0) {
@@ -3952,11 +4082,16 @@ const AranhasAtelie = (() => {
           }
         }
       } else {
+        if (foraMargemCat) {
+          presa.pausaSprint = 0;
+          presa.rumoAng = Math.atan2(presa.alvoY - presa.y, presa.alvoX - presa.x);
+        }
         movendo = true;
         presa.sprintRestante -= dt;
-        if (presa.sprintRestante <= 0) {
+        if (presa.sprintRestante <= 0 && !foraMargemCat) {
           presa.pausaSprint = rand(0.52, 0.88);
         } else {
+          if (presa.sprintRestante <= 0) presa.sprintRestante = 1.4;
           if (presa.x < margem && Math.cos(presa.rumoAng) < 0) presa.rumoAng = rand(-0.55, 0.55);
           else if (presa.x > W - margem && Math.cos(presa.rumoAng) > 0) presa.rumoAng = Math.PI + rand(-0.55, 0.55);
           if (presa.y < margem && Math.sin(presa.rumoAng) < 0) presa.rumoAng = Math.PI * 0.5 + rand(-0.55, 0.55);
@@ -4037,7 +4172,7 @@ const AranhasAtelie = (() => {
     c.tempoFase += dt;
     c.tempoTotal = (c.tempoTotal || 0) + dt;
     // Timeout de segurança: impede qualquer caçada infinita se a janela redimensionar
-    if (c.tempoTotal > 32 && p.modo !== "capturada") {
+    if (c.tempoTotal > 48 && p.modo !== "capturada") {
       p.modo = "escapando";
       p.cacador = null;
       limparFioCaca(inst);
@@ -4049,11 +4184,16 @@ const AranhasAtelie = (() => {
     const dy = p.y - st.y;
     const dist = Math.hypot(dx, dy);
     const angParaPresa = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+    const aindaForaBorda = st.x < 24 || st.x > vpW - 24 || st.y < 24 || st.y > vpH - 24;
 
     // ----------------------------------------------------------------------
-    // ESTILO A: ARANHA TECELÃ DE CANTO (Duplo Belisco → Corrida → Casulo → Pausa no Centro)
+    // ESTILO A: ARANHA TECELÃ DE CANTO (Entra pelo canto → Tece a teia → Duplo Belisco → Corrida → Casulo)
     // ----------------------------------------------------------------------
     if (c.estilo === "tecela_teia") {
+      if (st.tipo === "repouso_teia_canto" && (st.fase === "chegando" || st.fase === "reparando_teia")) {
+        c.tempoFase = 0;
+        return false;
+      }
       if (c.fase === "aguardando_teia") {
         flags.andando = false;
         flags.emPosturaX = true;
@@ -4159,12 +4299,17 @@ const AranhasAtelie = (() => {
     if (c.estilo === "pavao_bote") {
       c.furtiva = true;
       if (c.fase === "emboscada_imovel") {
-        flags.andando = false;
-        flags.emboscadaBracos = true;
-        st.anguloAlvo = angParaPresa;
-        if (p.modo === "pousada" || dist < 96 || c.tempoFase >= 4.2) {
+        if (aindaForaBorda) {
           c.fase = "espreitando";
           c.tempoFase = 0;
+        } else {
+          flags.andando = false;
+          flags.emboscadaBracos = true;
+          st.anguloAlvo = angParaPresa;
+          if (p.modo === "pousada" || dist < 96 || c.tempoFase >= 4.2) {
+            c.fase = "espreitando";
+            c.tempoFase = 0;
+          }
         }
       } else if (c.fase === "espreitando") {
         flags.emboscadaBracos = true;
@@ -4911,12 +5056,12 @@ const AranhasAtelie = (() => {
     for (let i = 0; i < ativas.length; i++) {
       const a = ativas[i];
       if (a.fugindo || a.caca || a.interacao || a.acaoEspecial || a.cooldownInteracao > 0 || a.defesaRestante > 0) continue;
-      if (a.estado.tipo === "ballooning" || a.estado.tipo === "rapel_fio") continue;
+      if (a.estado.tipo === "ballooning" || a.estado.tipo === "rapel_fio" || a.estado.tipo === "repouso_teia_canto") continue;
 
       for (let j = i + 1; j < ativas.length; j++) {
         const b = ativas[j];
         if (b.fugindo || b.caca || b.interacao || b.acaoEspecial || b.cooldownInteracao > 0 || b.defesaRestante > 0) continue;
-        if (b.estado.tipo === "ballooning" || b.estado.tipo === "rapel_fio") continue;
+        if (b.estado.tipo === "ballooning" || b.estado.tipo === "rapel_fio" || b.estado.tipo === "repouso_teia_canto") continue;
 
         const dist = Math.hypot(a.estado.x - b.estado.x, a.estado.y - b.estado.y);
         const aGolias = a.especie.id === "tarantula_golias";
@@ -4977,13 +5122,22 @@ const AranhasAtelie = (() => {
             : (a.tamPx + b.tamPx) * 0.78 + 46;
         if (dist >= raioEncontro) continue;
 
-        // 2A. Duas Papa-Moscas: Ritual Completo de Cortejo Salticidae!
-        if (a.especie.id === "papa_moscas" && b.especie.id === "papa_moscas" && !a.acaoEspecial && !b.acaoEspecial) {
+        // 2A. Duas Aranhas-Pavão: Ritual Completo de Dança & Cortejo (exclusivo da Aranha-Pavão!)
+        if (a.especie.id === "aranha_pavao" && b.especie.id === "aranha_pavao" && !a.acaoEspecial && !b.acaoEspecial) {
           const cx = (a.estado.x + b.estado.x) * 0.5;
           const cy = (a.estado.y + b.estado.y) * 0.5;
           montarRitualCortejoSalticidae(a, b, cx, cy, false);
           a.cooldownInteracao = 12;
           b.cooldownInteracao = 12;
+          break;
+        }
+
+        // 2A''. Duas Papa-Moscas: Avaliação visual por paralaxe e cumprimento curioso (sem dança da Aranha-Pavão!)
+        if (a.especie.id === "papa_moscas" && b.especie.id === "papa_moscas") {
+          a.interacao = { tipo: "avaliacao_visual", tempo: 0, duracao: 0.95, outro: b, ladoDesvio: 1 };
+          b.interacao = { tipo: "avaliacao_visual", tempo: 0, duracao: 0.95, outro: a, ladoDesvio: -1 };
+          a.cooldownInteracao = 10;
+          b.cooldownInteracao = 10;
           break;
         }
 
@@ -5203,6 +5357,7 @@ const AranhasAtelie = (() => {
   // acenando e passos laterais em arco com pausas teatrais. A dança oscila em torno de uma base fixa e o
   // deslocamento lateral volta a zero no fim (envelope), evitando qualquer "teleporte" ao retomar a rota.
   function aplicarDancaPavao(inst, st, flags, dt, alvo, restante) {
+    if (!inst || !inst.especie || inst.especie.id !== "aranha_pavao") return;
     if (!inst._baseDanca) inst._baseDanca = { x: st.x, y: st.y, t: 0 };
     const b = inst._baseDanca;
     b.t += dt;
@@ -5247,15 +5402,16 @@ const AranhasAtelie = (() => {
     const camuflagemGalhinho = Boolean(extras.camuflagemGalhinho);
     const chuteUrticante = Boolean(extras.chuteUrticante);
     const bebendoAgua = Boolean(extras.bebendoAgua);
-    const dancaCortejo = Boolean(extras.dancaCortejo);
-    const dancaPavao = Boolean(extras.dancaPavao);
+    const ehPavao = Boolean(inst.especie && inst.especie.id === "aranha_pavao");
+    const dancaCortejo = ehPavao && Boolean(extras.dancaCortejo);
+    const dancaPavao = ehPavao && Boolean(extras.dancaPavao);
     if (inst._classeDancaPavao !== dancaPavao) {
       inst._classeDancaPavao = dancaPavao;
       inst.wrap.classList.toggle("danca-pavao", dancaPavao);
     }
     if (!dancaPavao && inst._baseDanca) inst._baseDanca = null;
-    const cortejoZigueZague = Boolean(extras.cortejoZigueZague);
-    const cortejoExibicao = Boolean(extras.cortejoExibicao);
+    const cortejoZigueZague = ehPavao && Boolean(extras.cortejoZigueZague);
+    const cortejoExibicao = ehPavao && Boolean(extras.cortejoExibicao);
     const cortejoCongelar = Boolean(extras.cortejoCongelar);
     const cortejoTransferencia = Boolean(extras.cortejoTransferencia);
     const femeaAceitando = Boolean(extras.femeaAceitando);
@@ -6063,16 +6219,20 @@ const AranhasAtelie = (() => {
 
     // 1. BEBER GOTA DE ORVALHO
     if (ac.tipo === "beber_orvalho") {
+      if (ac.gotaEl && ac.gotaYAtual != null && ac.gotaYAtual < ac.gy) {
+        ac.gotaYAtual = Math.min(ac.gy, ac.gotaYAtual + Math.max(95, (ac.gy - ac.gotaYAtual) * 2.6) * dt);
+        ac.gotaEl.style.top = `${ac.gotaYAtual.toFixed(1)}px`;
+      }
       if (ac.fase === "indo") {
         const dx = ac.gx - st.x;
         const dy = ac.gy - st.y;
         const dist = Math.hypot(dx, dy);
         const distBoca = inst.tamPx * 0.42;
-        if (dist <= distBoca + 6) {
+        if (dist <= distBoca + 6 && (ac.gotaYAtual == null || ac.gotaYAtual >= ac.gy - 2)) {
           ac.fase = "bebendo";
           ac.tempo = 0;
         } else {
-          const vel = inst.especie.velocidadeBase * 1.15;
+          const vel = Math.max(54, inst.especie.velocidadeBase * 1.25);
           st.x += (dx / dist) * vel * dt;
           st.y += (dy / dist) * vel * dt;
           st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
@@ -6107,6 +6267,22 @@ const AranhasAtelie = (() => {
 
     // 2. NUVEM DE PELOS URTICANTES (Tarântula Golias)
     if (ac.tipo === "chute_urticante") {
+      if (ac.fase === "entrando") {
+        const dx = (ac.alvoX ?? vpW * 0.4) - st.x;
+        const dy = (ac.alvoY ?? vpH * 0.5) - st.y;
+        const dist = Math.hypot(dx, dy);
+        const vel = inst.especie.velocidadeBase * 1.9;
+        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (dist <= 16 || ac.tempo >= 6.5) {
+          ac.fase = "aviso";
+          ac.tempo = 0;
+        } else {
+          st.x += (dx / dist) * vel * dt;
+          st.y += (dy / dist) * vel * dt;
+          flags.andando = true;
+        }
+        return true;
+      }
       flags.andando = false;
       if (ac.fase === "aviso") {
         flags.emDefesa = true;
@@ -6252,7 +6428,8 @@ const AranhasAtelie = (() => {
         const rivalChegou =
           !rival ||
           Math.hypot(cx + cosE * (-ac.lado * raioIni) - rival.estado.x, cy + sinE * (-ac.lado * raioIni) - rival.estado.y) <= 15;
-        if (controlaRelogio && ((dist <= 13 && rivalChegou) || disp.tempoFase >= 1.45)) {
+        const presaChegou = Math.hypot(cx - p.x, cy - p.y) <= 36;
+        if (controlaRelogio && ((dist <= 13 && rivalChegou && presaChegou) || disp.tempoFase >= 7.5)) {
           disp.fase = "avaliacao_ameaca";
           disp.tempoFase = 0;
           disp.ultimoPulsoAmeaca = -1;
@@ -6610,14 +6787,46 @@ const AranhasAtelie = (() => {
       return true;
     }
 
-    // 10. RITUAL REALISTA DE CORTEJO SALTICIDAE (PAPA-MOSCAS — 5 FASES + 3 DESFECHOS)
+    // 10. RITUAL REALISTA DE CORTEJO E DANÇA DO LEQUE (EXCLUSIVO DA ARANHA-PAVÃO)
     if (ac.tipo === "danca_cortejo") {
+      if (!inst.especie || inst.especie.id !== "aranha_pavao") {
+        inst.acaoEspecial = null;
+        return false;
+      }
       const outra = ac.parceira && ativas.includes(ac.parceira) ? ac.parceira : null;
       const rit = ac.ritual;
       if (!outra || !rit || ac.tempo >= ac.duracao) {
         inst.acaoEspecial = null;
         encaminharParaSaidaBorda(inst, 1.0);
         return false;
+      }
+
+      // Fase de entrada pelas bordas externas até o palco central antes de iniciar o relógio do ritual!
+      if (rit.chegandoPalco) {
+        ac.tempo = 0;
+        if (ac.papel === "macho") rit.tempoChegada = (rit.tempoChegada || 0) + dt;
+        const alvoEntradaX = ac.papel === "macho" ? (rit.machoIniX ?? rit.femeaX) : rit.femeaX;
+        const alvoEntradaY = ac.papel === "macho" ? (rit.machoIniY ?? rit.femeaY) : rit.femeaY;
+        const dxCh = alvoEntradaX - st.x;
+        const dyCh = alvoEntradaY - st.y;
+        const distCh = Math.hypot(dxCh, dyCh);
+        const velCh = Math.max(96, inst.especie.velocidadeBase * 1.45);
+        if (distCh > 12) {
+          st.x += (dxCh / distCh) * Math.min(distCh, velCh * dt);
+          st.y += (dyCh / distCh) * Math.min(distCh, velCh * dt);
+          st.anguloAlvo = (Math.atan2(dyCh, dxCh) * 180) / Math.PI + 90;
+          flags.andando = true;
+        } else {
+          flags.andando = false;
+          st.anguloAlvo = (Math.atan2(outra.estado.y - st.y, outra.estado.x - st.x) * 180) / Math.PI + 90;
+        }
+        const alvoOutraX = ac.papel === "macho" ? rit.femeaX : (rit.machoIniX ?? rit.femeaX);
+        const alvoOutraY = ac.papel === "macho" ? rit.femeaY : (rit.machoIniY ?? rit.femeaY);
+        const outraPronta = Math.hypot(alvoOutraX - outra.estado.x, alvoOutraY - outra.estado.y) <= 16;
+        if ((distCh <= 16 && outraPronta) || (rit.tempoChegada || 0) >= 8.0) {
+          rit.chegandoPalco = false;
+        }
+        return true;
       }
 
       const t = ac.tempo;
@@ -6667,7 +6876,7 @@ const AranhasAtelie = (() => {
             criarOndaVibracao(st.x, st.y, "cortejo");
           }
         }
-        // FASE 3 (4.35 -> 7.65s): Exibição Visual & Coreografia (avanços bruscos + pausas + abas Maratus + vibrações sísmicas!)
+        // FASE 3 (4.35 -> 7.65s): Exibição Visual & Coreografia da Aranha-Pavão (leque aberto + 3º par + vibrações!)
         else if (t < 7.65) {
           inst.wrap.classList.add("exibindo-cortejo");
           const p = (t - 4.35) / 3.3;
@@ -6685,6 +6894,7 @@ const AranhasAtelie = (() => {
           st.anguloAlvo = angParaOutra + (avancando ? 0 : lado * 9);
           flags.andando = avancando;
           flags.cortejoExibicao = true;
+          flags.dancaPavao = true;
 
           // Trilha sonora invisível: tamborilamento rápido do abdômen no substrato!
           if (t - rit.ultimoTamborilamento >= 0.42) {
@@ -6859,7 +7069,7 @@ const AranhasAtelie = (() => {
           ac.fase = "contraindo";
           ac.tempo = 0;
         } else {
-          const vel = inst.especie.velocidadeBase * 1.1;
+          const vel = Math.max(54, inst.especie.velocidadeBase * 1.25);
           st.x += (dx / dist) * vel * dt;
           st.y += (dy / dist) * vel * dt;
           st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
@@ -6931,7 +7141,7 @@ const AranhasAtelie = (() => {
         if (desejados > ac.filhotesSoltos) {
           ac.filhotesSoltos = desejados;
           const W = window.innerWidth || 1200;
-          const filh = gerarAranha("filhote", "ballooning", true);
+          const filh = gerarAranha("filhote", "ballooning", true, { permitirOrigemInterna: true });
           if (filh) {
             filh.estado.x0 = st.x + rand(-10, 10);
             filh.estado.y0 = st.y + rand(-6, 6);
@@ -7002,6 +7212,17 @@ const AranhasAtelie = (() => {
     if (inst._startleCooldown > 0) inst._startleCooldown = Math.max(0, inst._startleCooldown - dt);
     if (inst._stepClimbTimer > 0) inst._stepClimbTimer = Math.max(0, inst._stepClimbTimer - dt);
 
+    // Gatilho diferido de camuflagem para cenas que entram pelas bordas e só congelam dentro da tela!
+    if (inst._gatilhoCamuflagem && !inst.camuflagemFeita) {
+      const gc = inst._gatilhoCamuflagem;
+      const dentroVisivel = st.x >= 90 && st.x <= vpW - 90 && st.y >= 90 && st.y <= vpH - 90;
+      if (dentroVisivel && ((gc.daEsq && st.x >= gc.xAlvo) || (!gc.daEsq && st.x <= gc.xAlvo))) {
+        inst.camuflagemRestante = gc.duracao || 3.4;
+        inst.camuflagemFeita = true;
+        inst._gatilhoCamuflagem = null;
+      }
+    }
+
     const temUIScanner = typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.getElevationAt === "function";
     const emHotZone = temUIScanner ? AranhasCinematicaIK.isInsideHotZone(st.x, st.y) : false;
     if (temUIScanner) {
@@ -7043,69 +7264,8 @@ const AranhasAtelie = (() => {
       m.energy = Math.max(10, Math.min(100, m.energy + (flags.andando ? -dt * 1.1 : dt * 2.2)));
     }
 
-    // Esconderijo "Por Baixo do Card" (UNDER_CARD) — para aranhas pequenas/médias (nunca Golias)
-    if (inst._underCard) {
-      const uc = inst._underCard;
-      uc.tempo += dt;
-      const c = uc.card;
-      const meiaU = inst.tamPx * 0.5;
-      if (uc.fase === "entrando") {
-        const dx = uc.alvoX - st.x;
-        const dy = uc.alvoY - st.y;
-        const d = Math.hypot(dx, dy);
-        const v = Math.max(85, inst.especie.velocidadeBase * 1.45);
-        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-        if (d <= v * dt + 4 || uc.tempo > 1.2) {
-          uc.fase = "espiando";
-          uc.tempo = 0;
-          st.anguloAlvo = uc.angEspia;
-        } else {
-          st.x += (dx / d) * v * dt;
-          st.y += (dy / d) * v * dt;
-        }
-      } else if (uc.fase === "espiando") {
-        flags.andando = false;
-        st.anguloAlvo = uc.angEspia + Math.sin(uc.tempo * 2.5) * 8;
-        inst.comportamentoAtual = "probing";
-        if (uc.tempo >= uc.duracaoEspia) {
-          uc.fase = "saindo";
-          uc.tempo = 0;
-        }
-      } else {
-        const dx = uc.saidaX - st.x;
-        const dy = uc.saidaY - st.y;
-        const d = Math.hypot(dx, dy);
-        const v = Math.max(70, inst.especie.velocidadeBase * 1.15);
-        st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-        if (d <= v * dt + 4 || uc.tempo > 1.1) {
-          inst._underCard = null;
-          if (inst.wrap) inst.wrap.style.clipPath = "";
-        } else {
-          st.x += (dx / d) * v * dt;
-          st.y += (dy / d) * v * dt;
-        }
-      }
-      // Máscara inversa dinâmica: esconde a parte do corpo que entrou sob o retângulo do card!
-      if (inst._underCard && inst.wrap) {
-        const leftW = st.x - meiaU;
-        const topW = st.y - meiaU;
-        let clip = "";
-        if (uc.lado === "left") {
-          const cutRight = Math.max(0, leftW + inst.tamPx - c.left);
-          clip = `inset(0px ${cutRight.toFixed(1)}px 0px 0px)`;
-        } else if (uc.lado === "right") {
-          const cutLeft = Math.max(0, c.right - leftW);
-          clip = `inset(0px 0px 0px ${cutLeft.toFixed(1)}px)`;
-        } else if (uc.lado === "top") {
-          const cutBottom = Math.max(0, topW + inst.tamPx - c.top);
-          clip = `inset(0px 0px ${cutBottom.toFixed(1)}px 0px)`;
-        } else {
-          const cutTop = Math.max(0, c.bottom - topW);
-          clip = `inset(${cutTop.toFixed(1)}px 0px 0px 0px)`;
-        }
-        inst.wrap.style.clipPath = clip;
-      }
-    } else if (inst._exitingHotZone) {
+    // Aranhas nunca entram por baixo de cards/contêineres (sempre caminham por cima)
+    if (inst._exitingHotZone) {
       // Prioridade máxima de saída da HotZone: caminha com determinação (+30%) até o poleiro mais próximo!
       const pt = inst._exitingHotZone;
       const dx = pt.x - st.x;
@@ -7466,12 +7626,15 @@ const AranhasAtelie = (() => {
       if (st.cooldownVibracao > 0) st.cooldownVibracao -= dt;
 
       if (st.fase === "chegando") {
-        st.t = Math.min(1, st.t + dt * 0.62);
+        st.t = Math.min(1, st.t + dt * 0.56);
         const ease = 1 - Math.pow(1 - st.t, 3);
-        st.x = lerp(st.vx, st.px, ease);
-        st.y = lerp(st.vy, st.py, ease);
-        st.progressoSeda = Math.min(0.45, ease * 0.45);
-        st.anguloAlvo = (Math.atan2(st.py - st.vy, st.px - st.vx) * 180) / Math.PI + 90;
+        const xIniC = st.xEntradaCanto != null ? st.xEntradaCanto : st.vx;
+        const yIniC = st.yEntradaCanto != null ? st.yEntradaCanto : st.vy;
+        st.x = lerp(xIniC, st.px, ease);
+        st.y = lerp(yIniC, st.py, ease);
+        const dentroCanto = st.x >= 0 && st.x <= vpW && st.y >= 0 && st.y <= vpH;
+        st.progressoSeda = dentroCanto ? Math.min(0.45, Math.max(0, (ease - 0.25) / 0.75) * 0.45) : 0;
+        st.anguloAlvo = (Math.atan2(st.py - yIniC, st.px - xIniC) * 180) / Math.PI + 90;
         if (st.t >= 1) {
           st.fase = "reparando_teia";
           st.tempoFase = 0;
@@ -7711,14 +7874,28 @@ const AranhasAtelie = (() => {
         let recuoMolaPx = 0;
         let microRecuoAtivo = false;
 
+        const padEntrada = Math.max(22, inst.tamPx * 0.32);
+        if (!st.jaEntrouNaTela && st.x >= padEntrada && st.x <= vpW - padEntrada && st.y >= padEntrada && st.y <= vpH - padEntrada) {
+          st.jaEntrouNaTela = true;
+        }
+
         // Garante um Macro-objetivo real na interface (quina/borda de outro card ou sidebar a >= 220px)
-        if (!inst._uiTarget && !inst._edgeWalk && st.t < 0.85 && temUIScanner) {
+        if (!st.rotaGuiada && !inst._uiTarget && !inst._edgeWalk && st.t < 0.85 && temUIScanner) {
           inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
         }
 
-        // Calcula direção orgânica combinando Macro-objetivo (uiTarget / EDGE_WALK) + Wander Steering suave
+        // Calcula direção orgânica combinando Macro-objetivo (uiTarget / EDGE_WALK / curva guiada) + Wander Steering suave
         let dirOrg = { targetAngleDeg: st.anguloAlvo, inOpenCenter: false, nearCorner: false };
-        if (st.t < 0.85 && typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.calcularDirecaoOrganica === "function") {
+        if (st.saindoParaBorda && st.p3) {
+          dirOrg.targetAngleDeg = (Math.atan2(st.p3.y - st.y, st.p3.x - st.x) * 180) / Math.PI + 90;
+        } else if (st.rotaGuiada && st.p0 && st.p1 && st.p2 && st.p3) {
+          const alvoBez = pontoBezierCubica(Math.min(1, st.t + 0.16), st.p0, st.p1, st.p2, st.p3);
+          dirOrg.targetAngleDeg = (Math.atan2(alvoBez.y - st.y, alvoBez.x - st.x) * 180) / Math.PI + 90;
+        } else if (!st.jaEntrouNaTela) {
+          // Enquanto entra de fora da tela para dentro, caminha diretamente rumo ao primeiro ponto interno sem hesitar fora da borda
+          const pEnt = inst._uiTarget || st.p1 || { x: vpW * 0.5, y: vpH * 0.5 };
+          dirOrg.targetAngleDeg = (Math.atan2(pEnt.y - st.y, pEnt.x - st.x) * 180) / Math.PI + 90;
+        } else if (st.t < 0.85 && typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.calcularDirecaoOrganica === "function") {
           dirOrg = AranhasCinematicaIK.calcularDirecaoOrganica(inst, dt, st.anguloAlvo, inst.tempoVida);
           if (inst._edgeWalk) {
             // EDGE_WALK: caminha 80-200px seguindo a moldura do card antes de descansar ou trocar de destino!
@@ -7775,13 +7952,12 @@ const AranhasAtelie = (() => {
           dirOrg.targetAngleDeg = (Math.atan2(st.p3.y - st.y, st.p3.x - st.x) * 180) / Math.PI + 90;
         }
 
-        // Ritmo Selvagem: Burst & Hesitate (nunca inicia pausa dentro de uma HotZone!)
+        // Ritmo Selvagem: Burst & Hesitate (nunca inicia pausa dentro de uma HotZone nem enquanto ainda está fora da borda!)
         if (st.faseSalto !== "agachando" && st.faseSalto !== "no_ar" && st.faseSalto !== "aterrissando" && inst._burst) {
           const b = inst._burst;
           b.tempo += dt;
           if (b.fase === "pausa_curta") {
-            if (emHotZone) {
-              // Proibido acampar dentro de HotZone: retoma caminhada imediatamente!
+            if (emHotZone || !st.jaEntrouNaTela || st.saindoParaBorda) {
               b.fase = "andando";
               b.tempo = 0;
               b.duracao = rand(bCfg.moveMin, bCfg.moveMax) / ritmoP;
@@ -7831,7 +8007,7 @@ const AranhasAtelie = (() => {
             st.anguloAlvo = lerpAngulo(st.anguloAlvo, dirOrg.targetAngleDeg, Math.min(1, dt * (ehGolias ? 2.6 : 4.6)));
 
             const pararPorQuina = !emHotZone && dirOrg.nearCorner && b.tempo > 0.35 && Math.random() < dt * 2.2;
-            if (!emHotZone && (b.tempo >= b.duracao || pararPorQuina) && st.t > 0.06 && st.t < 0.88) {
+            if (!emHotZone && st.jaEntrouNaTela && !st.saindoParaBorda && (b.tempo >= b.duracao || pararPorQuina) && st.t > 0.06 && st.t < 0.88) {
               b.fase = "pausa_curta";
               b.tempo = 0;
               b.pausaDuracao = rand(bCfg.pauseMin, bCfg.pauseMax) / ritmoP;
@@ -7848,7 +8024,7 @@ const AranhasAtelie = (() => {
 
         // Papa-moscas: saltinhos ocasionais com preparação agachada + arco parabólico de altura z
         if (st.tipo === "saltinhos" || inst.especie.id === "papa_moscas") {
-          if (st.faseSalto === "andando" && st.t >= st.proximoSaltoT && st.t < 0.82 && (!inst._burst || inst._burst.fase === "andando")) {
+          if (st.jaEntrouNaTela && !st.saindoParaBorda && st.faseSalto === "andando" && st.t >= st.proximoSaltoT && st.t < 0.82 && (!inst._burst || inst._burst.fase === "andando")) {
             st.faseSalto = "agachando";
             st.saltoT = 0;
             st.ancoraSaltoCriada = false;
@@ -7914,23 +8090,23 @@ const AranhasAtelie = (() => {
         st.velEscalar = lerp(st.velEscalar, alvoVel, Math.min(1, dt * (flags.noAr ? 24 : flags.agachando ? 18 : freioLerp)));
 
         // Avança tempo de vida da travessia (para sair organicamente ao concluir a visita)
-        st.t += dt / Math.max(9.0, st.duracao * 1.25);
+        st.t += dt / (st.saindoParaBorda ? Math.max(1.5, st.duracao) : Math.max(9.0, st.duracao * 1.25));
 
-        // Pausas de tato no meio do caminho para a Tarântula Golias
-        if (st.pausasTato && st.pausasTato.length > 0 && st.t >= st.pausasTato[0]) {
+        // Pausas de tato no meio do caminho para a Tarântula Golias (apenas depois de entrar na tela)
+        if (st.jaEntrouNaTela && !st.saindoParaBorda && st.pausasTato && st.pausasTato.length > 0 && st.t >= st.pausasTato[0]) {
           st.pausasTato.shift();
           st.pausaRestante = rand(1.4, 2.3);
           inst.comportamentoAtual = "probing";
           st.anguloAlvo = st.angulo + (Math.random() < 0.5 ? 1 : -1) * rand(22, 48);
         }
 
-        if (!st.pausaFeita && st.faseSalto !== "no_ar" && st.faseSalto !== "agachando" && st.t >= st.pausaT) {
+        if (st.jaEntrouNaTela && !st.saindoParaBorda && !st.pausaFeita && st.faseSalto !== "no_ar" && st.faseSalto !== "agachando" && st.t >= st.pausaT) {
           st.pausaFeita = true;
           st.pausaRestante = ehGolias ? rand(1.5, 2.4) : rand(1.0, 2.1);
           inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
         }
 
-        if (st.t >= 1) {
+        if (st.t >= 1 || (st.saindoParaBorda && estaForaDaTela(st.x, st.y, inst.tamPx))) {
           flags.terminado = true;
         } else if (!microRecuoAtivo && (st.velEscalar > 0.018 || flags.agachando || flags.noAr)) {
           // Deslocamento real ao longo do eixo atual do corpo (garante que nunca anda "de lado" nem em reta rígida!)
@@ -7943,11 +8119,10 @@ const AranhasAtelie = (() => {
             st.x += Math.cos(radFwd) * velPx * dt;
             st.y += Math.sin(radFwd) * velPx * dt + offsetSaltoY * dt * 4.5;
           }
-          // Mantém dentro da viewport enquanto está explorando (t < 0.85)
-          if (st.t < 0.85) {
-            const pad = Math.max(22, inst.tamPx * 0.32);
-            st.x = Math.max(pad, Math.min(vpW - pad, st.x));
-            st.y = Math.max(pad, Math.min(vpH - pad, st.y));
+          // Mantém dentro da viewport apenas DEPOIS que a aranha já entrou pelas bordas (nunca puxa do lado de fora para dentro num frame!)
+          if (st.jaEntrouNaTela && !st.saindoParaBorda && !st.rotaGuiada && st.t < 0.85) {
+            st.x = Math.max(padEntrada, Math.min(vpW - padEntrada, st.x));
+            st.y = Math.max(padEntrada, Math.min(vpH - padEntrada, st.y));
           }
         }
       }
@@ -8372,28 +8547,6 @@ const AranhasAtelie = (() => {
       }
 
       if (dist < raioFuga) {
-        // Esconderijo "Por Baixo do Card" (UNDER_CARD) ocasional para aranhas pequenas/médias (nunca Golias!)
-        if (
-          inst.especie.id !== "tarantula_golias" &&
-          !inst._underCard &&
-          Math.random() < 0.35 &&
-          typeof AranhasCinematicaIK !== "undefined" &&
-          typeof AranhasCinematicaIK.obterCardProximoParaEsconderijo === "function"
-        ) {
-          const nearC = AranhasCinematicaIK.obterCardProximoParaEsconderijo(inst.estado.x, inst.estado.y, 120);
-          if (nearC) {
-            const c = nearC.card;
-            const l = nearC.lado;
-            const half = inst.tamPx * 0.36;
-            const alvoX = l === "left" ? c.left + half : l === "right" ? c.right - half : Math.max(c.left + 30, Math.min(c.right - 30, inst.estado.x));
-            const alvoY = l === "top" ? c.top + half : l === "bottom" ? c.bottom - half : Math.max(c.top + 30, Math.min(c.bottom - 30, inst.estado.y));
-            const saidaX = l === "left" ? c.left - inst.tamPx * 0.65 : l === "right" ? c.right + inst.tamPx * 0.65 : alvoX;
-            const saidaY = l === "top" ? c.top - inst.tamPx * 0.65 : l === "bottom" ? c.bottom + inst.tamPx * 0.65 : alvoY;
-            const angEspia = l === "left" ? -90 : l === "right" ? 90 : l === "top" ? 0 : 180;
-            inst._underCard = { card: c, lado: l, fase: "entrando", tempo: 0, duracaoEspia: rand(1.5, 2.6), alvoX, alvoY, saidaX, saidaY, angEspia };
-            continue;
-          }
-        }
         acionarFuga(inst);
       }
     }
@@ -8526,16 +8679,21 @@ const AranhasAtelie = (() => {
     return dispararEventoNatural();
   }
 
-  function limparTeias() {
+  function limparTeias(agendarCooldown = true) {
+    const haviaTeias = teiasCantoPersistentes.length > 0 || ativas.some((a) => a.estado && a.estado.temTeiaCanto);
     while (teiasCantoPersistentes.length > 0) {
-      removerTeiaPersistente(teiasCantoPersistentes[0]);
+      removerTeiaPersistente(teiasCantoPersistentes[0], false);
     }
     for (let i = 0; i < ativas.length; i++) {
       const a = ativas[i];
       if (a.fioSvg) a.fioSvg.style.opacity = "0";
       if (a.estado && a.estado.temTeiaCanto) {
         a.estado.progressoSeda = 0;
+        a.estado.temTeiaCanto = false;
       }
+    }
+    if (agendarCooldown && haviaTeias && contarTeiasAtivas() === 0) {
+      marcarTeiaRetirada();
     }
   }
 
