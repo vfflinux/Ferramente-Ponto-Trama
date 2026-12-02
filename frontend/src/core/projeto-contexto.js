@@ -229,9 +229,9 @@ const ProjetoContexto = (() => {
     }
   }
 
-  // Marca agulha vinculada como "Em uso" no Inventário de Agulhas (se existir)
-  async function sincronizarAgulhaEmUso(projeto) {
-    if (typeof Configuracoes !== "undefined" && Configuracoes.obter("autoAgulhaUso") === false) return;
+  // Marca ou libera agulha vinculada no Inventário de Agulhas
+  async function sincronizarAgulhaEmUso(projeto, emUso = true) {
+    if (emUso && typeof Configuracoes !== "undefined" && Configuracoes.obter("autoAgulhaUso") === false) return;
     if (typeof BancoDadosPT === "undefined") return;
     const agulhaId = projeto?.materiais?.agulha_id || projeto?.agulha_id;
     if (!agulhaId) return;
@@ -242,11 +242,21 @@ const ProjetoContexto = (() => {
       if (!agulha) return;
 
       const attr = agulha.atributos && typeof agulha.atributos === "object" ? { ...agulha.atributos } : {};
-      if (attr.em_uso && attr.em_uso_projeto_nome === projeto.nome) return;
+      if (emUso) {
+        if (attr.em_uso && attr.em_uso_projeto_nome === projeto.nome) return;
+        attr.em_uso = true;
+        attr.em_uso_projeto_id = projeto.id ?? null;
+        attr.em_uso_projeto_nome = projeto.nome;
+      } else {
+        if (!attr.em_uso) return;
+        if (attr.em_uso_projeto_id !== undefined && attr.em_uso_projeto_id !== null && projeto.id !== undefined && Number(attr.em_uso_projeto_id) !== Number(projeto.id)) {
+          return;
+        }
+        attr.em_uso = false;
+        delete attr.em_uso_projeto_id;
+        delete attr.em_uso_projeto_nome;
+      }
 
-      attr.em_uso = true;
-      attr.em_uso_projeto_id = projeto.id ?? null;
-      attr.em_uso_projeto_nome = projeto.nome;
       await BancoDadosPT.salvar("itens_biblioteca", {
         ...agulha,
         atributos: attr,
@@ -258,55 +268,118 @@ const ProjetoContexto = (() => {
     }
   }
 
+  function ferramentaInicializada(chave) {
+    return (
+      typeof PontoTramaApp === "undefined" ||
+      typeof PontoTramaApp.estaInicializado !== "function" ||
+      PontoTramaApp.estaInicializado(chave)
+    );
+  }
+
+  function executarEmFerramentasAbertas(acaoNome, fnPorFerramenta) {
+    const mapa = [
+      { chave: "contador-carreiras", nome: "ContadorCarreiras", ref: typeof ContadorCarreiras !== "undefined" ? ContadorCarreiras : null },
+      { chave: "receitas", nome: "LeitorReceitas", ref: typeof LeitorReceitas !== "undefined" ? LeitorReceitas : null },
+      { chave: "precificacao", nome: "CalculadoraPrecificacao", ref: typeof CalculadoraPrecificacao !== "undefined" ? CalculadoraPrecificacao : null },
+      { chave: "amostra", nome: "CalculadoraAmostra", ref: typeof CalculadoraAmostra !== "undefined" ? CalculadoraAmostra : null },
+      { chave: "editor-graficos", nome: "EditorGraficos", ref: typeof EditorGraficos !== "undefined" ? EditorGraficos : null },
+      { chave: "lousa", nome: "Lousa", ref: typeof Lousa !== "undefined" ? Lousa : null }
+    ];
+    for (const item of mapa) {
+      if (!item.ref || !ferramentaInicializada(item.chave)) continue;
+      try {
+        fnPorFerramenta(item.ref, item.nome);
+      } catch (err) {
+        console.warn(`Aviso em ${item.nome}.${acaoNome}:`, err);
+      }
+    }
+  }
+
   // Distribui os dados do projeto para as ferramentas já abertas (as demais carregam sob demanda no primeiro clique)
   function distribuirParaFerramentas(projeto) {
     if (!projeto) return;
     const normalizado = normalizarProjeto(projeto);
-    const jaAberta = (chave) =>
-      typeof PontoTramaApp === "undefined" ||
-      typeof PontoTramaApp.estaInicializado !== "function" ||
-      PontoTramaApp.estaInicializado(chave);
 
     hidratando = true;
-    const executarSeguro = (nome, fn) => {
-      try {
-        fn();
-      } catch (err) {
-        console.warn(`Aviso ao distribuir projeto para ${nome}:`, err);
-      }
-    };
     try {
-      if (jaAberta("contador-carreiras") && typeof ContadorCarreiras !== "undefined" && typeof ContadorCarreiras.carregarDoProjeto === "function") {
-        executarSeguro("ContadorCarreiras", () => ContadorCarreiras.carregarDoProjeto(normalizado));
-      }
-      if (jaAberta("receitas") && typeof LeitorReceitas !== "undefined" && typeof LeitorReceitas.carregarDoProjeto === "function") {
-        executarSeguro("LeitorReceitas", () => LeitorReceitas.carregarDoProjeto(normalizado));
-      }
-      if (jaAberta("precificacao") && typeof CalculadoraPrecificacao !== "undefined" && typeof CalculadoraPrecificacao.carregarDoProjeto === "function") {
-        executarSeguro("CalculadoraPrecificacao", () => CalculadoraPrecificacao.carregarDoProjeto(normalizado));
-      }
-      if (jaAberta("amostra") && typeof CalculadoraAmostra !== "undefined" && typeof CalculadoraAmostra.carregarDoProjeto === "function") {
-        executarSeguro("CalculadoraAmostra", () => CalculadoraAmostra.carregarDoProjeto(normalizado));
-      }
-      if (jaAberta("editor-graficos") && typeof EditorGraficos !== "undefined" && typeof EditorGraficos.carregarDoProjeto === "function") {
-        executarSeguro("EditorGraficos", () => EditorGraficos.carregarDoProjeto(normalizado));
-      }
-      if (jaAberta("lousa") && typeof Lousa !== "undefined" && typeof Lousa.carregarDoProjeto === "function") {
-        executarSeguro("Lousa", () => Lousa.carregarDoProjeto(normalizado));
-      }
+      executarEmFerramentasAbertas("carregarDoProjeto", (ref) => {
+        if (typeof ref.carregarDoProjeto === "function") {
+          ref.carregarDoProjeto(normalizado);
+        }
+      });
     } finally {
       setTimeout(() => {
         hidratando = false;
       }, 60);
     }
 
-    sincronizarAgulhaEmUso(normalizado);
+    sincronizarAgulhaEmUso(normalizado, true);
+  }
+
+  // Limpa todas as ferramentas abertas para o estado livre (sem projeto)
+  function limparFerramentasParaBancadaLivre() {
+    hidratando = true;
+    try {
+      executarEmFerramentasAbertas("limparDoProjeto", (ref) => {
+        if (typeof ref.limparDoProjeto === "function") {
+          ref.limparDoProjeto();
+        }
+      });
+    } finally {
+      setTimeout(() => {
+        hidratando = false;
+      }, 60);
+    }
+  }
+
+  // Garante que qualquer edição pendente nas ferramentas seja gravada na pasta do projeto antes de guardar/trocar
+  async function descarregarPendenciasParaProjeto() {
+    if (!projetoAtivo || projetoAtivo.id === undefined) return null;
+
+    executarEmFerramentasAbertas("flushParaProjeto", (ref) => {
+      if (typeof ref.flushParaProjeto === "function") {
+        ref.flushParaProjeto();
+      }
+    });
+
+    if (timerSalvar) {
+      clearTimeout(timerSalvar);
+      timerSalvar = null;
+    }
+
+    const snapshot = normalizarProjeto(projetoAtivo);
+    snapshot.atualizado_em = new Date().toISOString();
+    if (typeof BancoDadosPT !== "undefined") {
+      promessaSalvarAtual = promessaSalvarAtual
+        .then(() => BancoDadosPT.salvar(STORE_PROJETOS, snapshot))
+        .then((salvo) => (salvo ? normalizarProjeto(salvo) : snapshot))
+        .catch((err) => {
+          console.warn("Erro ao salvar pendências do projeto ao guardar:", err);
+          return snapshot;
+        });
+      return await promessaSalvarAtual;
+    }
+    return snapshot;
   }
 
   // "Retira" a pasta do projeto: define como ativo na bancada e distribui para todas as ferramentas
   async function retirarProjeto(projeto, opcoes = {}) {
     if (!projeto) return null;
     const normalizado = normalizarProjeto(projeto);
+
+    // Se havia outro projeto retirado na bancada, guarda-o com segurança antes de retirar o novo
+    if (projetoAtivo && projetoAtivo.id !== undefined && Number(projetoAtivo.id) !== Number(normalizado.id)) {
+      const anteriorSalvo = await descarregarPendenciasParaProjeto();
+      await sincronizarAgulhaEmUso(anteriorSalvo || projetoAtivo, false);
+      if (anteriorSalvo) {
+        window.dispatchEvent(
+          new CustomEvent("ponto-trama:projeto-atualizado", {
+            detail: { projeto: anteriorSalvo, secao: "tudo", origem: "guardar-anterior" }
+          })
+        );
+      }
+    }
+
     projetoAtivo = normalizado;
     projetoAtivoId = normalizado.id ?? null;
     salvarIdStorage(projetoAtivoId);
@@ -323,17 +396,36 @@ const ProjetoContexto = (() => {
     return projetoAtivo;
   }
 
-  function guardarProjeto() {
+  async function guardarProjeto(opcoes = {}) {
+    const projetoAnterior = projetoAtivo ? normalizarProjeto(projetoAtivo) : null;
+    let projetoSalvo = projetoAnterior;
+
+    if (projetoAnterior) {
+      projetoSalvo = await descarregarPendenciasParaProjeto();
+      await sincronizarAgulhaEmUso(projetoSalvo || projetoAnterior, false);
+    }
+
     projetoAtivo = null;
     projetoAtivoId = null;
     salvarIdStorage(null);
+    limparFerramentasParaBancadaLivre();
     atualizarBarraGlobal(false);
+
+    if (projetoSalvo) {
+      window.dispatchEvent(
+        new CustomEvent("ponto-trama:projeto-atualizado", {
+          detail: { projeto: projetoSalvo, secao: "tudo", origem: opcoes.origem || "guardar" }
+        })
+      );
+    }
 
     window.dispatchEvent(
       new CustomEvent("ponto-trama:projeto-ativo-mudou", {
-        detail: { projeto: null, origem: "guardar" }
+        detail: { projeto: null, origem: opcoes.origem || "guardar" }
       })
     );
+
+    return projetoSalvo;
   }
 
   // Salva alterações vindas de qualquer ferramenta de volta na pasta do projeto ativo

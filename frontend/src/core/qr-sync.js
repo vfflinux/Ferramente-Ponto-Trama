@@ -908,7 +908,9 @@ const QRSyncPT = (() => {
       tl = p2; a = p0; b = p1;
     }
 
-    // Produto vetorial define TR vs BL em coordenadas de tela (y p/ baixo)
+    // Produto vetorial define TR vs BL em coordenadas de tela (y p/ baixo):
+    // Com origem em TL, TR=(+L,0) e BL=(0,+L) -> (TR-TL) x (BL-TL) = +L^2 > 0, logo 'a' é TR quando cross > 0!
+    // Vamos verificar: a=(+L,0), b=(0,+L) -> cross = L*L - 0*0 = +L^2 > 0 => a=TR, b=BL.
     const cross = (a.x - tl.x) * (b.y - tl.y) - (a.y - tl.y) * (b.x - tl.x);
     const tr = cross > 0 ? a : b;
     const bl = cross > 0 ? b : a;
@@ -1285,27 +1287,38 @@ const QRSyncPT = (() => {
     const limpo = String(textoBruto || "").trim();
     if (!limpo) return { ok: false, erro: "QR Code vazio." };
 
-    // Caso 1: URL de sincronização Wi-Fi (http://IP:PORTA/sync?token=XYZ)
-    if (/^https?:\/\//i.test(limpo)) {
-      try {
-        const u = new URL(limpo);
-        const token = u.searchParams.get("token") || "";
-        if (!token) {
-          return { ok: false, erro: "Link QR sem token de segurança do Ponto & Trama." };
+    // Caso 1: URL de sincronização Wi-Fi (http://IP:PORTA/sync?token=XYZ) — parser sem depender de global URL
+    const mUrl = limpo.match(/^(https?):\/\/([^/?#]+)(\/[^?#]*)?(?:\?([^#]*))?/i);
+    if (mUrl) {
+      const proto = mUrl[1].toLowerCase();
+      const hostPort = mUrl[2];
+      const query = mUrl[4] || "";
+      let token = "";
+      for (const par of query.split("&")) {
+        const idxEq = par.indexOf("=");
+        if (idxEq > 0) {
+          const k = decodeURIComponent(par.slice(0, idxEq));
+          if (k === "token") {
+            token = decodeURIComponent(par.slice(idxEq + 1));
+            break;
+          }
         }
-        const baseOrigin = `${u.protocol}//${u.host}`;
-        return {
-          ok: true,
-          tipo: "wifi_url",
-          baseOrigin,
-          host: u.hostname,
-          porta: u.port,
-          token,
-          urlOriginal: limpo
-        };
-      } catch {
-        return { ok: false, erro: "URL do QR Code inválida." };
       }
+      if (!token) {
+        return { ok: false, erro: "Link QR sem token de segurança do Ponto & Trama." };
+      }
+      const idxDoisPontos = hostPort.lastIndexOf(":");
+      const hostname = idxDoisPontos > 0 ? hostPort.slice(0, idxDoisPontos) : hostPort;
+      const port = idxDoisPontos > 0 ? hostPort.slice(idxDoisPontos + 1) : "";
+      return {
+        ok: true,
+        tipo: "wifi_url",
+        baseOrigin: `${proto}://${hostPort}`,
+        host: hostname,
+        porta: port,
+        token,
+        urlOriginal: limpo
+      };
     }
 
     // Caso 2: IP:PORTA digitado ou copiado com token (ex.: 192.168.0.10:41234/sync?token=...)
@@ -1333,6 +1346,7 @@ const QRSyncPT = (() => {
 
   return {
     gerarQrSvg,
+    decodificarQrDeImageData,
     lerQrDeFonte,
     lerQrDeArquivoImagem,
     requisitarHttpLan,

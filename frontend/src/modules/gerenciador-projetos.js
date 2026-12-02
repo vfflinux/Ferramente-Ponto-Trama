@@ -49,6 +49,7 @@ const GerenciadorProjetos = (() => {
   let cronometroIntervalId = null;
   let timerToast = null;
   let timerAutoSalvarWs = null;
+  let precisaAtualizarPainel = false;
 
   function ctx() {
     return typeof ProjetoContexto !== "undefined" ? ProjetoContexto : null;
@@ -445,7 +446,7 @@ const GerenciadorProjetos = (() => {
             <button type="button" class="btn-pasta-menu" title="Ações do projeto" aria-label="Mais ações">⋯</button>
             <div class="dropdown-pasta-card" role="menu">
               <button type="button" class="item-dropdown-pasta acao-abrir-ws" role="menuitem">⚡ Abrir Workspace</button>
-              <button type="button" class="item-dropdown-pasta acao-retirar" role="menuitem">📤 Retirar p/ Ferramentas</button>
+              <button type="button" class="item-dropdown-pasta acao-retirar" role="menuitem">${naBancada ? "📥 Guardar Pasta" : "📤 Retirar p/ Ferramentas"}</button>
               <button type="button" class="item-dropdown-pasta acao-editar" role="menuitem">✏️ Editar Pasta</button>
               <button type="button" class="item-dropdown-pasta acao-duplicar" role="menuitem">📄 Duplicar</button>
               <button type="button" class="item-dropdown-pasta acao-arquivar" role="menuitem">📦 ${projeto.arquivado ? "Desarquivar" : "Arquivar"}</button>
@@ -504,7 +505,12 @@ const GerenciadorProjetos = (() => {
     card.querySelector(".acao-retirar")?.addEventListener("click", (e) => {
       e.stopPropagation();
       fecharTodosDropdownsPasta();
-      executarRetirarProjeto(projeto);
+      const estaNaBancada = ctx()?.obterProjetoAtivoId() !== null && Number(ctx()?.obterProjetoAtivoId()) === Number(projeto.id);
+      if (estaNaBancada) {
+        executarGuardarProjeto();
+      } else {
+        executarRetirarProjeto(projeto);
+      }
     });
 
     card.querySelector(".acao-editar")?.addEventListener("click", (e) => {
@@ -684,13 +690,37 @@ const GerenciadorProjetos = (() => {
   // PARTE 4: WORKSPACE COMPLETO DO PROJETO (2 COLUNAS / ABAS MOBILE)
   // ==========================================================================
 
+  async function executarGuardarProjeto(comAnimacao = false) {
+    if (!ctx() || typeof ctx().guardarProjeto !== "function") return;
+    const ativoAntes = ctx().obterProjetoAtivo();
+    const nome = ativoAntes?.nome || "Projeto";
+    if (comAnimacao) {
+      fecharTelinhaPasta();
+    }
+    const salvo = await ctx().guardarProjeto({ origem: "gerenciador-guardar" });
+    if (salvo) {
+      const norm = normalizar(salvo);
+      const idx = projetosCache.findIndex((p) => Number(p.id) === Number(norm.id));
+      if (idx !== -1) projetosCache[idx] = norm;
+    }
+    aplicarFiltros(false);
+    if (projetoWorkspaceId) {
+      const p = obterProjetoPorId(projetoWorkspaceId);
+      if (p) renderizarWorkspace(p);
+    }
+    mostrarToast(`📥 "${nome}" guardado! Alterações salvas e ferramentas limpas.`);
+  }
+
   function atualizarBotaoRetirarWorkspace(projeto) {
     const btn = document.getElementById("btn-ws-retirar");
     if (!btn || !projeto) return;
     const naBancada = ctx()?.obterProjetoAtivoId() !== null && Number(ctx()?.obterProjetoAtivoId()) === Number(projeto.id);
     btn.classList.toggle("ativo", naBancada);
+    btn.title = naBancada
+      ? "Guardar pasta de volta e deixar as ferramentas limpas"
+      : "Colocar os arquivos deste projeto nas ferramentas";
     btn.innerHTML = naBancada
-      ? `<span aria-hidden="true">✓</span><span>Retirado nas Ferramentas</span>`
+      ? `<span aria-hidden="true">📥</span><span>Guardar Pasta</span>`
       : `<span aria-hidden="true">📤</span><span>Retirar</span>`;
   }
 
@@ -2010,7 +2040,13 @@ const GerenciadorProjetos = (() => {
     });
     document.getElementById("btn-ws-retirar")?.addEventListener("click", () => {
       const p = obterProjetoPorId(projetoWorkspaceId);
-      if (p) executarRetirarProjeto(p, false);
+      if (!p) return;
+      const naBancada = ctx()?.obterProjetoAtivoId() !== null && Number(ctx()?.obterProjetoAtivoId()) === Number(p.id);
+      if (naBancada) {
+        executarGuardarProjeto(false);
+      } else {
+        executarRetirarProjeto(p, false);
+      }
     });
 
     // Dropdown Status no Workspace
@@ -2497,6 +2533,14 @@ const GerenciadorProjetos = (() => {
       const norm = normalizar(proj);
       const idx = projetosCache.findIndex((p) => Number(p.id) === Number(norm.id));
       if (idx !== -1) projetosCache[idx] = norm;
+
+      const secProj = document.getElementById("secao-projetos");
+      const visivel = secProj && secProj.style.display !== "none";
+      if (!visivel) {
+        precisaAtualizarPainel = true;
+        return;
+      }
+
       if (projetoWorkspaceId && Number(projetoWorkspaceId) === Number(norm.id)) {
         renderizarWorkspace(norm);
       } else {
@@ -2504,7 +2548,25 @@ const GerenciadorProjetos = (() => {
       }
     });
 
+    window.addEventListener("ponto-trama:ferramenta-alterada", (e) => {
+      if (e.detail?.ferramenta === "projetos" && precisaAtualizarPainel) {
+        precisaAtualizarPainel = false;
+        if (projetoWorkspaceId) {
+          const p = obterProjetoPorId(projetoWorkspaceId);
+          if (p) renderizarWorkspace(p);
+        } else {
+          aplicarFiltros(false);
+        }
+      }
+    });
+
     window.addEventListener("ponto-trama:projeto-ativo-mudou", () => {
+      const secProj = document.getElementById("secao-projetos");
+      const visivel = secProj && secProj.style.display !== "none";
+      if (!visivel) {
+        precisaAtualizarPainel = true;
+        return;
+      }
       aplicarFiltros(false);
       if (projetoWorkspaceId) {
         const p = obterProjetoPorId(projetoWorkspaceId);

@@ -171,8 +171,8 @@ const Lousa = (() => {
           const pid = btn.dataset.projId;
           document.getElementById("lousa-menu-projeto").hidden = true;
           if (!pid) {
-            if (typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.limparProjetoAtivo === "function") {
-              ProjetoContexto.limparProjetoAtivo();
+            if (typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.guardarProjeto === "function") {
+              await ProjetoContexto.guardarProjeto({ origem: "lousa-seletor" });
             }
             carregarDoProjetoOuLocal();
             return;
@@ -306,6 +306,30 @@ const Lousa = (() => {
     atualizarBadgeProjeto();
     atualizarInspetor();
     solicitarRender();
+  }
+
+  function flushParaProjeto() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    const proj = obterProjetoAtivoSafe();
+    if (proj && typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.atualizarSecaoAtiva === "function") {
+      ProjetoContexto.atualizarSecaoAtiva("lousa", cloneJson(state), { origem: "lousa", imediato: true });
+    }
+  }
+
+  function limparDoProjeto() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    try {
+      localStorage.removeItem(STORAGE_AVULSA);
+    } catch {
+      // ignora
+    }
+    carregarEstado(criarEstadoPadrao());
   }
 
   function carregarDoProjetoOuLocal() {
@@ -2972,12 +2996,12 @@ const Lousa = (() => {
     });
 
     window.addEventListener("resize", redimensionarCanvas);
-    window.addEventListener("pontoTramaFerramentaAlterada", (e) => {
+    window.addEventListener("ponto-trama:ferramenta-alterada", (e) => {
       if (e.detail?.ferramenta === "lousa") {
         setTimeout(redimensionarCanvas, 30);
       }
     });
-    window.addEventListener("pontoTramaProjetoAlterado", () => {
+    window.addEventListener("ponto-trama:projeto-ativo-mudou", () => {
       carregarDoProjetoOuLocal();
     });
   }
@@ -3002,6 +3026,8 @@ const Lousa = (() => {
   return {
     init,
     carregarDoProjeto: carregarDoProjetoOuLocal,
+    flushParaProjeto,
+    limparDoProjeto,
     obterEstado: () => cloneJson(state)
   };
 })();

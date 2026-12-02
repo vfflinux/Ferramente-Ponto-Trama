@@ -658,7 +658,7 @@ const CalculadoraAmostra = (() => {
     return ultimoResultado.valido;
   }
 
-  function sincronizarComProjetoAtivo() {
+  function sincronizarComProjetoAtivo(imediato = false) {
     if (
       typeof ProjetoContexto === "undefined" ||
       ProjetoContexto.estaHidratando() ||
@@ -687,8 +687,13 @@ const CalculadoraAmostra = (() => {
         amostra_banco_id: amostraBancoSelecionada ? amostraBancoSelecionada.id : null,
         resumo: ultimoResultado.valido ? `${ultimoResultado.pontosInt} pts × ${ultimoResultado.carreirasInt} carr` : ""
       },
-      { origem: "amostra" }
+      { origem: "amostra", imediato }
     );
+  }
+
+  function flushParaProjeto() {
+    if (typeof ProjetoContexto === "undefined" || !ProjetoContexto.obterProjetoAtivo()) return;
+    sincronizarComProjetoAtivo(true);
   }
 
   function carregarDoProjeto(projeto) {
@@ -722,19 +727,68 @@ const CalculadoraAmostra = (() => {
     setV("receita-total-pontos", am.receitaTotalPontos || "");
     setV("receita-total-carreiras", am.receitaTotalCarreiras || "");
 
+    const selFio = document.getElementById("avancado-select-fio");
     const fio0 = projeto.materiais?.fios?.[0];
     if (fio0?.fio_id) {
-      const selFio = document.getElementById("avancado-select-fio");
       if (selFio) selFio.value = String(fio0.fio_id);
       fioSelecionado = fiosInventario.find((f) => Number(f.id) === Number(fio0.fio_id)) || null;
-    }
-    if (projeto.materiais?.agulha_id) {
-      const selAg = document.getElementById("avancado-select-agulha");
-      if (selAg) selAg.value = String(projeto.materiais.agulha_id);
-      agulhaSelecionada = agulhasInventario.find((a) => Number(a.id) === Number(projeto.materiais.agulha_id)) || null;
+    } else {
+      if (selFio) selFio.value = "";
+      fioSelecionado = null;
     }
 
+    const selAg = document.getElementById("avancado-select-agulha");
+    if (projeto.materiais?.agulha_id) {
+      if (selAg) selAg.value = String(projeto.materiais.agulha_id);
+      agulhaSelecionada = agulhasInventario.find((a) => Number(a.id) === Number(projeto.materiais.agulha_id)) || null;
+    } else {
+      if (selAg) selAg.value = "";
+      agulhaSelecionada = null;
+    }
+
+    amostraBancoSelecionada = am.amostra_banco_id
+      ? amostrasSalvas.find((a) => Number(a.id) === Number(am.amostra_banco_id)) || null
+      : null;
+
     atualizarTarjaMateriaisAvancado();
+    calcularTensaodoPonto(false);
+  }
+
+  function limparDoProjeto() {
+    const setV = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = v;
+    };
+
+    if (typeof Configuracoes !== "undefined") {
+      const unPadrao = Configuracoes.obter("unidadeMedida");
+      if (unPadrao && unPadrao !== unidadeAtual) alternarUnidade(unPadrao);
+      const tecPadrao = Configuracoes.obter("tecnicaPrincipal");
+      if (tecPadrao === "trico" || tecPadrao === "croche") atualizarBotoesTecnica(tecPadrao, true);
+    }
+
+    setV("amostra-largura", unidadeAtual === "cm" ? "10" : "4");
+    setV("amostra-altura", unidadeAtual === "cm" ? "10" : "4");
+    setV("amostra-pontos", "");
+    setV("amostra-carreiras", "");
+    setV("meta-largura", "");
+    setV("meta-altura", "");
+    setV("receita-amostra-pontos", "");
+    setV("receita-amostra-carreiras", "");
+    setV("receita-total-pontos", "");
+    setV("receita-total-carreiras", "");
+
+    const selFio = document.getElementById("avancado-select-fio");
+    if (selFio) selFio.value = "";
+    const selAg = document.getElementById("avancado-select-agulha");
+    if (selAg) selAg.value = "";
+
+    fioSelecionado = null;
+    agulhaSelecionada = null;
+    amostraBancoSelecionada = null;
+
+    atualizarTarjaMateriaisAvancado();
+    atualizarVisualizacaoAmostraEFitas();
     calcularTensaodoPonto(false);
   }
 
@@ -1993,6 +2047,8 @@ const CalculadoraAmostra = (() => {
   return {
     init,
     carregarDoProjeto,
+    flushParaProjeto,
+    limparDoProjeto,
     calcular: calcularTensaodoPonto,
     calcularDistribuicaoUniforme,
     alternarCalcAumDim,

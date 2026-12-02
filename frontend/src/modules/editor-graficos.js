@@ -1576,26 +1576,44 @@ const EditorGraficos = (() => {
     if (timerAutosave) clearTimeout(timerAutosave);
     timerAutosave = setTimeout(() => {
       const snap = serializarEstadoGrafico();
+      if (typeof ProjetoContexto !== "undefined" && ProjetoContexto.obterProjetoAtivo()) {
+        if (!ProjetoContexto.estaHidratando()) {
+          ProjetoContexto.atualizarSecaoAtiva("grafico", snap, { origem: "editor-graficos" });
+        }
+        if (statusEl) statusEl.textContent = "✓ Salvo";
+        return;
+      }
       try {
         localStorage.setItem(STORAGE_AUTOSAVE, JSON.stringify(snap));
       } catch {
         // ignora quota
       }
-      if (
-        typeof ProjetoContexto !== "undefined" &&
-        !ProjetoContexto.estaHidratando() &&
-        ProjetoContexto.obterProjetoAtivo()
-      ) {
-        ProjetoContexto.atualizarSecaoAtiva("grafico", snap, { origem: "editor-graficos" });
-      }
       if (statusEl) statusEl.textContent = "✓ Salvo";
     }, 320);
+  }
+
+  function resetarParaGradeLimpa(nomeGrafico = "Meu Gráfico") {
+    estado.nome = nomeGrafico;
+    estado.largura = 24;
+    estado.altura = 24;
+    estado.proporcaoCelula = 1;
+    estado.celulas = new Uint16Array(24 * 24);
+    estado.carreiraAtual = 1;
+    estado.corAtivaIdx = 0;
+    undoStack = [];
+    redoStack = [];
+    renderizarPaletaUI();
+    atualizarBotoesHistorico();
+    atualizarBarraExecucao();
+    ajustarZoomNaTela();
   }
 
   function carregarDoProjeto(projeto) {
     if (!projeto) return;
     if (projeto.grafico && projeto.grafico.largura && projeto.grafico.altura) {
       restaurarEstadoGrafico(projeto.grafico);
+    } else {
+      resetarParaGradeLimpa(projeto.nome ? `Gráfico: ${projeto.nome}` : "Meu Gráfico");
     }
     if (Array.isArray(projeto.contadores) && projeto.contadores.length > 0 && estado.syncContador) {
       const c = parseInt(projeto.contadores[0].carreiras, 10) || 1;
@@ -1605,6 +1623,33 @@ const EditorGraficos = (() => {
         solicitarRedesenho();
       }
     }
+  }
+
+  function flushParaProjeto() {
+    if (timerAutosave) {
+      clearTimeout(timerAutosave);
+      timerAutosave = null;
+    }
+    if (typeof ProjetoContexto === "undefined" || !ProjetoContexto.obterProjetoAtivo()) return;
+    ProjetoContexto.atualizarSecaoAtiva("grafico", serializarEstadoGrafico(), {
+      origem: "editor-graficos",
+      imediato: true
+    });
+  }
+
+  function limparDoProjeto() {
+    if (timerAutosave) {
+      clearTimeout(timerAutosave);
+      timerAutosave = null;
+    }
+    try {
+      localStorage.removeItem(STORAGE_AUTOSAVE);
+    } catch {
+      // ignora
+    }
+    resetarParaGradeLimpa("Meu Gráfico");
+    const statusEl = document.getElementById("graf-autosave-status");
+    if (statusEl) statusEl.textContent = "";
   }
 
   async function abrirModalSalvarProjeto() {
@@ -2929,8 +2974,9 @@ const EditorGraficos = (() => {
     // Tenta restaurar do projeto ativo ou do autosave local (RNF04)
     const projAtivo = typeof ProjetoContexto !== "undefined" ? ProjetoContexto.obterProjetoAtivo() : null;
     let restaurou = false;
-    if (projAtivo && projAtivo.grafico && projAtivo.grafico.largura) {
-      restaurou = restaurarEstadoGrafico(projAtivo.grafico);
+    if (projAtivo) {
+      carregarDoProjeto(projAtivo);
+      restaurou = true;
     }
     if (!restaurou) {
       try {
@@ -2950,6 +2996,8 @@ const EditorGraficos = (() => {
   return {
     init,
     carregarDoProjeto,
+    flushParaProjeto,
+    limparDoProjeto,
     criarNovaGrade,
     definirModo,
     definirCarreiraAtual,

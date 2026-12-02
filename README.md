@@ -43,9 +43,10 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 ### 2. Gerenciador de Projetos (Pastas / Fichários + Workspace)
 - **Pastas / Fichários no Dashboard:** cards em formato de fichário com aba superior, capa ou ilustração, status colorido (*Na Fila*, *Em Andamento*, *Pausado*, *Concluído*), menu `⋯` (*Workspace*, *Retirar*, *Editar*, *Duplicar*, *Arquivar*, *Excluir* com suporte a `Ctrl + Z`) e barra de progresso.
-- **Abertura Animada + Botão `Retirar`:**
+- **Abertura Animada + Botões `Retirar` e `Guardar Pasta`:**
   - Ao abrir uma pasta, as **7 fichas** (*Contadores*, *Receita & Notas*, *Fios & Agulha*, *Etapas*, *Amostra*, *Tempo & Preço* e *Gráfico Visual*) deslizam para formar o dossiê completo.
-  - **`Retirar`** distribui o projeto para **todas as ferramentas** e exibe a barra global **"📂 Na bancada"** no topo — qualquer alteração feita em qualquer aba é salva automaticamente na pasta ativa.
+  - **`Retirar`** distribui todas as informações do projeto para cada ferramenta aberta (e para as demais sob demanda) e exibe a barra global **"📂 Na bancada"** no topo — qualquer alteração feita em qualquer aba é salva automaticamente na pasta ativa.
+  - **`Guardar Pasta`** (na barra global, no Workspace ou no menu da pasta) força o salvamento imediato de todas as edições pendentes nas ferramentas de volta para o projeto, libera a agulha marcada como *Em uso* e limpa todas as ferramentas para a bancada livre.
 - **Workspace do Projeto (2 Colunas no Desktop / 3 Abas fixas no Mobile):**
   - **Execução:** múltiplos contadores integrados (`+1` / `-1`, atalhos `Espaço`, `↑`, `↓`, vibração e alarme sonoro ao atingir a meta), cronômetro de trabalho (**Play / Pause** + envio direto das horas para a Precificação), leitor/editor de receitas e botão **`📄 Ficha PDF`** no topo.
   - **Metadados:** checklist de etapas com progresso automático ou manual (`0–100%`), celebração discreta (*confetes* + badge **`🎉 Peça Finalizada!`**), ficha técnica vinculada aos inventários de fios/agulhas e galeria de progresso com lightbox.
@@ -58,7 +59,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Dicionário de Abreviações (`frontend/data/dicionario-pontos.json`) & Tradutor Automático (100% Offline):** catálogo multilíngue (**PT-BR**, **US**, **UK**, **ES**) e tradutor que preserva números/repetições (`*2 sc, inc* x6 → *2 pb, aum* x6`), destaca termos traduzidos e alerta sobre ambiguidades **US vs. UK**.
 
 ### 4. Contador de Carreiras + Modo Mãos-Livres, Ritmo/ETA & "Tela Toda"
-- Múltiplos contadores simultâneos com números tabulares (`tabular-nums`), cálculo automático do total de pontos, meta de carreiras com alarme visual e sonoro offline (Web Audio API), vibração tátil no celular, reversão via **`Ctrl + Z`** ao zerar e sincronização bidirecional com o projeto na bancada, o **Leitor Interativo de Receitas** e o **Editor de Gráficos**.
+- Múltiplos contadores simultâneos (de carreiras e de pontos) com números tabulares (`tabular-nums`), cálculo automático do total de pontos, meta de carreiras com alarme visual e sonoro offline (Web Audio API), vibração tátil no celular, reversão via **`Ctrl + Z`** ao zerar e sincronização bidirecional com o projeto na bancada, o **Leitor Interativo de Receitas** e o **Editor de Gráficos**. Ao adicionar vários contadores lado a lado no desktop, rolar o scroll do mouse para baixo desliza para a direita e rolar para cima desliza para a esquerda.
 - **Modo Mãos-Livres + Previsão Inteligente de Tempo (Ritmo & ETA):**
   - Pressione **`Espaço`** ou **`Seta ↑`** (ou pedal USB/Bluetooth) para somar `+1 carreira` e **`Seta ↓`** para diminuir `-1` sem tirar as mãos da agulha.
   - Calcula automaticamente o ritmo médio da sessão e a previsão de término (`⏱️ Ritmo: 45s/carr • Previsão: ~22 min`).
@@ -120,7 +121,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
   - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL e suporte a Mini-Janela Sempre no Topo (`F10`).
   - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
 - **Otimização de Renderização (60+ FPS):**
-  - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: layout style`), `content-visibility: auto` nas grades/listas de cards, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)) e pausa real do `requestAnimationFrame` quando a aba está oculta.
+  - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: layout style`), `content-visibility: auto` nas grades/listas de cards (incluindo pastas de projeto), atualização preguiçosa (*lazy*) do Gerenciador de Projetos quando oculto, cache `public, max-age=86400` para assets estáticos no servidor local, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)) e pausa real do `requestAnimationFrame` quando a aba está oculta.
 - **Verificação e Build Automatizados:**
   - [`scripts/verificar-integridade.py`](scripts/verificar-integridade.py): valida compilação Python, referências de assets do `index.html` / `sw.js` e integridade dos módulos JS/CSS antes do empacotamento.
   - [`scripts/otimizar-build.py`](scripts/otimizar-build.py): minifica automaticamente HTML/CSS/JS (cerca de `-22%` no build validado) durante a geração do `.deb` e do `.apk`.
@@ -162,7 +163,7 @@ Ponto&Trama/
 └── frontend/
     ├── index.html                           # SPA compartilhada entre Web, Ubuntu e Android
     ├── manifest.json                        # Manifesto PWA instalável offline
-    ├── sw.js                                # Service Worker offline-first (cache v56)
+    ├── sw.js                                # Service Worker offline-first (cache v58)
     ├── assets/images/logo.png               # Logo oficial otimizada (15 KB)
     ├── data/
     │   ├── dicionario-pontos.json           # Catálogo multilíngue de pontos (PT-BR, US, UK, ES)

@@ -447,6 +447,32 @@ const LeitorReceitas = (() => {
     renderizar();
   }
 
+  function flushParaProjeto() {
+    if (typeof ProjetoContexto === "undefined" || !ProjetoContexto.obterProjetoAtivo()) return;
+    ProjetoContexto.atualizarSecaoAtiva("receita", { ...estado }, { origem: "receitas", imediato: true });
+  }
+
+  function limparDoProjeto() {
+    try {
+      localStorage.removeItem(STORAGE_AVULSO);
+    } catch {
+      // ignora
+    }
+    estado = {
+      modo: "texto",
+      texto: "",
+      linha_atual: 0,
+      concluidas: [],
+      sync_contador: true,
+      arquivo_nome: "",
+      arquivo_tipo: "",
+      arquivo_url: "",
+      regua_pct: 18
+    };
+    fecharPopoverPonto();
+    renderizar();
+  }
+
   function vincularEventos() {
     document.querySelectorAll("#secao-receitas .btn-modo-receita").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -786,6 +812,8 @@ const LeitorReceitas = (() => {
   return {
     init,
     carregarDoProjeto,
+    flushParaProjeto,
+    limparDoProjeto,
     definirTexto,
     alternarModo
   };

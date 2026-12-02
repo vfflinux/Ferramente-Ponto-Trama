@@ -1,9 +1,9 @@
 # Ponto & Trama — Versão Android (`mobile/`)
 
-Esta pasta contém o projeto Android nativo e o executável instalável **`.apk`** do Ponto & Trama para celular Android (versão **1.0.3**, Android 7.0 a 15+ / API 24–35).
+Esta pasta contém o projeto Android nativo e o executável instalável **`.apk`** do Ponto & Trama para celular Android (versão **1.0.4**, Android 7.0 a 15+ / API 24–35).
 
 ## Características do App Android
-- **100% local e offline:** zero permissão de internet (`INTERNET` removida do `AndroidManifest.xml`), sem servidor HTTP e sem abrir páginas web externas — todos os recursos são carregados diretamente da memória do APK.
+- **100% local e privado:** o `WebView` bloqueia qualquer tráfego para a internet (serve exclusivamente os assets embutidos no APK), contando com **Scanner de Câmera para QR Code** e **ponte de sincronização Wi-Fi restrita exclusivamente a IPs locais (LAN RFC1918)** para sincronizar em 1 toque com o App Ubuntu (`.deb`) e o Site.
 - **Início limpo:** Inventário de Fios, Agulhas e Acessórios, Banco de Amostras e Projetos iniciam **completamente vazios** (0 itens pré-cadastrados) para o usuário cadastrar seus próprios materiais.
 - **Android 15 Edge-to-Edge (`WindowInsets`):** respeita automaticamente a barra de status, o notch/câmera, a barra de navegação inferior e o teclado virtual sem sobrepor elementos.
 - **Front mobile dedicado (`frontend/styles/base/mobile.css`):** barra de navegação inferior nativa (*Início*, *Projetos*, *Contador*, *Preço*, *Mais*), gaveta lateral deslizante (com gesto de borda esquerda e aba **Ferramentas** arrastável), **Busca Global (lupa no topo)**, **Bancada do Ateliê** na Home, **Prateleira Pantone + Simulador de Cores** nos Fios, **8 temas visuais** e **Ecossistema Vivo de 7 Aranhas (Ñanduobyeté)** com hábitos de caça reais, 5 presas animadas em escala de raridade e interações entre aranhas configuráveis.

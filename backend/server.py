@@ -521,10 +521,13 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
             etag = f'W/"{mtime:x}-{len(bruto):x}"'
             _CACHE_ESTATICOS[chave] = (mtime, mime, etag, bruto, comprimido)
 
+        eh_asset_estatico = rel.startswith("assets/") or rel.startswith("data/")
+        cache_header = "public, max-age=86400" if eh_asset_estatico else "no-cache"
+
         if self.headers.get("If-None-Match") == etag:
             self.send_response(HTTPStatus.NOT_MODIFIED)
             self.send_header("ETag", etag)
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", cache_header)
             self.end_headers()
             return
 
@@ -536,7 +539,7 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         if usar_gzip:
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(dados_envio)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache_header)
         self.end_headers()
         self.wfile.write(dados_envio)
 

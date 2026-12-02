@@ -333,7 +333,7 @@ const CalculadoraPrecificacao = (() => {
     }));
   }
 
-  function sincronizarComProjetoAtivo(resultado) {
+  function sincronizarComProjetoAtivo(resultado, imediato = false) {
     if (
       typeof ProjetoContexto === "undefined" ||
       ProjetoContexto.estaHidratando() ||
@@ -359,8 +359,18 @@ const CalculadoraPrecificacao = (() => {
         custoTotal: resultado.custoTotal,
         precoVenda: resultado.precoVenda
       },
-      { origem: "precificacao" }
+      { origem: "precificacao", imediato }
     );
+  }
+
+  function flushParaProjeto() {
+    if (typeof ProjetoContexto === "undefined" || !ProjetoContexto.obterProjetoAtivo()) return;
+    const resultado = calcularPrecificacao(false);
+    sincronizarComProjetoAtivo(resultado, true);
+  }
+
+  function limparDoProjeto() {
+    limparCampos();
   }
 
   function carregarDoProjeto(projeto) {
@@ -1404,6 +1414,8 @@ const CalculadoraPrecificacao = (() => {
   return {
     init,
     carregarDoProjeto,
+    flushParaProjeto,
+    limparDoProjeto,
     calcularPrecificacao,
     adicionarLinha,
     removerLinha,

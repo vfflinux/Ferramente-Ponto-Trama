@@ -431,38 +431,43 @@ const ContadorCarreiras = (() => {
   // ==========================================================================
   const CHAVE_STORAGE = "ponto_trama_contadores_estado";
 
+  function coletarDadosContadores() {
+    const areaContadores = document.getElementById("area-contadores");
+    if (!areaContadores) return null;
+    const cards = areaContadores.querySelectorAll(".card-contador");
+    const dados = [];
+
+    cards.forEach((card) => {
+      const id = card.dataset.id || card.id.replace("contador-", "") || "1";
+      const tipo = card.dataset.tipo === "pontos" ? "pontos" : "carreiras";
+      const nome = (card.querySelector(".nome-contador")?.value || "").trim();
+      const carreiras = parseInt(card.querySelector(".input-carreiras")?.value, 10) || 0;
+      const pontosPorCarreira = parseInt(card.querySelector(".input-pontos-carreira")?.value, 10) || 0;
+      const meta = parseInt(card.querySelector(".input-meta")?.value, 10) || 0;
+      const motivoCada = parseInt(card.querySelector(".input-motivo-cada")?.value, 10) || 0;
+      const motivoCiclo = parseInt(card.querySelector(".input-motivo-ciclo")?.value, 10) || 0;
+      const motivoTexto = (card.querySelector(".input-motivo-texto")?.value || "").trim();
+
+      dados.push({
+        id,
+        tipo,
+        nome,
+        carreiras,
+        pontosPorCarreira,
+        meta,
+        motivoCada,
+        motivoCiclo,
+        motivoTexto
+      });
+    });
+
+    return dados;
+  }
+
   function salvarEstadoContadores() {
     try {
-      const areaContadores = document.getElementById("area-contadores");
-      if (!areaContadores) return;
-      const cards = areaContadores.querySelectorAll(".card-contador");
-      const dados = [];
-
-      cards.forEach((card) => {
-        const id = card.dataset.id || card.id.replace("contador-", "") || "1";
-        const tipo = card.dataset.tipo === "pontos" ? "pontos" : "carreiras";
-        const nome = (card.querySelector(".nome-contador")?.value || "").trim();
-        const carreiras = parseInt(card.querySelector(".input-carreiras")?.value, 10) || 0;
-        const pontosPorCarreira = parseInt(card.querySelector(".input-pontos-carreira")?.value, 10) || 0;
-        const meta = parseInt(card.querySelector(".input-meta")?.value, 10) || 0;
-        const motivoCada = parseInt(card.querySelector(".input-motivo-cada")?.value, 10) || 0;
-        const motivoCiclo = parseInt(card.querySelector(".input-motivo-ciclo")?.value, 10) || 0;
-        const motivoTexto = (card.querySelector(".input-motivo-texto")?.value || "").trim();
-
-        dados.push({
-          id,
-          tipo,
-          nome,
-          carreiras,
-          pontosPorCarreira,
-          meta,
-          motivoCada,
-          motivoCiclo,
-          motivoTexto
-        });
-      });
-
-      localStorage.setItem(CHAVE_STORAGE, JSON.stringify(dados));
+      const dados = coletarDadosContadores();
+      if (!dados) return;
 
       if (dados.length > 0) {
         window.dispatchEvent(
@@ -472,16 +477,46 @@ const ContadorCarreiras = (() => {
         );
       }
 
-      if (
-        typeof ProjetoContexto !== "undefined" &&
-        !ProjetoContexto.estaHidratando() &&
-        ProjetoContexto.obterProjetoAtivo()
-      ) {
-        ProjetoContexto.atualizarSecaoAtiva("contadores", dados, { origem: "contador-carreiras" });
+      if (typeof ProjetoContexto !== "undefined" && ProjetoContexto.obterProjetoAtivo()) {
+        if (!ProjetoContexto.estaHidratando()) {
+          ProjetoContexto.atualizarSecaoAtiva("contadores", dados, { origem: "contador-carreiras" });
+        }
+        return;
       }
+
+      localStorage.setItem(CHAVE_STORAGE, JSON.stringify(dados));
     } catch (e) {
       console.warn("Erro ao persistir contadores no localStorage:", e);
     }
+  }
+
+  function flushParaProjeto() {
+    if (typeof ProjetoContexto === "undefined" || !ProjetoContexto.obterProjetoAtivo()) return;
+    const dados = coletarDadosContadores();
+    if (dados) {
+      ProjetoContexto.atualizarSecaoAtiva("contadores", dados, { origem: "contador-carreiras", imediato: true });
+    }
+  }
+
+  function limparDoProjeto() {
+    try {
+      localStorage.removeItem(CHAVE_STORAGE);
+    } catch {
+      // ignora
+    }
+    renderizarListaContadores([
+      {
+        id: "1",
+        tipo: "carreiras",
+        nome: "Contador Principal",
+        carreiras: 0,
+        pontosPorCarreira: 0,
+        meta: 0,
+        motivoCada: 0,
+        motivoCiclo: 0,
+        motivoTexto: ""
+      }
+    ]);
   }
 
   function renderizarListaContadores(dados) {
@@ -950,6 +985,70 @@ const ContadorCarreiras = (() => {
       }
     });
 
+    // Converte scroll vertical (roda do mouse) em rolagem horizontal suave quando há múltiplos contadores lado a lado
+    const conteinerContador = document.getElementById("conteiner-contador");
+    if (conteinerContador) {
+      let alvoScrollHorizontal = 0;
+      let rafScrollHorizontal = null;
+
+      const animarScrollHorizontal = () => {
+        const diff = alvoScrollHorizontal - conteinerContador.scrollLeft;
+        if (Math.abs(diff) < 0.6) {
+          conteinerContador.scrollLeft = alvoScrollHorizontal;
+          rafScrollHorizontal = null;
+          return;
+        }
+        conteinerContador.scrollLeft += diff * 0.28;
+        rafScrollHorizontal = requestAnimationFrame(animarScrollHorizontal);
+      };
+
+      conteinerContador.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.ctrlKey || e.metaKey || cardTelaToda) return;
+
+          const maxScrollLeft = conteinerContador.scrollWidth - conteinerContador.clientWidth;
+          if (maxScrollLeft <= 2) return;
+
+          // Preserva gesto horizontal nativo de trackpads
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+          if (e.deltaY === 0) return;
+
+          let deltaPx = e.deltaY;
+          if (e.deltaMode === 1) {
+            deltaPx *= 38;
+          } else if (e.deltaMode === 2) {
+            deltaPx *= conteinerContador.clientWidth * 0.85;
+          }
+
+          e.preventDefault();
+
+          const usarSuavizacao =
+            (e.deltaMode !== 0 || Math.abs(deltaPx) >= 40) &&
+            !(typeof Configuracoes !== "undefined" && Configuracoes.obter("reduzirAnimacoes") === true);
+
+          if (!usarSuavizacao) {
+            if (rafScrollHorizontal !== null) {
+              cancelAnimationFrame(rafScrollHorizontal);
+              rafScrollHorizontal = null;
+            }
+            conteinerContador.scrollLeft = Math.max(0, Math.min(maxScrollLeft, conteinerContador.scrollLeft + deltaPx));
+            alvoScrollHorizontal = conteinerContador.scrollLeft;
+            return;
+          }
+
+          if (rafScrollHorizontal === null) {
+            alvoScrollHorizontal = conteinerContador.scrollLeft;
+          }
+          alvoScrollHorizontal = Math.max(0, Math.min(maxScrollLeft, alvoScrollHorizontal + deltaPx));
+          if (rafScrollHorizontal === null) {
+            rafScrollHorizontal = requestAnimationFrame(animarScrollHorizontal);
+          }
+        },
+        { passive: false }
+      );
+    }
+
     // Injeta botão "📌 Mini-Topo (F10)" ao lado do botão Tela Toda no cabeçalho do Contador
     const btnTelaTodaTopo = document.getElementById("btn-contador-tela-toda-topo");
     if (btnTelaTodaTopo && !document.getElementById("btn-contador-mini-topo")) {
@@ -1047,6 +1146,8 @@ const ContadorCarreiras = (() => {
   return {
     init,
     carregarDoProjeto,
+    flushParaProjeto,
+    limparDoProjeto,
     atualizarContador,
     incrementarCarreiras,
     decrementarCarreiras,
