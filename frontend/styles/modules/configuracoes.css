@@ -1306,6 +1306,253 @@
   justify-content: center;
 }
 
+.sync-modos-abas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(1, 7, 54, 0.52);
+  border: 1px solid var(--creme-opacidade-20);
+}
+
+.btn-sync-aba {
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--creme-opacidade-75);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-sync-aba:hover {
+  color: var(--cor-texto-principal);
+  background: rgba(252, 241, 208, 0.08);
+}
+
+.btn-sync-aba.ativo {
+  background: var(--cor-destaque);
+  color: #fcf1d0;
+  border-color: var(--creme-opacidade-30);
+}
+
+.sync-painel-scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sync-scanner-palco-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-camera-box {
+  position: relative;
+  width: 100%;
+  min-height: 230px;
+  max-height: 300px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(1, 7, 54, 0.72);
+  border: 1.5px solid var(--creme-opacidade-25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-camera-box video {
+  width: 100%;
+  height: 100%;
+  max-height: 300px;
+  object-fit: cover;
+  display: none;
+}
+
+.sync-camera-box.camera-ativa video {
+  display: block;
+}
+
+.sync-camera-box.camera-ativa .sync-camera-placeholder {
+  display: none;
+}
+
+.sync-camera-mira {
+  position: absolute;
+  width: 186px;
+  height: 186px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(61, 214, 140, 0.9);
+  box-shadow: 0 0 0 999px rgba(1, 7, 36, 0.42);
+  pointer-events: none;
+  display: none;
+  overflow: hidden;
+}
+
+.sync-camera-box.camera-ativa .sync-camera-mira {
+  display: block;
+}
+
+.sync-mira-linha {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #3dd68c, transparent);
+  box-shadow: 0 0 8px #3dd68c;
+  animation: syncScanLine 2.1s ease-in-out infinite;
+}
+
+@keyframes syncScanLine {
+  0%, 100% { top: 10%; }
+  50% { top: 88%; }
+}
+
+.sync-camera-placeholder {
+  padding: 18px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-cam-ico {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.sync-camera-placeholder strong {
+  font-size: 14px;
+  color: var(--cor-texto-principal);
+}
+
+.sync-camera-placeholder p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--creme-opacidade-75);
+}
+
+.sync-cam-acoes-placeholder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.sync-cam-barra-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--creme-opacidade-80);
+}
+
+.sync-manual-url-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sync-manual-url-row .input-cfg {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.sync-scan-status {
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.sync-scan-status.info {
+  background: rgba(91, 135, 232, 0.2);
+  border: 1px solid rgba(128, 171, 255, 0.55);
+  color: #dce8ff;
+}
+
+.sync-scan-status.ok {
+  background: rgba(61, 214, 140, 0.18);
+  border: 1px solid rgba(61, 214, 140, 0.65);
+  color: #b8f9d8;
+}
+
+.sync-scan-status.erro {
+  background: rgba(231, 76, 60, 0.2);
+  border: 1px solid rgba(255, 121, 108, 0.65);
+  color: #ffd0cb;
+}
+
+.sync-resumo-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(61, 214, 140, 0.12);
+  border: 1px solid rgba(61, 214, 140, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sync-resumo-card strong {
+  font-size: 13.5px;
+  color: #b8f9d8;
+}
+
+.sync-resumo-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--creme-opacidade-85);
+}
+
+.sync-resumo-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.sync-resumo-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(1, 7, 54, 0.55);
+  border: 1px solid var(--creme-opacidade-20);
+  color: var(--cor-texto-principal);
+}
+
+.sync-atalhos-arquivo-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--creme-opacidade-15);
+  font-size: 12px;
+  color: var(--creme-opacidade-70);
+}
+
+.sync-qr-direto-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+
 /* ==========================================================================
    5B. MODO ADMINISTRADOR (ECOSSISTEMA & AÇÕES DAS ARANHAS)
    ========================================================================== */

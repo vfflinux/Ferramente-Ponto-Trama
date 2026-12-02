@@ -1,6 +1,6 @@
 # Ferramente-Ponto-Trama — Ponto & Trama
 
-Aplicação multiplataforma **100% offline e local** para organização profissional de artesanato em **crochê e tricô**, construída sobre uma única base compartilhada e distribuída em três versões sincronizadas: **Web (PWA)**, **App Desktop para Ubuntu (Linux)** e **App Mobile para Android**.
+Aplicação multiplataforma de uso **local, sem dependência de internet** para organização profissional de artesanato em **crochê e tricô**, construída sobre uma única base compartilhada e distribuída em três versões sincronizadas: **Web (PWA)**, **App Desktop para Ubuntu (Linux)** e **App Mobile para Android**. A sincronização entre dispositivos pode usar a rede Wi-Fi local.
 
 > **Início limpo em todas as plataformas:** ao baixar e abrir pela primeira vez (Web, Ubuntu ou Android), o **Inventário de Fios**, **Agulhas e Acessórios**, **Banco de Amostras** e **Gerenciador de Projetos** iniciam **completamente vazios (0 itens pré-cadastrados)**, prontos para você cadastrar seus próprios materiais e projetos.
 
@@ -10,8 +10,8 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.3`) | `952 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Roda **100% local**, sem permissão de internet. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `424 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.4`) | `980 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `442 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
 | **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
 
@@ -106,7 +106,11 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
   - **7 Espécies & 5 Presas com Locomoção Biológica Real:** *Ñanduobyeté*, *Papa-Moscas*, *Tecelã-de-Renda*, *Aranha-Caranguejo*, *Filhote Tecelão*, *Aranha Tecelã de Canto* e a lendária *Tarântula Golias (146 px)*; moscas com *saccades* de voo e caminhada após o pouso, mosquitos com voo senoidal duplo e *hovering*, baratas com rajadas curvas, lagartinhos com corrida *stop-and-go* e lagartas com ondas peristálticas.
   - **IA comportamental e interação com a interface:** `SpiderBrain` decide ações e reações; `MicroActionController` coordena gestos e deslocamentos; `UIScanner` identifica obstáculos e pontos de fuga; `DOMPhysicsBridge` conecta as interações físicas aos elementos da página.
   - **Comportamentos Etológicos Reais:** ritual completo de cortejo *Salticidae* em 5 fases e 3 desfechos reais; **disputa agonística por presa em 5 estágios** (*Modelo de Avaliação Sequencial*: convergência, avaliação em círculo, esgrima de patas dianteiras, clímax por bote de intimidação ou engalfinhamento giratório, vigilância da vencedora e fuga específica da espécie — exceto Golias); encontros interespecíficos reais (fugas distintas por espécie diante da Golias e intimidação/avaliação entre as demais); e **Tarântula Golias devorando lagarta e lagartinho pedaço por pedaço** com mastigação das quelíceras e descarte do *bolus*.
-- **Sincronização Local via Wi-Fi (`backend/sync_wifi.py`):** QR Code SVG 100% offline, token temporário, direções **PC → Celular**, **Celular → PC** ou **Mesclar** e rollback automático.
+- **Sincronização entre Web, Ubuntu e Android por QR Code/Wi-Fi (`frontend/src/core/qr-sync.js`, `backend/sync_wifi.py`):**
+  - Gere um QR Code no PC/Site e leia pela câmera ou por uma imagem no celular; o QR pode também transportar um pacote compacto diretamente, para transferência sem rede.
+  - Pela rede Wi-Fi local, transfira em qualquer direção (**PC → Celular**, **Celular → PC**) ou escolha **Mesclar**. A sessão usa token temporário e conexão local; não requer serviço externo nem internet.
+  - A sincronização inclui projetos, fios, agulhas/acessórios, amostras, preferências e dados avulsos das ferramentas (contadores, receitas, lousa, gráficos e símbolos). A mesclagem preserva dados locais/remotos e combina contadores e etapas de projeto.
+  - Antes de substituir ou mesclar dados no Ubuntu, é criado backup pré-sincronização com opção de rollback. A substituição remapeia referências entre projetos, agulhas, amostras e fios para manter os vínculos.
 
 ---
 
@@ -114,7 +118,7 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
 
 - **Persistência dual com auto-reparo (`frontend/src/core/database.js`):**
   - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL e suporte a Mini-Janela Sempre no Topo (`F10`).
-  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`.
+  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
 - **Otimização de Renderização (60+ FPS):**
   - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: layout style`), `content-visibility: auto` nas grades/listas de cards, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)) e pausa real do `requestAnimationFrame` quando a aba está oculta.
 - **Verificação e Build Automatizados:**
@@ -143,15 +147,15 @@ Ponto&Trama/
 │   ├── instalador-gui.py                    # Instalador gráfico GTK para Ubuntu
 │   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.0.0_all.deb e lançadores .desktop
 ├── dist/
-│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 424 KB)
+│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 442 KB)
 │   ├── Ponto & Trama.desktop                # Lançador clicável do app
 │   └── Instalar Ponto & Trama.desktop       # Lançador clicável do instalador gráfico
 ├── mobile/
-│   ├── ponto-e-trama.apk                    # Aplicativo Android 100% local v1.0.3 (.apk — 952 KB)
+│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.0.4 (.apk — 980 KB)
 │   ├── build-apk.sh                         # Compila (aapt2/javac/d8), alinha e assina o APK
 │   ├── README.md
 │   └── android/
-│       ├── AndroidManifest.xml              # Zero permissão INTERNET (100% offline)
+│       ├── AndroidManifest.xml              # Câmera opcional e rede para sincronização local
 │       ├── java/com/pontoetrama/app/
 │       │   └── MainActivity.java            # Cache RAM de assets, Hardware Layer, WindowInsets Android 15
 │       └── res/                             # Ícones adaptativos escuros (mdpi-xxxhdpi + anydpi-v26)
@@ -170,7 +174,7 @@ Ponto&Trama/
     └── src/
         ├── main.js                          # Bootstrap com lazy init por ferramenta + registro SW
         ├── ai/                               # MicroActionController.js e SpiderBrain.js (IA comportamental)
-        ├── core/                            # database.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
+        ├── core/                            # database.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
         ├── entities/                        # Spider.js e GaitController.js (entidades e locomoção)
         ├── modules/                         # JS das 13 ferramentas, incluindo lousa.js
         └── world/                           # UIScanner.js e DOMPhysicsBridge.js (percepção e física na interface)
@@ -190,3 +194,5 @@ python3 scripts/verificar-integridade.py
 # 3. Regerar o APK Android em mobile/ponto-e-trama.apk
 ./mobile/build-apk.sh
 ```
+
+Os artefatos versionados são atualizados por esses scripts. Na última geração, a verificação de integridade passou, o `.deb` teve seu conteúdo conferido e o APK teve assinatura, alinhamento e arquivos internos validados.

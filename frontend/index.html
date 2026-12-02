@@ -24,13 +24,14 @@
     <link rel="stylesheet" href="styles/modules/editor-graficos.css" />
     <link rel="stylesheet" href="styles/modules/lousa.css?v=1" />
     <link rel="stylesheet" href="styles/modules/tabelas-conversao.css?v=11" />
-    <link rel="stylesheet" href="styles/modules/configuracoes.css?v=10" />
+    <link rel="stylesheet" href="styles/modules/configuracoes.css?v=11" />
     <link rel="stylesheet" href="styles/modules/ferramentas-atelie-pro.css?v=4" />
     <link rel="stylesheet" href="styles/base/mobile.css?v=16" />
     <link rel="stylesheet" href="styles/base/temas.css?v=19" />
 
     <!-- Core da aplicação -->
-    <script src="src/core/database.js?v=13" defer></script>
+    <script src="src/core/database.js?v=14" defer></script>
+    <script src="src/core/qr-sync.js?v=1" defer></script>
     <script src="src/core/projeto-contexto.js?v=4" defer></script>
     <script src="src/core/animations.js?v=2" defer></script>
     <script src="src/core/historico-acoes.js?v=1" defer></script>
@@ -61,7 +62,7 @@
     <script src="src/modules/editor-simbolos-croche.js?v=1" defer></script>
     <script src="src/modules/lousa.js?v=1" defer></script>
     <script src="src/modules/tabelas-conversao.js?v=14" defer></script>
-    <script src="src/modules/configuracoes.js?v=15" defer></script>
+    <script src="src/modules/configuracoes.js?v=16" defer></script>
 
     <!-- Bootstrap principal -->
     <script src="src/main.js?v=10" defer></script>
@@ -541,6 +542,10 @@
                 <button type="button" class="home-atalho-btn" id="btn-home-graficos">
                   <span class="home-atalho-ico" aria-hidden="true">🎨</span>
                   <span>Gráficos</span>
+                </button>
+                <button type="button" class="home-atalho-btn" id="btn-home-sync-qr" title="Escanear ou exibir QR Code para sincronizar projetos e bibliotecas">
+                  <span class="home-atalho-ico" aria-hidden="true">📷</span>
+                  <span>Sync QR</span>
                 </button>
               </div>
             </section>
@@ -6109,14 +6114,17 @@
                   </div>
                 </div>
 
-                <div class="linha-config" data-busca="sincronizar sincronizacao wifi wi-fi qr code celular pc ubuntu rede local merge mesclar rollback">
+                <div class="linha-config" data-busca="sincronizar sincronizacao wifi wi-fi qr code escanear scanner camera celular pc ubuntu site rede local merge mesclar rollback">
                   <div class="info-linha-config">
-                    <strong>Sincronizar via Wi-Fi (PC ↔ Celular)</strong>
-                    <span>Transfira ou mescle seus dados na rede local via QR Code, 100% offline e com backup de segurança</span>
+                    <strong>Sincronizar via QR Code (App .deb ↔ Site ↔ Celular)</strong>
+                    <span>Escaneie o QR Code com a câmera ou exiba o código para sincronizar projetos, bibliotecas, fios, amostras, lousa e ajustes em 1 toque</span>
                   </div>
-                  <div class="controle-linha-config">
+                  <div class="controle-linha-config" style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button type="button" class="btn-cfg-suave" id="btn-cfg-escanear-qr-direto">
+                      <span>📷 Escanear QR Code</span>
+                    </button>
                     <button type="button" class="btn-cfg-primario" id="btn-cfg-abrir-sync-wifi">
-                      <span>📶 Sincronizar via Wi-Fi</span>
+                      <span>📶 Sincronizar / QR</span>
                     </button>
                   </div>
                 </div>
@@ -6401,31 +6409,122 @@
             </div>
           </div>
 
-          <!-- MODAL 0: SINCRONIZAÇÃO LOCAL VIA WI-FI (PC UBUNTU <-> CELULAR) -->
+          <!-- MODAL 0: SINCRONIZAÇÃO LOCAL VIA QR CODE & WI-FI (APP .DEB <-> SITE <-> CELULAR) -->
           <div class="modal-overlay-cfg" id="modal-cfg-sync-wifi" style="display: none">
             <div class="modal-box-cfg modal-sync-wifi-box" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-sync-wifi">
               <div class="modal-cfg-topo">
-                <h3 id="titulo-modal-sync-wifi">📶 Sincronização via Wi-Fi</h3>
+                <h3 id="titulo-modal-sync-wifi">📶 Sincronização via QR Code (App .deb ↔ Site ↔ Mobile)</h3>
                 <button type="button" class="btn-fechar-cfg" id="btn-fechar-sync-wifi" aria-label="Encerrar e fechar">&times;</button>
               </div>
 
               <div class="modal-cfg-corpo sync-wifi-corpo">
-                <!-- MODO PC (SERVIDOR LOCAL TEMPORÁRIO) -->
+                <!-- Seletor de Modo: Escanear QR Code (Celular/Site) vs Exibir QR Code (App Ubuntu .deb / Site) -->
+                <div class="sync-modos-abas" id="sync-modos-abas" role="tablist" aria-label="Modo de sincronização QR Code">
+                  <button type="button" class="btn-sync-aba" id="aba-sync-escanear" data-sync-aba="escanear" role="tab" aria-selected="false">
+                    📷 Escanear QR Code
+                  </button>
+                  <button type="button" class="btn-sync-aba ativo" id="aba-sync-exibir" data-sync-aba="exibir" role="tab" aria-selected="true">
+                    📶 Exibir QR deste Aparelho
+                  </button>
+                </div>
+
+                <!-- ABA 1: ESCANEAR QR CODE (CÂMERA AO VIVO + IMAGEM + LINK) & SINCRONIZAR EM 1 TOQUE -->
+                <div id="sync-painel-scanner" class="sync-painel-scanner" style="display: none">
+                  <div class="sync-direcao-bloco">
+                    <span class="sync-rotulo">1. O que fazer ao sincronizar?</span>
+                    <div class="sync-direcao-grid" id="sync-scan-direcao-grid" role="radiogroup" aria-label="Modo de sincronização no celular">
+                      <button type="button" class="btn-sync-dir ativo" data-scan-dir="mesclar" aria-checked="true">
+                        <strong>🔄 Sincronizar Tudo (Recomendado)</strong>
+                        <span>Adiciona projetos/itens novos e atualiza os mais recentes nos dois lados</span>
+                      </button>
+                      <button type="button" class="btn-sync-dir" data-scan-dir="pc_para_celular" aria-checked="false">
+                        <strong>💻 → 📱 Receber do PC / Site</strong>
+                        <span>Atualiza este aparelho com os projetos e bibliotecas do QR Code</span>
+                      </button>
+                      <button type="button" class="btn-sync-dir" data-scan-dir="celular_para_pc" aria-checked="false">
+                        <strong>📱 → 💻 Enviar para PC / Site</strong>
+                        <span>Envia os projetos, bibliotecas e ajustes deste aparelho para o PC</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="sync-scanner-palco-wrap">
+                    <div class="sync-camera-box" id="sync-camera-box">
+                      <video id="sync-qr-video" playsinline muted autoplay></video>
+                      <div class="sync-camera-mira" id="sync-camera-mira" aria-hidden="true">
+                        <span class="sync-mira-linha"></span>
+                      </div>
+                      <div class="sync-camera-placeholder" id="sync-camera-placeholder">
+                        <span class="sync-cam-ico" aria-hidden="true">📷</span>
+                        <strong>Escanear QR Code do App Ubuntu (.deb) ou Site</strong>
+                        <p>Aponte a câmera para o QR Code exibido em <em>Configurações → Sincronizar</em> no computador ou site na mesma rede Wi-Fi.</p>
+                        <div class="sync-cam-acoes-placeholder">
+                          <button type="button" class="btn-cfg-primario" id="btn-sync-iniciar-camera">📷 Abrir Câmera e Escanear</button>
+                          <label class="btn-cfg-suave" for="input-sync-ler-imagem-qr">
+                            <span>🖼️ Ler Foto do QR</span>
+                            <input type="file" id="input-sync-ler-imagem-qr" accept="image/*" style="display: none" />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="sync-cam-barra-acoes" id="sync-cam-barra-acoes" style="display: none">
+                      <span class="sync-cam-dica">Centralize o QR Code no quadrado...</span>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <label class="btn-cfg-suave compacto" for="input-sync-ler-imagem-qr">🖼️ Foto</label>
+                        <button type="button" class="btn-cfg-suave compacto" id="btn-sync-parar-camera">✕ Parar Câmera</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sync-manual-url-row">
+                    <input
+                      type="url"
+                      id="input-sync-url-manual"
+                      class="input-cfg"
+                      placeholder="Ou cole o link do QR Code (ex.: http://192.168.0.10:41234/sync?token=...)"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                    <button type="button" class="btn-cfg-primario" id="btn-sync-conectar-manual">⚡ Sincronizar</button>
+                  </div>
+
+                  <div class="sync-scan-status" id="sync-scan-status" style="display: none" role="status" aria-live="polite"></div>
+
+                  <!-- Resumo detalhado pós-sincronização -->
+                  <div class="sync-resumo-card" id="sync-resumo-card" style="display: none">
+                    <strong id="sync-resumo-titulo">✅ Sincronização concluída!</strong>
+                    <p id="sync-resumo-sub">Projetos, fios, agulhas, amostras, lousa e preferências atualizados.</p>
+                    <div class="sync-resumo-pills" id="sync-resumo-pills"></div>
+                  </div>
+
+                  <div class="sync-atalhos-arquivo-rodape">
+                    <span>Sem rede Wi-Fi no momento? Use arquivo offline:</span>
+                    <div class="sync-mobile-acoes">
+                      <button type="button" class="btn-cfg-suave compacto" id="btn-sync-mob-exportar">📥 Exportar .json</button>
+                      <label class="btn-cfg-suave compacto" for="input-cfg-importar-tudo" id="btn-sync-mob-importar">
+                        <span>📤 Importar .json</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- ABA 2: EXIBIR QR CODE (SERVIDOR LOCAL WI-FI / APP .DEB / SITE) -->
                 <div id="sync-painel-pc" style="display: none">
                   <div class="sync-direcao-bloco">
-                    <span class="sync-rotulo">1. Direção da Sincronização</span>
+                    <span class="sync-rotulo">1. Modo padrão sugerido ao celular</span>
                     <div class="sync-direcao-grid" id="sync-direcao-grid" role="radiogroup" aria-label="Direção da sincronização">
+                      <button type="button" class="btn-sync-dir ativo" data-sync-dir="mesclar" aria-checked="true">
+                        <strong>🔄 Mesclar Tudo (Merge)</strong>
+                        <span>Atualiza projetos e bibliotecas mantendo o mais recente</span>
+                      </button>
                       <button type="button" class="btn-sync-dir" data-sync-dir="pc_para_celular" aria-checked="false">
-                        <strong>💻 → 📱 PC → Celular</strong>
-                        <span>Envia o .json do Ubuntu para o celular</span>
+                        <strong>💻 → 📱 Este Aparelho → Celular</strong>
+                        <span>Envia projetos, bibliotecas e ajustes para o celular</span>
                       </button>
                       <button type="button" class="btn-sync-dir" data-sync-dir="celular_para_pc" aria-checked="false">
-                        <strong>📱 → 💻 Celular → PC</strong>
-                        <span>Puxa o .json do celular para o Ubuntu</span>
-                      </button>
-                      <button type="button" class="btn-sync-dir ativo" data-sync-dir="mesclar" aria-checked="true">
-                        <strong>🔄 Mesclar (Merge)</strong>
-                        <span>Mantém a versão mais recente de cada item</span>
+                        <strong>📱 → 💻 Celular → Este Aparelho</strong>
+                        <span>Recebe os dados atualizados do celular</span>
                       </button>
                     </div>
                   </div>
@@ -6439,17 +6538,17 @@
                   <div class="sync-qr-grid" id="sync-qr-grid">
                     <div class="sync-qr-wrap">
                       <div class="sync-qr-box" id="sync-qr-box"></div>
-                      <small class="sync-qr-legenda">Aponte a câmera do celular (100% offline)</small>
+                      <small class="sync-qr-legenda" id="sync-qr-legenda-txt">Escaneie no app Ponto &amp; Trama do celular (📷 Escanear QR Code)</small>
                     </div>
                     <div class="sync-link-coluna">
-                      <span class="sync-rotulo">2. Ou acesse pelo navegador do celular</span>
-                      <p class="sync-instrucao-curta">Abra o link abaixo no celular conectado ao mesmo Wi-Fi — não precisa instalar nada extra:</p>
+                      <span class="sync-rotulo">2. Sincronização automática por QR Code</span>
+                      <p class="sync-instrucao-curta" id="sync-instrucao-curta-pc">No celular, abra o <strong>Ponto &amp; Trama → Configurações → Escanear QR Code</strong> (ou acesse o link abaixo pelo navegador na mesma rede Wi-Fi):</p>
                       <div class="sync-url-box">
                         <code id="sync-url-texto">—</code>
                         <button type="button" class="btn-cfg-suave" id="btn-sync-copiar-url">📋 Copiar</button>
                       </div>
                       <div class="sync-seguranca-nota">
-                        🔒 Token temporário de uso único (expira em 5 min). Um backup <code>backup_pre_sync.json</code> é salvo automaticamente antes de alterar dados.
+                        🔒 Sincroniza <strong>Projetos</strong> (com contadores, etapas, receitas, gráficos e lousa), <strong>Fios</strong>, <strong>Agulhas/Acessórios</strong>, <strong>Banco de Amostras</strong> e <strong>Preferências</strong> com backup automático pré-sync.
                       </div>
                     </div>
                   </div>
@@ -6458,42 +6557,40 @@
                   <div class="sync-diagnostico-box" id="sync-diagnostico-box" style="display: none">
                     <strong>⚠️ Demorando para conectar? Verifique a rede e o firewall:</strong>
                     <ul>
-                      <li>Confirme que o PC e o celular estão na <strong>mesma rede Wi-Fi</strong> (desative dados móveis/4G/5G).</li>
+                      <li>Confirme que ambos os aparelhos estão na <strong>mesma rede Wi-Fi</strong> (desative dados móveis 4G/5G durante o sync).</li>
                       <li>Se o firewall do Ubuntu (UFW) estiver ativo, libere temporariamente a porta:
                         <code id="sync-cmd-ufw">sudo ufw allow 0/tcp</code>
                         <button type="button" class="btn-sync-mini-copiar" id="btn-sync-copiar-ufw">Copiar</button>
                       </li>
                     </ul>
                   </div>
-                </div>
 
-                <!-- MODO CELULAR / WEB SEM BACKEND PYTHON -->
-                <div id="sync-painel-mobile" style="display: none">
-                  <div class="sync-mobile-guia">
-                    <p class="texto-modal-cfg">
-                      Para sincronizar com o seu <strong>PC Ubuntu via Wi-Fi</strong>:
-                    </p>
-                    <ol class="sync-passos-mobile">
-                      <li>No Ponto &amp; Trama do <strong>Ubuntu</strong>, abra <em>Configurações → Sincronizar via Wi-Fi</em>.</li>
-                      <li>Escaneie o <strong>QR Code</strong> com a câmera do celular (ou digite o link no navegador).</li>
-                      <li>Use os atalhos abaixo para gerar seu backup antes de enviar ou importar o arquivo baixado do PC:</li>
-                    </ol>
-                    <div class="sync-mobile-acoes">
-                      <button type="button" class="btn-cfg-primario" id="btn-sync-mob-exportar">📥 Exportar .json deste Aparelho</button>
-                      <label class="btn-cfg-suave" for="input-cfg-importar-tudo" id="btn-sync-mob-importar">
-                        <span>📤 Importar .json do PC</span>
-                      </label>
+                  <!-- MODO SITE ESTÁTICO PURO / QR DIRETO COMPACTO (QUANDO SEM SERVIDOR PYTHON) -->
+                  <div id="sync-painel-mobile" style="display: none">
+                    <div class="sync-mobile-guia">
+                      <p class="texto-modal-cfg" id="sync-guia-estatico-txt">
+                        Você está em um ambiente sem servidor LAN ativo (ex.: site estático ou celular). Para sincronizar via Wi-Fi com QR Code:
+                      </p>
+                      <ol class="sync-passos-mobile">
+                        <li>Se quiser conectar ao <strong>App Ubuntu (<code>.deb</code>)</strong> ou ao <strong>Site local</strong> no PC, abra esta janela lá e toque na aba <strong>📷 Escanear QR Code</strong> aqui para sincronizar tudo em 1 toque.</li>
+                        <li>Se este pacote for leve, você também pode gerar um <strong>QR Code Direto Offline</strong> abaixo para outro aparelho escanear, ou transferir via arquivo <code>.json</code>:</li>
+                      </ol>
+                      <div class="sync-qr-direto-area" id="sync-qr-direto-area" style="display: none">
+                        <div class="sync-qr-box" id="sync-qr-direto-box"></div>
+                        <small class="sync-qr-legenda" id="sync-qr-direto-info">Escaneie este QR Code no outro aparelho</small>
+                      </div>
+                      <div class="sync-mobile-acoes">
+                        <button type="button" class="btn-cfg-primario" id="btn-sync-ir-escanear">📷 Escanear QR Code do PC / Site</button>
+                        <button type="button" class="btn-cfg-suave" id="btn-sync-gerar-qr-direto">🔳 Gerar QR Direto Offline</button>
+                      </div>
                     </div>
-                    <p class="dica-modal-cfg">
-                      🔒 Antes de importar qualquer arquivo neste aparelho, o sistema valida a estrutura do JSON e salva uma cópia pré-sync automática para permitir desfazer (Rollback).
-                    </p>
                   </div>
                 </div>
               </div>
 
               <div class="modal-cfg-rodape">
                 <button type="button" class="btn-cfg-suave" id="btn-sync-renovar" style="display: none">🔄 Novo QR Code</button>
-                <button type="button" class="btn-cfg-primario" id="btn-sync-encerrar">Encerrar e Fechar</button>
+                <button type="button" class="btn-cfg-primario" id="btn-sync-encerrar">Fechar</button>
               </div>
             </div>
           </div>

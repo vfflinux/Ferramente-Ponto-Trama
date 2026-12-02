@@ -164,6 +164,7 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
         d["amostra"] = extras.get("amostra") if isinstance(extras.get("amostra"), dict) else {}
         d["precificacao"] = extras.get("precificacao") if isinstance(extras.get("precificacao"), dict) else {}
         d["grafico"] = extras.get("grafico") if isinstance(extras.get("grafico"), dict) else {}
+        d["lousa"] = extras.get("lousa") if isinstance(extras.get("lousa"), dict) else {}
     return d
 
 
@@ -183,21 +184,89 @@ def exportar_todas_colecoes() -> dict:
 
 
 def substituir_todas_colecoes(dados: dict) -> dict:
-    """Substitui atomicamente todas as coleções no SQLite mantendo integridade de FKs."""
+    """Substitui atomicamente todas as coleções no SQLite remapeando IDs de FKs (agulha/amostra/fios)."""
     resumo = {"fios": 0, "itens_biblioteca": 0, "banco_amostras": 0, "projetos": 0}
+    mapa_fios: dict[int, int] = {}
+    mapa_bib: dict[int, int] = {}
+    mapa_amostras: dict[int, int] = {}
+
     with conectar_banco() as conn:
         conn.execute("DELETE FROM projetos")
         conn.execute("DELETE FROM banco_amostras")
         conn.execute("DELETE FROM itens_biblioteca")
         conn.execute("DELETE FROM fios")
-        for col in ("fios", "itens_biblioteca", "banco_amostras", "projetos"):
+
+        for col in ("fios", "itens_biblioteca", "banco_amostras"):
             itens = dados.get(col) if isinstance(dados.get(col), list) else []
             for item in itens:
                 if isinstance(item, dict):
+                    old_id = item.get("id")
                     copia = dict(item)
                     copia.pop("id", None)
-                    inserir_ou_atualizar(conn, col, copia, None)
+                    salvo = inserir_ou_atualizar(conn, col, copia, None)
+                    novo_id = salvo.get("id")
+                    if old_id not in ("", None) and novo_id not in ("", None):
+                        try:
+                            oid = int(old_id)
+                            nid = int(novo_id)
+                            if col == "fios":
+                                mapa_fios[oid] = nid
+                            elif col == "itens_biblioteca":
+                                mapa_bib[oid] = nid
+                            elif col == "banco_amostras":
+                                mapa_amostras[oid] = nid
+                        except (TypeError, ValueError):
+                            pass
                     resumo[col] += 1
+
+        projetos = dados.get("projetos") if isinstance(dados.get("projetos"), list) else []
+        for item in projetos:
+            if not isinstance(item, dict):
+                continue
+            copia = dict(item)
+            copia.pop("id", None)
+            if copia.get("agulha_id") not in ("", None):
+                try:
+                    aid = int(copia["agulha_id"])
+                    copia["agulha_id"] = mapa_bib.get(aid, aid)
+                except (TypeError, ValueError):
+                    pass
+            if copia.get("amostra_id") not in ("", None):
+                try:
+                    amid = int(copia["amostra_id"])
+                    copia["amostra_id"] = mapa_amostras.get(amid, amid)
+                except (TypeError, ValueError):
+                    pass
+            mat = copia.get("materiais")
+            if isinstance(mat, dict):
+                mat_copia = dict(mat)
+                if mat_copia.get("agulha_id") not in ("", None):
+                    try:
+                        maid = int(mat_copia["agulha_id"])
+                        mat_copia["agulha_id"] = mapa_bib.get(maid, maid)
+                    except (TypeError, ValueError):
+                        pass
+                fios_mat = mat_copia.get("fios")
+                if isinstance(fios_mat, list):
+                    novos_fios = []
+                    for f in fios_mat:
+                        if isinstance(f, dict):
+                            fc = dict(f)
+                            for k_fio in ("fio_id", "id"):
+                                if fc.get(k_fio) not in ("", None):
+                                    try:
+                                        fid = int(fc[k_fio])
+                                        if fid in mapa_fios:
+                                            fc[k_fio] = mapa_fios[fid]
+                                    except (TypeError, ValueError):
+                                        pass
+                            novos_fios.append(fc)
+                    mat_copia["fios"] = novos_fios
+                copia["materiais"] = mat_copia
+
+            inserir_ou_atualizar(conn, "projetos", copia, None)
+            resumo["projetos"] += 1
+
         conn.commit()
     return resumo
 
@@ -332,6 +401,7 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             "amostra": dados.get("amostra") if isinstance(dados.get("amostra"), dict) else {},
             "precificacao": dados.get("precificacao") if isinstance(dados.get("precificacao"), dict) else {},
             "grafico": dados.get("grafico") if isinstance(dados.get("grafico"), dict) else {},
+            "lousa": dados.get("lousa") if isinstance(dados.get("lousa"), dict) else {},
         }
 
         prazo = str(dados.get("prazo_estimado") or dados.get("data_entrega") or "").strip()
@@ -553,8 +623,34 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
             if path_limpo == "/api/sync/iniciar":
                 direcao = corpo.get("direcao", "mesclar") if isinstance(corpo, dict) else "mesclar"
                 prefs_pc = corpo.get("preferencias") if isinstance(corpo, dict) else None
-                status_sync = SYNC_MANAGER.iniciar(direcao=str(direcao), preferencias_pc=prefs_pc)
+                extras_pc = corpo.get("extras") if isinstance(corpo, dict) else None
+                pacote_cliente = corpo.get("pacote_cliente") if isinstance(corpo, dict) else None
+                origem_sessao = corpo.get("origem_sessao", "sqlite") if isinstance(corpo, dict) else "sqlite"
+                status_sync = SYNC_MANAGER.iniciar(
+                    direcao=str(direcao),
+                    preferencias_pc=prefs_pc,
+                    extras_pc=extras_pc,
+                    pacote_cliente=pacote_cliente,
+                    origem_sessao=str(origem_sessao or "sqlite"),
+                )
                 self.enviar_json(status_sync)
+                return
+
+            if path_limpo == "/api/sync/substituir":
+                if not isinstance(corpo, dict):
+                    self.enviar_json({"erro": "JSON inválido"}, HTTPStatus.BAD_REQUEST)
+                    return
+                dados_novos = corpo.get("dados") if isinstance(corpo.get("dados"), dict) else corpo
+                resumo_sub = substituir_todas_colecoes(dados_novos)
+                with conectar_banco() as conn:
+                    self.enviar_json({
+                        "ok": True,
+                        "resumo": resumo_sub,
+                        "fios": listar_colecao(conn, "fios"),
+                        "itens_biblioteca": listar_colecao(conn, "itens_biblioteca"),
+                        "banco_amostras": listar_colecao(conn, "banco_amostras"),
+                        "projetos": listar_colecao(conn, "projetos"),
+                    })
                 return
 
             if path_limpo == "/api/sync/direcao":

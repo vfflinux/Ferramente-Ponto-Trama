@@ -120,6 +120,7 @@ class PontoTramaDesktopApp:
         self._configurar_webview()
         self.webview.connect("print", self._ao_imprimir)
         self.webview.connect("run-file-chooser", self._ao_escolher_arquivo)
+        self.webview.connect("permission-request", self._ao_pedir_permissao)
 
         self.window.add(self.webview)
         self.window.connect("destroy", self._ao_fechar)
@@ -175,6 +176,8 @@ class PontoTramaDesktopApp:
             ("set_enable_accelerated_2d_canvas", True),
             ("set_enable_webgl", True),
             ("set_enable_page_cache", True),
+            ("set_enable_media_stream", True),
+            ("set_enable_mediasource", True),
         ):
             try:
                 fn = getattr(settings, attr, None)
@@ -195,6 +198,17 @@ class PontoTramaDesktopApp:
     def _ao_imprimir(self, _webview: WebKit2.WebView, print_operation: WebKit2.PrintOperation) -> bool:
         print_operation.run_dialog(self.window)
         return True
+
+    def _ao_pedir_permissao(self, _webview: WebKit2.WebView, request: WebKit2.PermissionRequest) -> bool:
+        """Permite uso local de câmera (UserMediaPermissionRequest) para escanear QR Code de sincronização."""
+        try:
+            if isinstance(request, WebKit2.UserMediaPermissionRequest):
+                if getattr(request, "get_is_for_video_device", lambda: True)():
+                    request.allow()
+                    return True
+        except Exception:
+            pass
+        return False
 
     def _ao_escolher_arquivo(self, _webview: WebKit2.WebView, request: WebKit2.FileChooserRequest) -> bool:
         dialog = Gtk.FileChooserDialog(

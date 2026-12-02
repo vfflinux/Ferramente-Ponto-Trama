@@ -19,7 +19,7 @@ FRONTEND = ROOT / "frontend"
 
 
 def verificar_python() -> None:
-    for rel in ("backend/server.py", "desktop/app.py", "desktop/instalador-gui.py"):
+    for rel in ("backend/server.py", "backend/sync_wifi.py", "desktop/app.py", "desktop/instalador-gui.py"):
         p = ROOT / rel
         if p.exists():
             py_compile.compile(str(p), doraise=True)
@@ -51,8 +51,10 @@ def verificar_modulos() -> None:
         "frontend/src/core/historico-acoes.js": ["HistoricoAcoes", "gerarFichaOrcamentoPDF", "alternarMiniJanelaTopo", "abrirModalSnapshots"],
         "frontend/src/modules/contador-carreiras.js": ["calcularTextoRitmoETA", "btn-contador-mini-topo"],
         "frontend/src/modules/leitor-receitas.js": ["abrirModalConferenciaEstoque", "btn-conferir-estoque-receita"],
-        "frontend/src/modules/home.js": ["home-bancada-receita-preview", "btn-home-hero-ficha-pdf"],
+        "frontend/src/modules/home.js": ["home-bancada-receita-preview", "btn-home-hero-ficha-pdf", "btn-home-sync-qr"],
         "frontend/src/modules/gerenciador-projetos.js": ["btn-ws-ficha-pdf", "salvarSnapshotAutomatico"],
+        "frontend/src/core/qr-sync.js": ["QRSyncPT", "gerarQrSvg", "lerQrDeFonte", "requisitarHttpLan", "interpretarLinkOuQrSync"],
+        "frontend/src/modules/configuracoes.js": ["abrirModalSyncWifi", "processarQrCodeLido", "iniciarCameraScanner", "coletarExtrasFerramentasLocais"],
     }
     for rel, tokens in obrigatorios.items():
         p = ROOT / rel

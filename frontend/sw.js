@@ -6,7 +6,7 @@
 // imediatamente quando online/local e funcionar 100% offline sem rede.
 // ==========================================================================
 
-const CACHE_NOME = "ponto-e-trama-offline-v56";
+const CACHE_NOME = "ponto-e-trama-offline-v57";
 
 const RECURSOS_ESSENCIAIS = [
   "./",
@@ -37,6 +37,7 @@ const RECURSOS_ESSENCIAIS = [
   "./styles/base/mobile.css",
   "./styles/base/temas.css",
   "./src/core/database.js",
+  "./src/core/qr-sync.js",
   "./src/core/projeto-contexto.js",
   "./src/core/animations.js",
   "./src/core/historico-acoes.js",

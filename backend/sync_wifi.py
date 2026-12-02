@@ -472,7 +472,7 @@ def validar_pacote_json(pacote: Any) -> tuple[bool, str, dict | None]:
     if not isinstance(pacote, dict):
         return False, "O arquivo não contém um objeto JSON válido.", None
 
-    # Aceita pacote completo ({ app, versao, preferencias, dados }) ou objeto direto de coleções
+    # Aceita pacote completo ({ app, versao, preferencias, extras, dados }) ou objeto direto de coleções
     eh_envelope = "dados" in pacote
     if eh_envelope:
         if not isinstance(pacote.get("dados"), dict):
@@ -484,12 +484,16 @@ def validar_pacote_json(pacote: Any) -> tuple[bool, str, dict | None]:
         prefs = pacote.get("preferencias")
         if prefs is not None and not isinstance(prefs, dict):
             return False, "Campo 'preferencias' está corrompido.", None
+        extras = pacote.get("extras")
+        if extras is not None and not isinstance(extras, dict):
+            extras = None
     else:
         dados = pacote
         prefs = pacote.get("preferencias") if isinstance(pacote.get("preferencias"), dict) else None
+        extras = pacote.get("extras") if isinstance(pacote.get("extras"), dict) else None
 
     tem_alguma_colecao = any(col in dados for col in COLECOES_SYNC)
-    if not tem_alguma_colecao and prefs is None:
+    if not tem_alguma_colecao and prefs is None and extras is None:
         return False, "Arquivo JSON não pertence ao formato do Ponto & Trama (nenhuma coleção reconhecida).", None
 
     dados_norm: dict[str, list[dict]] = {}
@@ -512,7 +516,7 @@ def validar_pacote_json(pacote: Any) -> tuple[bool, str, dict | None]:
                 for campo_lista in ("contadores", "etapas", "galeria"):
                     if campo_lista in item and item[campo_lista] is not None and not isinstance(item[campo_lista], list):
                         return False, f"Projeto '{nome}' possui '{campo_lista}' em formato inválido.", None
-                for campo_dict in ("receita", "materiais", "amostra", "precificacao"):
+                for campo_dict in ("receita", "materiais", "amostra", "precificacao", "grafico", "lousa"):
                     if campo_dict in item and item[campo_dict] is not None and not isinstance(item[campo_dict], dict):
                         return False, f"Projeto '{nome}' possui '{campo_dict}' em formato inválido.", None
                 if isinstance(item.get("contadores"), list):
@@ -563,6 +567,7 @@ def validar_pacote_json(pacote: Any) -> tuple[bool, str, dict | None]:
         "versao": str(pacote.get("versao") or "1.0.0"),
         "exportado_em": str(pacote.get("exportado_em") or datetime.now(timezone.utc).isoformat()),
         "preferencias": prefs,
+        "extras": extras,
         "dados": dados_norm,
     }
 
@@ -615,79 +620,250 @@ def _mesclar_contadores_projeto(local_p: dict, remoto_p: dict, ts_local: float, 
     return resultado
 
 
+def _mesclar_etapas_projeto(local_p: dict, remoto_p: dict, ts_local: float, ts_remoto: float) -> list[dict]:
+    """Mescla checklist de etapas preservando etapas extras e priorizando status mais recente."""
+    e_loc = local_p.get("etapas") if isinstance(local_p.get("etapas"), list) else []
+    e_rem = remoto_p.get("etapas") if isinstance(remoto_p.get("etapas"), list) else []
+    if not e_loc:
+        return [dict(e) for e in e_rem if isinstance(e, dict)]
+    if not e_rem:
+        return [dict(e) for e in e_loc if isinstance(e, dict)]
+
+    prim, sec = (e_rem, e_loc) if ts_remoto >= ts_local else (e_loc, e_rem)
+    resultado = [dict(e) for e in prim if isinstance(e, dict)]
+    titulos = {str(e.get("titulo") or e.get("id") or "").strip().lower() for e in resultado}
+    for e in sec:
+        if not isinstance(e, dict):
+            continue
+        t = str(e.get("titulo") or e.get("id") or "").strip().lower()
+        if t and t not in titulos:
+            resultado.append(dict(e))
+            titulos.add(t)
+    return resultado
+
+
+def _mesclar_galeria_projeto(local_p: dict, remoto_p: dict) -> list[dict]:
+    """Une fotos da galeria de progresso sem duplicar imagens."""
+    g_loc = local_p.get("galeria") if isinstance(local_p.get("galeria"), list) else []
+    g_rem = remoto_p.get("galeria") if isinstance(remoto_p.get("galeria"), list) else []
+    if not g_loc:
+        return [dict(g) for g in g_rem if isinstance(g, dict)]
+    if not g_rem:
+        return [dict(g) for g in g_loc if isinstance(g, dict)]
+
+    resultado: list[dict] = []
+    chaves: set[str] = set()
+    for g in (*g_loc, *g_rem):
+        if not isinstance(g, dict):
+            continue
+        url = str(g.get("url") or g.get("src") or g.get("dataUrl") or "")
+        assinatura = str(g.get("id") or "") or (url[:96] + f"|{len(url)}")
+        if assinatura not in chaves:
+            chaves.add(assinatura)
+            resultado.append(dict(g))
+    return resultado
+
+
+def _enriquecer_projeto_mesclado(vencedor: dict, outro: dict, ts_loc: float, ts_rem: float, local_p: dict, remoto_p: dict) -> dict:
+    """Preserva contadores, etapas, galeria, lousa, gráfico, receita e tempo tecido ao mesclar projeto."""
+    proj = dict(vencedor)
+    proj["contadores"] = _mesclar_contadores_projeto(local_p, remoto_p, ts_loc, ts_rem)
+    proj["etapas"] = _mesclar_etapas_projeto(local_p, remoto_p, ts_loc, ts_rem)
+    proj["galeria"] = _mesclar_galeria_projeto(local_p, remoto_p)
+    t_loc = int(local_p.get("tempo_gasto_seg") or 0)
+    t_rem = int(remoto_p.get("tempo_gasto_seg") or 0)
+    proj["tempo_gasto_seg"] = max(int(proj.get("tempo_gasto_seg") or 0), t_loc, t_rem)
+
+    # Se algum sub-dicionário (lousa, grafico, receita, amostra, precificacao) estiver vazio no vencedor mas existir no outro, preserva
+    for sub in ("lousa", "grafico", "amostra", "precificacao"):
+        v_sub = proj.get(sub)
+        o_sub = outro.get(sub)
+        if (not isinstance(v_sub, dict) or not v_sub) and isinstance(o_sub, dict) and o_sub:
+            proj[sub] = dict(o_sub)
+    rec_v = proj.get("receita") if isinstance(proj.get("receita"), dict) else {}
+    rec_o = outro.get("receita") if isinstance(outro.get("receita"), dict) else {}
+    if not (rec_v.get("texto") or rec_v.get("arquivo_url")) and (rec_o.get("texto") or rec_o.get("arquivo_url")):
+        proj["receita"] = dict(rec_o)
+    if not proj.get("foto_capa") and outro.get("foto_capa"):
+        proj["foto_capa"] = outro["foto_capa"]
+    return proj
+
+
+def _mesclar_extras(extras_loc: dict | None, extras_rem: dict | None, rem_mais_recente: bool) -> dict | None:
+    """Mescla dados avulsos das ferramentas (contadores, receita, amostras da calculadora, pontos custom, lousa, gráficos)."""
+    el = extras_loc if isinstance(extras_loc, dict) else {}
+    er = extras_rem if isinstance(extras_rem, dict) else {}
+    if not el and not er:
+        return None
+
+    prim, sec = (er, el) if rem_mais_recente else (el, er)
+    out: dict[str, Any] = {}
+
+    # União inteligente de listas de itens customizados (pontos custom e amostras salvas da calculadora)
+    for chave_lista, campo_id in (("pontos_custom_amostra", "nome"), ("amostras_salvas_calc", "nome")):
+        l1 = prim.get(chave_lista) if isinstance(prim.get(chave_lista), list) else []
+        l2 = sec.get(chave_lista) if isinstance(sec.get(chave_lista), list) else []
+        vistos: set[str] = set()
+        unidos: list[dict] = []
+        for it in (*l1, *l2):
+            if not isinstance(it, dict):
+                continue
+            k = str(it.get("id") or it.get(campo_id) or "").strip().lower()
+            if k and k not in vistos:
+                vistos.add(k)
+                unidos.append(dict(it))
+        if unidos:
+            out[chave_lista] = unidos
+
+    # Estado avulso das ferramentas: prioriza o pacote mais recente se tiver conteúdo real, senão mantém o outro
+    for chave_estado in ("contadores_avulsos", "receita_avulsa", "lousa_avulsa", "editor_graficos_autosave", "simbolos_croche", "projeto_ativo_nome"):
+        v1 = prim.get(chave_estado)
+        v2 = sec.get(chave_estado)
+        escolhido = v1 if v1 not in (None, "", [], {}) else v2
+        if escolhido not in (None, "", [], {}):
+            out[chave_estado] = escolhido
+
+    return out or None
+
+
 def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
     """
     RF03 (Merge): Compara datas de modificação (updatedAt / atualizado_em) de cada
-    projeto/contador/fio/item/amostra e mantém sempre a versão mais recente.
+    projeto/contador/fio/item/amostra e mantém sempre a versão mais recente,
+    recalculando referências de FKs (agulha_id, amostra_id, fios) para manter vínculos íntegros.
     Retorna (pacote_mesclado, estatisticas).
     """
     dados_loc = local_pkg.get("dados") or {}
     dados_rem = remoto_pkg.get("dados") or {}
     dados_out: dict[str, list[dict]] = {}
-    stats = {
+    por_colecao: dict[str, dict[str, int]] = {}
+    stats: dict[str, Any] = {
         "mantidos_pc": 0,
         "atualizados_do_celular": 0,
         "adicionados_do_celular": 0,
         "total_final": 0,
     }
 
+    # Mapas de ID antigo (loc/rem) -> novo ID sequencial limpo para remapear FKs de projetos
+    map_id_loc: dict[str, dict[int, int]] = {"fios": {}, "itens_biblioteca": {}, "banco_amostras": {}}
+    map_id_rem: dict[str, dict[int, int]] = {"fios": {}, "itens_biblioteca": {}, "banco_amostras": {}}
+
     for col in COLECOES_SYNC:
-        mapa: dict[str, tuple[dict, float]] = {}
+        mapa: dict[str, tuple[dict, float, int | None, int | None]] = {}
         ordem: list[str] = []
+        c_adicionados = 0
+        c_atualizados = 0
+        c_mantidos = 0
 
         for item in dados_loc.get(col) or []:
             if not isinstance(item, dict):
                 continue
             chave = _chave_natural_item(col, item)
             ts = extrair_timestamp_ms(item)
+            id_loc = item.get("id") if isinstance(item.get("id"), int) else None
             if chave not in mapa:
                 ordem.append(chave)
-                mapa[chave] = (dict(item), ts)
+                mapa[chave] = (dict(item), ts, id_loc, None)
             elif ts >= mapa[chave][1]:
-                mapa[chave] = (dict(item), ts)
+                mapa[chave] = (dict(item), ts, id_loc, mapa[chave][3])
 
         for item in dados_rem.get(col) or []:
             if not isinstance(item, dict):
                 continue
             chave = _chave_natural_item(col, item)
             ts_rem = extrair_timestamp_ms(item)
+            id_rem = item.get("id") if isinstance(item.get("id"), int) else None
             if chave not in mapa:
                 ordem.append(chave)
-                mapa[chave] = (dict(item), ts_rem)
+                mapa[chave] = (dict(item), ts_rem, None, id_rem)
                 stats["adicionados_do_celular"] += 1
+                c_adicionados += 1
             else:
-                item_loc, ts_loc = mapa[chave]
+                item_loc, ts_loc, old_loc_id, _ = mapa[chave]
                 if ts_rem > ts_loc:
                     vencedor = dict(item)
                     if col == "projetos":
-                        vencedor["contadores"] = _mesclar_contadores_projeto(item_loc, item, ts_loc, ts_rem)
-                    mapa[chave] = (vencedor, ts_rem)
+                        vencedor = _enriquecer_projeto_mesclado(vencedor, item_loc, ts_loc, ts_rem, item_loc, item)
+                    vencedor["_origem_vencedor"] = "rem"
+                    mapa[chave] = (vencedor, ts_rem, old_loc_id, id_rem)
                     stats["atualizados_do_celular"] += 1
+                    c_atualizados += 1
                 else:
+                    vencedor_loc = dict(item_loc)
                     if col == "projetos":
-                        item_loc = dict(item_loc)
-                        item_loc["contadores"] = _mesclar_contadores_projeto(item_loc, item, ts_loc, ts_rem)
-                        mapa[chave] = (item_loc, ts_loc)
+                        vencedor_loc = _enriquecer_projeto_mesclado(vencedor_loc, item, ts_loc, ts_rem, item_loc, item)
+                    vencedor_loc["_origem_vencedor"] = "loc"
+                    mapa[chave] = (vencedor_loc, ts_loc, old_loc_id, id_rem)
                     stats["mantidos_pc"] += 1
+                    c_mantidos += 1
 
-        dados_out[col] = [mapa[k][0] for k in ordem]
-        stats["total_final"] += len(dados_out[col])
+        lista_col: list[dict] = []
+        for idx_novo, k in enumerate(ordem, start=1):
+            reg, _, lid, rid = mapa[k]
+            reg_limpo = dict(reg)
+            origem_venc = reg_limpo.pop("_origem_vencedor", "rem" if (lid is None and rid is not None) else "loc")
+            reg_limpo["id"] = idx_novo
+            if col in map_id_loc:
+                if lid is not None:
+                    map_id_loc[col][lid] = idx_novo
+                if rid is not None:
+                    map_id_rem[col][rid] = idx_novo
+            elif col == "projetos":
+                mapa_bib = map_id_rem["itens_biblioteca"] if origem_venc == "rem" else map_id_loc["itens_biblioteca"]
+                mapa_am = map_id_rem["banco_amostras"] if origem_venc == "rem" else map_id_loc["banco_amostras"]
+                mapa_fi = map_id_rem["fios"] if origem_venc == "rem" else map_id_loc["fios"]
+                if isinstance(reg_limpo.get("agulha_id"), int):
+                    reg_limpo["agulha_id"] = mapa_bib.get(reg_limpo["agulha_id"], reg_limpo["agulha_id"])
+                if isinstance(reg_limpo.get("amostra_id"), int):
+                    reg_limpo["amostra_id"] = mapa_am.get(reg_limpo["amostra_id"], reg_limpo["amostra_id"])
+                if isinstance(reg_limpo.get("materiais"), dict):
+                    mat = dict(reg_limpo["materiais"])
+                    if isinstance(mat.get("agulha_id"), int):
+                        mat["agulha_id"] = mapa_bib.get(mat["agulha_id"], mat["agulha_id"])
+                    if isinstance(mat.get("fios"), list):
+                        fios_novos = []
+                        for f in mat["fios"]:
+                            if isinstance(f, dict):
+                                fc = dict(f)
+                                for kf in ("fio_id", "id"):
+                                    if isinstance(fc.get(kf), int) and fc[kf] in mapa_fi:
+                                        fc[kf] = mapa_fi[fc[kf]]
+                                fios_novos.append(fc)
+                        mat["fios"] = fios_novos
+                    reg_limpo["materiais"] = mat
 
-    # Preferências: usa o pacote com exportado_em mais recente como prioridade
+            lista_col.append(reg_limpo)
+
+        dados_out[col] = lista_col
+        stats["total_final"] += len(lista_col)
+        por_colecao[col] = {
+            "novos": c_adicionados,
+            "atualizados": c_atualizados,
+            "mantidos": c_mantidos,
+            "total": len(lista_col),
+        }
+
+    stats["por_colecao"] = por_colecao
+
+    # Preferências e extras: usa o pacote com exportado_em mais recente como prioridade
     ts_pkg_loc = extrair_timestamp_ms({"updatedAt": local_pkg.get("exportado_em")})
     ts_pkg_rem = extrair_timestamp_ms({"updatedAt": remoto_pkg.get("exportado_em")})
+    rem_mais_recente = ts_pkg_rem >= ts_pkg_loc
     prefs_loc = local_pkg.get("preferencias") if isinstance(local_pkg.get("preferencias"), dict) else {}
     prefs_rem = remoto_pkg.get("preferencias") if isinstance(remoto_pkg.get("preferencias"), dict) else {}
-    if prefs_rem and ts_pkg_rem > ts_pkg_loc:
+    if prefs_rem and rem_mais_recente:
         prefs_final = {**prefs_loc, **prefs_rem}
     else:
         prefs_final = {**prefs_rem, **prefs_loc} if (prefs_loc or prefs_rem) else None
+
+    extras_final = _mesclar_extras(local_pkg.get("extras"), remoto_pkg.get("extras"), rem_mais_recente)
 
     pacote_mesclado = {
         "app": "Ponto & Trama",
         "versao": "1.0.0",
         "exportado_em": datetime.now(timezone.utc).isoformat(),
         "preferencias": prefs_final,
+        "extras": extras_final,
         "dados": dados_out,
     }
     return pacote_mesclado, stats
@@ -780,8 +956,13 @@ def _renderizar_pagina_mobile(token: str, direcao: str, resumo_pc: dict) -> byte
       <span class="pill-ok">✓ Conectado ao PC Ubuntu</span>
     </header>
 
+    <section class="card" style="border-color: rgba(61,214,140,0.45); background: rgba(15,43,82,0.72);">
+      <h2>⚡ Sincronização Direta no App</h2>
+      <p class="sub">Para sincronizar projetos, bibliotecas e preferências <strong>automaticamente em 1 toque</strong> sem baixar arquivos manuais, abra o app <strong>Ponto &amp; Trama</strong> no celular e toque em <strong>Configurações → Sincronizar via QR Code → Escanear QR Code</strong>.</p>
+    </section>
+
     <section class="card">
-      <h2>Dados disponíveis no PC</h2>
+      <h2>Dados disponíveis no PC / Site</h2>
       <div class="stats">
         <div class="stat"><span>📂 Projetos</span><strong>{tot_proj}</strong></div>
         <div class="stat"><span>🧶 Fios</span><strong>{tot_fios}</strong></div>
@@ -1006,14 +1187,33 @@ class GerenciadorSyncWifi:
         self._qr_svg = ""
         self._direcao = "mesclar"  # pc_para_celular | celular_para_pc | mesclar
         self._preferencias_pc: dict = {}
+        self._extras_pc: dict | None = None
+        self._pacote_cliente_web: dict | None = None
+        self._origem_sessao: str = "sqlite"  # sqlite | web_idb
         self._status = "inativo"  # inativo | aguardando | conectado | transferindo | concluido | erro | expirado
         self._mensagem = ""
         self._iniciado_em = 0.0
         self._expira_em = 0.0
         self._ultima_stats: dict = {}
         self._preferencias_recebidas: dict | None = None
+        self._extras_recebidos: dict | None = None
+        self._pacote_final_para_host: dict | None = None
 
-    def iniciar(self, direcao: str = "mesclar", preferencias_pc: dict | None = None) -> dict:
+    def _obter_dados_host(self) -> dict:
+        if self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict):
+            dados_w = self._pacote_cliente_web.get("dados")
+            if isinstance(dados_w, dict):
+                return dados_w
+        return self.exportar_fn()
+
+    def iniciar(
+        self,
+        direcao: str = "mesclar",
+        preferencias_pc: dict | None = None,
+        extras_pc: dict | None = None,
+        pacote_cliente: dict | None = None,
+        origem_sessao: str = "sqlite",
+    ) -> dict:
         with self._lock:
             self._encerrar_interno(resetar_status=False)
 
@@ -1031,11 +1231,26 @@ class GerenciadorSyncWifi:
                 def log_message(self, fmt: str, *args) -> None:
                     return
 
+                def _cors_headers(self) -> dict[str, str]:
+                    return {
+                        "Access-Control-Allow-Origin": "*",
+                        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                        "Access-Control-Allow-Headers": "Content-Type",
+                    }
+
+                def do_OPTIONS(self) -> None:
+                    self.send_response(HTTPStatus.NO_CONTENT)
+                    for k, v in self._cors_headers().items():
+                        self.send_header(k, v)
+                    self.end_headers()
+
                 def _enviar(self, corpo: bytes, content_type: str, status: int = HTTPStatus.OK, extra_headers: dict[str, str] | None = None) -> None:
                     self.send_response(status)
                     self.send_header("Content-Type", content_type)
                     self.send_header("Content-Length", str(len(corpo)))
                     self.send_header("Cache-Control", "no-store")
+                    for k, v in self._cors_headers().items():
+                        self.send_header(k, v)
                     if extra_headers:
                         for k, v in extra_headers.items():
                             self.send_header(k, v)
@@ -1057,16 +1272,33 @@ class GerenciadorSyncWifi:
                 def do_GET(self) -> None:
                     parsed = urlparse(self.path)
                     if not self._validar_token():
-                        self._enviar(
-                            b"<!doctype html><meta charset='utf-8'><body style='font-family:sans-serif;background:#0d1c42;color:#fcf1d0;padding:32px;text-align:center'><h2>Sessao expirada ou token invalido</h2><p>Gere um novo QR Code no Ponto &amp; Trama no PC.</p></body>",
-                            "text/html; charset=utf-8",
-                            status=HTTPStatus.UNAUTHORIZED,
-                        )
+                        if parsed.path.startswith("/sync/info") or parsed.path.startswith("/sync/download"):
+                            self._enviar_json({"ok": False, "erro": "Sessão expirada ou token inválido. Gere um novo QR Code."}, HTTPStatus.UNAUTHORIZED)
+                        else:
+                            self._enviar(
+                                b"<!doctype html><meta charset='utf-8'><body style='font-family:sans-serif;background:#0d1c42;color:#fcf1d0;padding:32px;text-align:center'><h2>Sessao expirada ou token invalido</h2><p>Gere um novo QR Code no Ponto &amp; Trama.</p></body>",
+                                "text/html; charset=utf-8",
+                                status=HTTPStatus.UNAUTHORIZED,
+                            )
+                        return
+
+                    if parsed.path == "/sync/info":
+                        gerenciador.registrar_conexao_celular()
+                        dados_host = gerenciador._obter_dados_host()
+                        resumo = {col: len(dados_host.get(col) or []) for col in COLECOES_SYNC}
+                        self._enviar_json({
+                            "ok": True,
+                            "app": "Ponto & Trama",
+                            "versao": "1.0.0",
+                            "direcao": gerenciador._direcao,
+                            "origem_sessao": gerenciador._origem_sessao,
+                            "resumo": resumo,
+                        })
                         return
 
                     if parsed.path in ("/", "/sync"):
                         gerenciador.registrar_conexao_celular()
-                        dados_pc = gerenciador.exportar_fn()
+                        dados_pc = gerenciador._obter_dados_host()
                         resumo = {col: len(dados_pc.get(col) or []) for col in COLECOES_SYNC}
                         pagina = _renderizar_pagina_mobile(gerenciador._token, gerenciador._direcao, resumo)
                         self._enviar(pagina, "text/html; charset=utf-8")
@@ -1080,7 +1312,7 @@ class GerenciadorSyncWifi:
                             "application/json; charset=utf-8",
                             extra_headers={"Content-Disposition": 'attachment; filename="ponto-e-trama-pc.json"'},
                         )
-                        gerenciador.concluir_e_agendar_fechamento("Backup enviado do PC para o celular com sucesso!")
+                        gerenciador.concluir_e_agendar_fechamento("Dados enviados para o celular com sucesso!")
                         return
 
                     self._enviar_json({"erro": "Rota não encontrada"}, HTTPStatus.NOT_FOUND)
@@ -1092,8 +1324,8 @@ class GerenciadorSyncWifi:
                         return
 
                     tamanho = int(self.headers.get("Content-Length", "0") or 0)
-                    if tamanho > 40 * 1024 * 1024:
-                        self._enviar_json({"ok": False, "erro": "Arquivo muito grande (máx. 40 MB)."}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                    if tamanho > 50 * 1024 * 1024:
+                        self._enviar_json({"ok": False, "erro": "Arquivo muito grande (máx. 50 MB)."}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
                         return
                     bruto = self.rfile.read(tamanho) if tamanho > 0 else b"{}"
 
@@ -1144,17 +1376,26 @@ class GerenciadorSyncWifi:
             self._url = url
             self._qr_svg = qr_svg
             self._direcao = direcao
+            self._origem_sessao = "web_idb" if origem_sessao == "web_idb" else "sqlite"
             self._preferencias_pc = dict(preferencias_pc) if isinstance(preferencias_pc, dict) else {}
+            self._extras_pc = dict(extras_pc) if isinstance(extras_pc, dict) else None
+            self._pacote_cliente_web = None
+            if isinstance(pacote_cliente, dict):
+                ok_cli, _, pkg_cli_norm = validar_pacote_json(pacote_cliente)
+                if ok_cli and pkg_cli_norm is not None:
+                    self._pacote_cliente_web = pkg_cli_norm
             self._status = "aguardando"
             self._mensagem = (
-                "Aguardando conexão do celular no Wi-Fi..."
+                "Escaneie o QR Code no app Ponto & Trama do celular para sincronizar..."
                 if tem_lan
-                else "Nenhuma rede Wi-Fi detectada (escutando apenas em 127.0.0.1). Conecte o PC ao Wi-Fi."
+                else "Nenhuma rede Wi-Fi detectada (escutando apenas em 127.0.0.1). Conecte o dispositivo ao Wi-Fi."
             )
             self._iniciado_em = agora
             self._expira_em = agora + self.TTL_SEGUNDOS
             self._ultima_stats = {}
             self._preferencias_recebidas = None
+            self._extras_recebidos = None
+            self._pacote_final_para_host = None
 
             self._timer_expirar = threading.Timer(self.TTL_SEGUNDOS, self._ao_expirar)
             self._timer_expirar.daemon = True
@@ -1183,24 +1424,35 @@ class GerenciadorSyncWifi:
         with self._lock:
             if self._status == "aguardando":
                 self._status = "conectado"
-                self._mensagem = "Celular conectado! Escolha ou confirme a ação no celular."
+                self._mensagem = "Celular conectado! Sincronizando na rede local..."
 
     def preparar_download_pc(self) -> dict:
         with self._lock:
             self._status = "transferindo"
-            self._mensagem = "Transferindo backup do PC para o celular..."
-            dados = self.exportar_fn()
+            self._mensagem = "Enviando projetos, bibliotecas e ajustes para o celular..."
+            dados = self._obter_dados_host()
+            prefs = (
+                self._pacote_cliente_web.get("preferencias")
+                if self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict) and self._pacote_cliente_web.get("preferencias")
+                else (self._preferencias_pc or None)
+            )
+            extras = (
+                self._pacote_cliente_web.get("extras")
+                if self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict) and self._pacote_cliente_web.get("extras")
+                else self._extras_pc
+            )
             return {
                 "app": "Ponto & Trama",
                 "versao": "1.0.0",
                 "exportado_em": datetime.now(timezone.utc).isoformat(),
-                "preferencias": self._preferencias_pc or None,
+                "preferencias": prefs,
+                "extras": extras,
                 "dados": dados,
             }
 
     def salvar_backup_pre_sync(self, origem_acao: str) -> Path:
         """RF06: Salva backup_pre_sync.json antes de qualquer sobrescrita no PC."""
-        dados_atuais = self.exportar_fn()
+        dados_atuais = self._obter_dados_host()
         pacote = {
             "app": "Ponto & Trama",
             "versao": "1.0.0",
@@ -1208,6 +1460,7 @@ class GerenciadorSyncWifi:
             "origem_acao": origem_acao,
             "criado_em": datetime.now(timezone.utc).isoformat(),
             "preferencias": self._preferencias_pc or None,
+            "extras": self._extras_pc,
             "dados": dados_atuais,
         }
         self.database_dir.mkdir(parents=True, exist_ok=True)
@@ -1217,7 +1470,7 @@ class GerenciadorSyncWifi:
     def processar_upload_celular(self, payload: Any, direcao_req: str) -> tuple[bool, str, dict]:
         with self._lock:
             self._status = "transferindo"
-            self._mensagem = "Validando schema e transferindo dados do celular..."
+            self._mensagem = "Validando e sincronizando projetos, bibliotecas e preferências..."
 
             ok, erro, pkg_remoto = validar_pacote_json(payload)
             if not ok or pkg_remoto is None:
@@ -1229,38 +1482,56 @@ class GerenciadorSyncWifi:
                 direcao_req = self._direcao if self._direcao in ("celular_para_pc", "mesclar") else "mesclar"
 
             # RF06: Backup automático antes de sobrescrever qualquer dado no PC
-            self.salvar_backup_pre_sync(direcao_req)
+            if self._origem_sessao == "sqlite":
+                self.salvar_backup_pre_sync(direcao_req)
 
             if direcao_req == "mesclar":
-                pkg_local = {
-                    "app": "Ponto & Trama",
-                    "versao": "1.0.0",
-                    "exportado_em": datetime.now(timezone.utc).isoformat(),
-                    "preferencias": self._preferencias_pc or None,
-                    "dados": self.exportar_fn(),
-                }
+                pkg_local = (
+                    self._pacote_cliente_web
+                    if (self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict))
+                    else {
+                        "app": "Ponto & Trama",
+                        "versao": "1.0.0",
+                        "exportado_em": datetime.now(timezone.utc).isoformat(),
+                        "preferencias": self._preferencias_pc or None,
+                        "extras": self._extras_pc,
+                        "dados": self.exportar_fn(),
+                    }
+                )
                 pkg_final, stats = mesclar_pacotes(pkg_local, pkg_remoto)
-                resumo_db = self.aplicar_fn(pkg_final["dados"])
+                if self._origem_sessao == "sqlite":
+                    resumo_db = self.aplicar_fn(pkg_final["dados"])
+                    self._pacote_final_para_host = None
+                else:
+                    resumo_db = {col: len(pkg_final["dados"].get(col) or []) for col in COLECOES_SYNC}
+                    self._pacote_final_para_host = pkg_final
                 self._preferencias_recebidas = pkg_final.get("preferencias")
+                self._extras_recebidos = pkg_final.get("extras")
                 self._ultima_stats = {**stats, **resumo_db}
                 resumo_txt = (
-                    f"{stats['adicionados_do_celular']} novo(s), "
+                    f"{stats['adicionados_do_celular']} adicionado(s), "
                     f"{stats['atualizados_do_celular']} atualizado(s), "
-                    f"{stats['mantidos_pc']} mantido(s) do PC"
+                    f"{stats['mantidos_pc']} mantido(s)"
                 )
-                return True, f"Merge concluído ({resumo_txt})!", {
+                return True, f"Sincronização completa ({resumo_txt})!", {
                     "resumo_texto": resumo_txt,
                     "stats": self._ultima_stats,
                     "pacote_mesclado": pkg_final,
                 }
 
             # celular_para_pc
-            resumo_db = self.aplicar_fn(pkg_remoto["dados"])
+            if self._origem_sessao == "sqlite":
+                resumo_db = self.aplicar_fn(pkg_remoto["dados"])
+                self._pacote_final_para_host = None
+            else:
+                resumo_db = {col: len(pkg_remoto["dados"].get(col) or []) for col in COLECOES_SYNC}
+                self._pacote_final_para_host = pkg_remoto
             self._preferencias_recebidas = pkg_remoto.get("preferencias")
+            self._extras_recebidos = pkg_remoto.get("extras")
             total = sum(resumo_db.values())
             self._ultima_stats = {"total_importado": total, **resumo_db}
-            return True, f"PC atualizado com {total} registro(s) do celular!", {
-                "resumo_texto": f"{total} registro(s) importado(s)",
+            return True, f"Sincronizado com {total} registro(s) do celular!", {
+                "resumo_texto": f"{total} registro(s) sincronizado(s)",
                 "stats": self._ultima_stats,
             }
 
@@ -1348,6 +1619,7 @@ class GerenciadorSyncWifi:
                 return True, "Sincronização desfeita! Dados restaurados para o estado anterior.", {
                     "resumo": resumo,
                     "preferencias": pkg.get("preferencias"),
+                    "extras": pkg.get("extras"),
                 }
             except Exception as exc:
                 return False, f"Erro ao restaurar rollback: {exc}", None
@@ -1367,10 +1639,13 @@ class GerenciadorSyncWifi:
                 "url": self._url,
                 "qr_svg": self._qr_svg if self._ativo else "",
                 "direcao": self._direcao,
+                "origem_sessao": self._origem_sessao,
                 "expira_em_seg": restante,
                 "segundos_esperando": segundos_esperando,
                 "mostrar_diagnostico_rede": (self._status == "aguardando" and segundos_esperando >= 10) or (self._ativo and not self._tem_lan),
                 "stats": self._ultima_stats,
                 "preferencias_recebidas": self._preferencias_recebidas if self._status == "concluido" else None,
+                "extras_recebidos": self._extras_recebidos if self._status == "concluido" else None,
+                "pacote_final_host": self._pacote_final_para_host if self._status == "concluido" else None,
                 "rollback": self.info_rollback(),
             }

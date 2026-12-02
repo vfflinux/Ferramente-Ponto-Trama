@@ -311,6 +311,24 @@ const BuscaGlobal = (() => {
         }
         break;
 
+      case "escanear-qr-sync":
+        irParaFerramenta("configuracoes");
+        setTimeout(() => {
+          if (typeof Configuracoes !== "undefined" && typeof Configuracoes.abrirModalSyncWifi === "function") {
+            Configuracoes.abrirModalSyncWifi("escanear");
+          }
+        }, 60);
+        break;
+
+      case "exibir-qr-sync":
+        irParaFerramenta("configuracoes");
+        setTimeout(() => {
+          if (typeof Configuracoes !== "undefined" && typeof Configuracoes.abrirModalSyncWifi === "function") {
+            Configuracoes.abrirModalSyncWifi("exibir");
+          }
+        }, 60);
+        break;
+
       case "mini-janela-topo":
         if (typeof HistoricoAcoes !== "undefined" && typeof HistoricoAcoes.alternarMiniJanelaTopo === "function") {
           HistoricoAcoes.alternarMiniJanelaTopo();
@@ -414,6 +432,26 @@ const BuscaGlobal = (() => {
         badge: "Atalho",
         palavras: "mini janela sempre no topo flutuante f10 contador compacto ubuntu",
         acaoMeta: { tipo: "comando", comando: "mini-janela-topo" }
+      },
+      {
+        chaveRecente: "cmd:escanear-qr-sync",
+        grupo: "acoes",
+        titulo: "Escanear QR Code e Sincronizar (Mobile ↔ App .deb / Site)",
+        subtitulo: "Abre a câmera para sincronizar projetos, bibliotecas, amostras e preferências",
+        icone: "📷",
+        badge: "Sync",
+        palavras: "escanear scannear qr code qrcode camera sincronizar mobile celular ubuntu deb site",
+        acaoMeta: { tipo: "comando", comando: "escanear-qr-sync" }
+      },
+      {
+        chaveRecente: "cmd:exibir-qr-sync",
+        grupo: "acoes",
+        titulo: "Exibir QR Code de Sincronização Wi-Fi",
+        subtitulo: "Gera QR Code local para conectar outro dispositivo na mesma rede Wi-Fi",
+        icone: "📶",
+        badge: "Sync",
+        palavras: "qr code qrcode wifi sincronizar exibir gerar pc ubuntu site",
+        acaoMeta: { tipo: "comando", comando: "exibir-qr-sync" }
       },
       {
         chaveRecente: "cmd:snapshots-backup",

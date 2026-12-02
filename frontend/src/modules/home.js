@@ -678,6 +678,14 @@ const Home = (() => {
     document.getElementById("btn-home-tela-toda")?.addEventListener("click", () => abrirContadorTelaToda(null));
     document.getElementById("btn-home-tabelas")?.addEventListener("click", () => irParaFerramenta("tabelas-conversao"));
     document.getElementById("btn-home-graficos")?.addEventListener("click", () => irParaFerramenta("editor-graficos"));
+    document.getElementById("btn-home-sync-qr")?.addEventListener("click", () => {
+      irParaFerramenta("configuracoes");
+      setTimeout(() => {
+        if (typeof Configuracoes !== "undefined" && typeof Configuracoes.abrirModalSyncWifi === "function") {
+          Configuracoes.abrirModalSyncWifi(null);
+        }
+      }, 60);
+    });
 
     document.getElementById("home-metrica-projetos")?.addEventListener("click", () => irParaFerramenta("projetos"));
     document.getElementById("home-metrica-fios")?.addEventListener("click", () => irParaFerramenta("fios"));

@@ -1,8 +1,10 @@
 package com.pontoetrama.app;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -15,6 +17,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -25,23 +28,29 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Ponto & Trama — Aplicativo Android 100% Local e Offline.
+ * Ponto & Trama — Aplicativo Android 100% Local e Privado.
  *
- * - ZERO permissão de internet (INTERNET não existe no AndroidManifest).
- * - ZERO servidor HTTP externo ou socket TCP.
- * - ZERO abertura de navegador / páginas web externas.
+ * - WebView bloqueia 100% de requisições externas (serve apenas assets locais).
+ * - Sincronização direta por QR Code no Wi-Fi local (ponte HTTP estrita somente para IPs LAN RFC1918).
+ * - Scanner de câmera integrado para leitura instantânea do QR Code do app Ubuntu (.deb) ou Site.
  * - Tratamento nativo de WindowInsets (Android 15 Edge-to-Edge, barras do sistema,
  *   câmera/notch e teclado virtual) para nunca sobrepor relógio ou botões do celular.
  */
@@ -49,15 +58,20 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_SAVE_FILE = 1002;
+    private static final int REQ_CAMERA_PERMISSION = 1003;
+    private static final int REQ_ZXING_SCANNER = 1004;
     private static final String HOST_LOCAL = "appassets.androidplatform.net";
     private static final String URL_INICIAL = "https://" + HOST_LOCAL + "/index.html";
 
     private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
+    private PermissionRequest pendingWebCameraRequest;
+    private boolean aguardandoPermissaoParaWeb = false;
     private String conteudoPendenteSalvar;
     private byte[] bytesPendentesSalvar;
     private final Map<String, byte[]> cacheAssets = new ConcurrentHashMap<>();
+    private final ExecutorService lanExecutor = Executors.newCachedThreadPool();
 
     @SuppressLint("SetJavaScriptEnabled")
     @SuppressWarnings("deprecation")
@@ -193,6 +207,35 @@ public class MainActivity extends Activity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (request == null || request.getOrigin() == null
+                        || !HOST_LOCAL.equalsIgnoreCase(request.getOrigin().getHost())) {
+                        if (request != null) request.deny();
+                        return;
+                    }
+                    boolean pedeVideo = false;
+                    for (String res : request.getResources()) {
+                        if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                            pedeVideo = true;
+                            break;
+                        }
+                    }
+                    if (!pedeVideo) {
+                        request.deny();
+                        return;
+                    }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    } else {
+                        pendingWebCameraRequest = request;
+                        aguardandoPermissaoParaWeb = true;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
+                    }
+                });
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) {
                     filePathCallback.onReceiveValue(null);
@@ -210,6 +253,42 @@ public class MainActivity extends Activity {
         });
 
         webView.loadUrl(URL_INICIAL);
+    }
+
+    private static boolean isHostLanPrivado(String host) {
+        if (host == null) return false;
+        String h = host.trim().toLowerCase();
+        if (h.isEmpty()) return false;
+        if ("localhost".equals(h) || "127.0.0.1".equals(h) || h.endsWith(".local") || h.endsWith(".lan")) {
+            return true;
+        }
+        String[] partes = h.split("\\.");
+        if (partes.length == 4) {
+            try {
+                int a = Integer.parseInt(partes[0]);
+                int b = Integer.parseInt(partes[1]);
+                int c = Integer.parseInt(partes[2]);
+                int d = Integer.parseInt(partes[3]);
+                if (a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d > 255) {
+                    return false;
+                }
+                if (a == 10 || a == 127) return true;
+                if (a == 192 && b == 168) return true;
+                if (a == 172 && b >= 16 && b <= 31) return true;
+                if (a == 100 && b >= 64 && b <= 127) return true;
+            } catch (NumberFormatException ignored) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private void emitirEventoJs(final String nomeFnGlobal, final String payloadJson) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String script = "if (typeof window." + nomeFnGlobal + " === 'function') { window." + nomeFnGlobal + "(" + payloadJson + "); }";
+            webView.evaluateJavascript(script, null);
+        });
     }
 
     @SuppressWarnings("deprecation")
@@ -302,6 +381,124 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public boolean temPermissaoCamera() {
+            return checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @JavascriptInterface
+        public void solicitarPermissaoCamera() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    emitirEventoJs("__aoPermissaoCameraNativa", "true");
+                } else {
+                    aguardandoPermissaoParaWeb = false;
+                    requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA_PERMISSION);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean abrirScannerExternoSeDisponivel() {
+            try {
+                Intent intent = new Intent("com.google.zxing.client.android.SCAN");
+                intent.putExtra("SCAN_MODE", "QR_CODE_MODE");
+                if (intent.resolveActivity(getPackageManager()) != null) {
+                    runOnUiThread(() -> startActivityForResult(intent, REQ_ZXING_SCANNER));
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+            return false;
+        }
+
+        @JavascriptInterface
+        public void requisitarSyncLan(final String reqId, final String metodo, final String urlAlvo, final String corpoJson) {
+            lanExecutor.execute(() -> {
+                JSONObject resposta = new JSONObject();
+                HttpURLConnection conn = null;
+                try {
+                    resposta.put("reqId", reqId != null ? reqId : "");
+                    URL parsed = new URL(urlAlvo);
+                    String proto = parsed.getProtocol();
+                    if (!"http".equalsIgnoreCase(proto) && !"https".equalsIgnoreCase(proto)) {
+                        throw new IllegalArgumentException("Protocolo inválido para sincronização local.");
+                    }
+                    if (!isHostLanPrivado(parsed.getHost())) {
+                        throw new SecurityException("Bloqueado por segurança: apenas IPs de rede local (Wi-Fi LAN) são permitidos.");
+                    }
+
+                    conn = (HttpURLConnection) parsed.openConnection();
+                    String met = (metodo != null && !metodo.trim().isEmpty()) ? metodo.trim().toUpperCase() : "GET";
+                    conn.setRequestMethod(met);
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(25000);
+                    conn.setUseCaches(false);
+                    conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+
+                    if ("POST".equals(met) || "PUT".equals(met)) {
+                        byte[] bytesEnvio = (corpoJson != null ? corpoJson : "{}").getBytes(StandardCharsets.UTF_8);
+                        conn.setDoOutput(true);
+                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        conn.setFixedLengthStreamingMode(bytesEnvio.length);
+                        try (OutputStream os = conn.getOutputStream()) {
+                            os.write(bytesEnvio);
+                            os.flush();
+                        }
+                    }
+
+                    int status = conn.getResponseCode();
+                    InputStream is = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream();
+                    String corpoResp = "";
+                    if (is != null) {
+                        try (InputStream in = is; ByteArrayOutputStream bos = new ByteArrayOutputStream(8192)) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) != -1) {
+                                bos.write(buf, 0, n);
+                            }
+                            corpoResp = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                        }
+                    }
+
+                    resposta.put("ok", status >= 200 && status < 300);
+                    resposta.put("status", status);
+                    resposta.put("body", corpoResp);
+                } catch (Exception e) {
+                    try {
+                        resposta.put("ok", false);
+                        resposta.put("status", 0);
+                        resposta.put("erro", e.getMessage() != null ? e.getMessage() : "Falha ao conectar na rede Wi-Fi local.");
+                    } catch (Exception ignored) {
+                    }
+                } finally {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                }
+                emitirEventoJs("__aoRespostaSyncLan", resposta.toString());
+            });
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_CAMERA_PERMISSION) {
+            boolean concedida = grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (aguardandoPermissaoParaWeb && pendingWebCameraRequest != null) {
+                if (concedida) {
+                    pendingWebCameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                } else {
+                    pendingWebCameraRequest.deny();
+                }
+                pendingWebCameraRequest = null;
+                aguardandoPermissaoParaWeb = false;
+            }
+            emitirEventoJs("__aoPermissaoCameraNativa", concedida ? "true" : "false");
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     @Override
@@ -332,6 +529,20 @@ public class MainActivity extends Activity {
             }
             conteudoPendenteSalvar = null;
             bytesPendentesSalvar = null;
+            return;
+        }
+        if (requestCode == REQ_ZXING_SCANNER) {
+            if (resultCode == RESULT_OK && data != null) {
+                String lido = data.getStringExtra("SCAN_RESULT");
+                if (lido != null && !lido.trim().isEmpty()) {
+                    try {
+                        JSONObject ev = new JSONObject();
+                        ev.put("texto", lido.trim());
+                        emitirEventoJs("__aoQrEscanearExterno", ev.toString());
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -389,6 +600,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        lanExecutor.shutdownNow();
         cacheAssets.clear();
         if (webView != null) {
             webView.destroy();
