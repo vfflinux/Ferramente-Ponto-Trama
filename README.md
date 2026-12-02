@@ -10,10 +10,10 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.1`) | `811 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Roda **100% local**, sem permissão de internet. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `329 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.3`) | `952 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Roda **100% local**, sem permissão de internet. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `424 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
-| **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra no navegador ou sirva `frontend/` (salva tudo localmente via IndexedDB + Service Worker offline-first). |
+| **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
 
 ---
 
@@ -30,11 +30,11 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
 
 ---
 
-## As 12 Ferramentas Integradas
+## As 13 Ferramentas Integradas
 
 > **Barra lateral enxuta, personalizável e arrastável:** em **Configurações → Aparência e Leitura**, você escolhe exatamente quais ferramentas ficam visíveis na barra lateral. As demais ficam na aba **Ferramentas**, que infla um popup conectado exibindo somente os ícones — e, com o popup aberto, basta **arrastar e soltar** ferramentas entre a barra lateral e o popup (ou reordená-las) para ativar/desativar em tempo real nas Configurações.
 
-> **Busca Global / Paleta de Comandos (`Ctrl + K`):** disponível em todas as 12 telas (pelo atalho `Ctrl + K` / `Cmd + K` / `/` ou pelo ícone de lupa no cabeçalho). Digite `4.5`, `Amigurumi`, `Touca bebê`, `sc2tog`, `Snapshots`, `Mini-Janela` ou o nome de um projeto/fio e salte direto para o item, dicionário, tabela de conversão ou comando rápido com 1 clique.
+> **Busca Global / Paleta de Comandos (`Ctrl + K`):** disponível nas 13 ferramentas (pelo atalho `Ctrl + K` / `Cmd + K` / `/` ou pelo ícone de lupa no cabeçalho). Digite `4.5`, `Amigurumi`, `Touca bebê`, `sc2tog`, `Snapshots`, `Mini-Janela` ou o nome de um projeto/fio e salte direto para o item, dicionário, tabela de conversão ou comando rápido com 1 clique.
 
 ### 1. Início — "Bancada Aberta do Ateliê"
 - **Saudação contextual** por horário (*Bom dia / Boa tarde / Boa noite*) com tipografia editorial, etiqueta de tecido costurada (*woven label*) e data formatada em `pt-BR`.
@@ -90,14 +90,21 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
 - **Editor de Grade Manual em HTML5 Canvas (60 fps):** pincel, borracha, balde de tinta, conta-gotas, linha, retângulo, elipse, seleção, espelhamento, simetria em tempo real, Undo/Redo, zoom/pan, importação de imagens com calibração de grade e modo execução sincronizado com o Contador.
 - **Editor de Gráfico com Símbolos de Crochê (`✿ Símbolos` — Fileiras & Circular):** modo vetorial SVG com **14 símbolos padrão CYC** (anel mágico, correntinha, pbx, pb, mpa, pa, pad, aumento, diminuição, leque 3pa, pipoca, picô, relevo frente/trás), simetria radial (`1×/4×/6×/8×/12×`), 3 modelos prontos (*Sousplat*, *Flor 6 Pétalas* e *Barrado*), legenda automática e exportação **SVG** e **PNG**.
 
-### 11. Tabelas de Conversão e Medidas (`frontend/data/tabelas-conversao.json`)
+### 11. A Lousa — Moodboard, Diagramas de Crochê & Jacquard
+- **Área de trabalho visual infinita em Canvas 2D:** reúna referências, imagens, notas adesivas, formas, setas e paletas de fios em uma mesma lousa, com zoom, navegação e mini-mapa.
+- **Ferramentas de criação:** pincel e marca-texto, formas, símbolos gráficos de crochê, matriz para Jacquard/tapeçaria, texto e notas, importação de imagens e paleta integrada ao inventário.
+- **Grade e desenho técnico:** grade pontilhada, quadriculada ou sem grade; modo proporcional baseado no gauge da amostra; encaixe magnético, guias horizontal/vertical e desfazer/refazer.
+- **Salvamento e integração:** salvamento automático na lousa avulsa ou no projeto ativo, com atalhos para Projetos, Inventário de Fios e Editor de Gráficos. No navegador e no Ubuntu, exporte em **PNG**, PNG transparente, **JPG**, **SVG**, **PDF** ou projeto **JSON**; também é possível importar projetos JSON.
+
+### 12. Tabelas de Conversão e Medidas (`frontend/data/tabelas-conversao.json`)
 - **3 Abas com Indicador Deslizante:** *Agulhas* (`mm`, `US`, `UK`, `Letra`), *Espessura de Fios* (`CYC 0–7`, `TEX`, exemplos brasileiros) e *Medidas Padrão* (8 subcategorias de peças com dicas técnicas), conversor rápido com badge de estoque e toggle global `cm ↔ pol`.
 
-### 12. Configurações, 8 Temas e Ecossistema Biomecânico de Aranhas (`<canvas>` 2D IK)
+### 13. Configurações, 8 Temas e Ecossistema Biomecânico de Aranhas (`<canvas>` 2D IK)
 - **8 temas visuais harmonizados** com contraste WCAG AA/AAA: **Azul Marinho Clássico**, **Noite Profunda**, **Ateliê Claro**, **Linho & Terracota**, **Sálvia & Algodão**, **Ameixa & Veludo**, **Mel & Cacau** e **Floresta & Âmbar**.
-- **Ecossistema Vivo de Aranhas do Ateliê (`frontend/src/core/aranhas-atelie.js` + `aranhas-cinematica-ik.js`):**
+- **Ecossistema Vivo de Aranhas do Ateliê (`frontend/src/core/aranhas-atelie.js`):**
   - **Motor Biomecânico Híbrido `<canvas>` 2D HiDPI + Cinemática Inversa (IK) de 2 Juntas:** cada uma das 8 patas realiza *foot-planting* tetrapodal real no pixel exato da tela (fêmur + tíbia/tarso articulados), com **sombra de contato física 3D** que desloca e encolhe conforme a altura real `z`, micro-física de inércia (*follow-through* elástico no abdômen), *head-tracking* em micro-trancos (*saccades*) na Papa-Moscas e oclusão de fresta nas bordas dos cards.
   - **7 Espécies & 5 Presas com Locomoção Biológica Real:** *Ñanduobyeté*, *Papa-Moscas*, *Tecelã-de-Renda*, *Aranha-Caranguejo*, *Filhote Tecelão*, *Aranha Tecelã de Canto* e a lendária *Tarântula Golias (146 px)*; moscas com *saccades* de voo e caminhada após o pouso, mosquitos com voo senoidal duplo e *hovering*, baratas com rajadas curvas, lagartinhos com corrida *stop-and-go* e lagartas com ondas peristálticas.
+  - **IA comportamental e interação com a interface:** `SpiderBrain` decide ações e reações; `MicroActionController` coordena gestos e deslocamentos; `UIScanner` identifica obstáculos e pontos de fuga; `DOMPhysicsBridge` conecta as interações físicas aos elementos da página.
   - **Comportamentos Etológicos Reais:** ritual completo de cortejo *Salticidae* em 5 fases e 3 desfechos reais; **disputa agonística por presa em 5 estágios** (*Modelo de Avaliação Sequencial*: convergência, avaliação em círculo, esgrima de patas dianteiras, clímax por bote de intimidação ou engalfinhamento giratório, vigilância da vencedora e fuga específica da espécie — exceto Golias); encontros interespecíficos reais (fugas distintas por espécie diante da Golias e intimidação/avaliação entre as demais); e **Tarântula Golias devorando lagarta e lagartinho pedaço por pedaço** com mastigação das quelíceras e descarte do *bolus*.
 - **Sincronização Local via Wi-Fi (`backend/sync_wifi.py`):** QR Code SVG 100% offline, token temporário, direções **PC → Celular**, **Celular → PC** ou **Mesclar** e rollback automático.
 
@@ -112,7 +119,7 @@ Aplicação multiplataforma **100% offline e local** para organização profissi
   - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: layout style`), `content-visibility: auto` nas grades/listas de cards, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)) e pausa real do `requestAnimationFrame` quando a aba está oculta.
 - **Verificação e Build Automatizados:**
   - [`scripts/verificar-integridade.py`](scripts/verificar-integridade.py): valida compilação Python, referências de assets do `index.html` / `sw.js` e integridade dos módulos JS/CSS antes do empacotamento.
-  - [`scripts/otimizar-build.py`](scripts/otimizar-build.py): minifica automaticamente HTML/CSS/JS (`-23%`) durante a geração do `.deb` e do `.apk`.
+  - [`scripts/otimizar-build.py`](scripts/otimizar-build.py): minifica automaticamente HTML/CSS/JS (cerca de `-22%` no build validado) durante a geração do `.deb` e do `.apk`.
 
 ---
 
@@ -136,11 +143,11 @@ Ponto&Trama/
 │   ├── instalador-gui.py                    # Instalador gráfico GTK para Ubuntu
 │   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.0.0_all.deb e lançadores .desktop
 ├── dist/
-│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 329 KB)
+│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 424 KB)
 │   ├── Ponto & Trama.desktop                # Lançador clicável do app
 │   └── Instalar Ponto & Trama.desktop       # Lançador clicável do instalador gráfico
 ├── mobile/
-│   ├── ponto-e-trama.apk                    # Aplicativo Android 100% local (.apk — 811 KB)
+│   ├── ponto-e-trama.apk                    # Aplicativo Android 100% local v1.0.3 (.apk — 952 KB)
 │   ├── build-apk.sh                         # Compila (aapt2/javac/d8), alinha e assina o APK
 │   ├── README.md
 │   └── android/
@@ -151,7 +158,7 @@ Ponto&Trama/
 └── frontend/
     ├── index.html                           # SPA compartilhada entre Web, Ubuntu e Android
     ├── manifest.json                        # Manifesto PWA instalável offline
-    ├── sw.js                                # Service Worker offline-first (cache v42)
+    ├── sw.js                                # Service Worker offline-first (cache v56)
     ├── assets/images/logo.png               # Logo oficial otimizada (15 KB)
     ├── data/
     │   ├── dicionario-pontos.json           # Catálogo multilíngue de pontos (PT-BR, US, UK, ES)
@@ -159,11 +166,14 @@ Ponto&Trama/
     ├── styles/
     │   ├── base/                            # global.css (tabular-nums/content-visibility), mobile.css, temas.css
     │   ├── layout/                          # barra-lateral.css, busca-global.css, identidade-artesanal.css, aranhas-atelie.css
-    │   └── modules/                         # CSS modularizado das 12 ferramentas + ferramentas-atelie-pro.css
+    │   └── modules/                         # CSS modularizado das 13 ferramentas + ferramentas-atelie-pro.css
     └── src/
         ├── main.js                          # Bootstrap com lazy init por ferramenta + registro SW
+        ├── ai/                               # MicroActionController.js e SpiderBrain.js (IA comportamental)
         ├── core/                            # database.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
-        └── modules/                         # JS modularizado das 12 ferramentas + gerador-esfera-circulo.js, planejador-manta.js, editor-simbolos-croche.js, tradutor-receitas.js
+        ├── entities/                        # Spider.js e GaitController.js (entidades e locomoção)
+        ├── modules/                         # JS das 13 ferramentas, incluindo lousa.js
+        └── world/                           # UIScanner.js e DOMPhysicsBridge.js (percepção e física na interface)
 ```
 
 ---

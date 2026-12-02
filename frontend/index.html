@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="styles/modules/calculadora-amostra.css?v=2" />
     <link rel="stylesheet" href="styles/modules/banco-amostras.css" />
     <link rel="stylesheet" href="styles/modules/editor-graficos.css" />
+    <link rel="stylesheet" href="styles/modules/lousa.css?v=1" />
     <link rel="stylesheet" href="styles/modules/tabelas-conversao.css?v=11" />
     <link rel="stylesheet" href="styles/modules/configuracoes.css?v=10" />
     <link rel="stylesheet" href="styles/modules/ferramentas-atelie-pro.css?v=4" />
@@ -36,7 +37,11 @@
     <script src="src/core/sidebar.js?v=10" defer></script>
     <script src="src/core/busca-global.js?v=12" defer></script>
     <script src="src/core/aranhas-cinematica-ik.js?v=18" defer></script>
-    <script src="src/core/aranhas-atelie.js?v=35" defer></script>
+    <script src="src/world/UIScanner.js?v=2" defer></script>
+    <script src="src/world/DOMPhysicsBridge.js?v=2" defer></script>
+    <script src="src/ai/MicroActionController.js?v=1" defer></script>
+    <script src="src/ai/SpiderBrain.js?v=1" defer></script>
+    <script src="src/core/aranhas-atelie.js?v=37" defer></script>
     <script src="src/core/aranhas-debug-hud.js?v=2" defer></script>
 
     <!-- Módulos de ferramentas -->
@@ -54,6 +59,7 @@
     <script src="src/modules/banco-amostras.js?v=14" defer></script>
     <script src="src/modules/editor-graficos.js?v=11" defer></script>
     <script src="src/modules/editor-simbolos-croche.js?v=1" defer></script>
+    <script src="src/modules/lousa.js?v=1" defer></script>
     <script src="src/modules/tabelas-conversao.js?v=14" defer></script>
     <script src="src/modules/configuracoes.js?v=15" defer></script>
 
@@ -327,6 +333,30 @@
             <line x1="3" y1="15" x2="21" y2="15"></line>
           </svg>
           <span>Editor de Gráficos</span>
+        </button>
+        <button
+          type="button"
+          class="botaoFerramenta"
+          title="A Lousa — Moodboard, Diagramas & Jacquard"
+          data-ferramenta="lousa"
+        >
+          <svg
+            class="iconeFerramenta"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="3" y="3" width="18" height="14" rx="2"></rect>
+            <path d="M8 21h8"></path>
+            <path d="M12 17v4"></path>
+            <path d="M7 8h4v4H7z"></path>
+            <circle cx="15.5" cy="10" r="2"></circle>
+          </svg>
+          <span>A Lousa</span>
         </button>
         <button
           type="button"
@@ -1917,6 +1947,13 @@
                       <div class="ws-atalho-info">
                         <strong>Gráfico / Pixel Art</strong>
                         <span id="ws-resumo-grafico">Abrir no Editor de Gráficos</span>
+                      </div>
+                    </button>
+                    <button type="button" class="ws-atalho-card" id="btn-ws-ir-lousa">
+                      <span class="ws-atalho-icone">🖼️</span>
+                      <div class="ws-atalho-info">
+                        <strong>A Lousa</strong>
+                        <span id="ws-resumo-lousa">Moodboard, diagramas e jacquard</span>
                       </div>
                     </button>
                     <button type="button" class="ws-atalho-card" id="btn-ws-ir-aum-dim">
@@ -5089,6 +5126,255 @@
       </div>
 
       <!-- ================================================================= -->
+      <!-- 8C. A LOUSA (MOODBOARD, DIAGRAMAS DE CROCHÊ & MATRIZ JACQUARD)    -->
+      <!-- ================================================================= -->
+      <div id="secao-lousa" class="secao-ferramenta" style="display: none">
+        <div class="lousa-shell" id="lousa-shell">
+          <!-- Área de Trabalho Infinita (Canvas edge-to-edge estilo FigJam/Miro) -->
+          <div class="lousa-canvas-container" id="lousa-canvas-container">
+            <canvas id="lousa-canvas" class="lousa-canvas" aria-label="Área de trabalho infinita da Lousa"></canvas>
+
+            <!-- Ilhas Flutuantes Superiores -->
+            <header class="lousa-hud-topo">
+              <!-- Ilha Esquerda: Título + Projeto Ativo + Status -->
+              <div class="lousa-ilha lousa-ilha-esq">
+                <span class="lousa-logo-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2.5"/><path d="M8 21h8M12 17v4"/><path d="M7 8h4v4H7z"/><circle cx="15.5" cy="10" r="2"/></svg>
+                </span>
+                <h1 class="lousa-titulo">A Lousa</h1>
+                <div class="lousa-dropdown-wrap">
+                  <button type="button" class="lousa-badge-projeto" id="lousa-btn-projeto" title="Projeto vinculado (clique para trocar ou abrir no Gerenciador de Projetos)">
+                    <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    <span id="lousa-badge-projeto">Lousa Avulsa</span>
+                    <span class="lousa-caret">▾</span>
+                  </button>
+                  <div class="lousa-dropdown-menu lousa-menu-esq" id="lousa-menu-projeto" hidden>
+                    <button type="button" id="lousa-proj-abrir-gerenciador">
+                      <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                      Abrir Gerenciador de Projetos
+                    </button>
+                    <hr />
+                    <div class="lousa-menu-subtitulo">Trocar projeto na Lousa:</div>
+                    <div id="lousa-lista-projetos-rapida" class="lousa-lista-projetos-rapida"></div>
+                  </div>
+                </div>
+                <span class="lousa-status-salvo" id="lousa-status-salvo" aria-live="polite" title="Salvamento automático">● Salvo</span>
+              </div>
+
+              <!-- Ilha Central: Histórico, Grade, Snap e Guias -->
+              <div class="lousa-ilha lousa-ilha-centro">
+                <div class="lousa-grupo-btn" role="group" aria-label="Histórico">
+                  <button type="button" class="lousa-btn-icone" id="lousa-btn-undo" title="Desfazer (Ctrl+Z)" disabled>
+                    <svg class="lousa-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                  </button>
+                  <button type="button" class="lousa-btn-icone" id="lousa-btn-redo" title="Refazer (Ctrl+Y)" disabled>
+                    <svg class="lousa-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+                  </button>
+                </div>
+
+                <div class="lousa-sep"></div>
+
+                <div class="lousa-grupo-btn" role="group" aria-label="Modo de Grade">
+                  <select id="lousa-select-grade" class="lousa-select" title="Modo visual de grade (RF02)">
+                    <option value="dots">Grade Pontilhada</option>
+                    <option value="square">Grade Quadriculada</option>
+                    <option value="gauge">Proporção de Ponto (Gauge)</option>
+                    <option value="none">Sem Grade</option>
+                  </select>
+                  <button type="button" class="lousa-btn-toggle ativo" id="lousa-btn-snap" title="Encaixar na grade e guias magnéticas (RF03)">
+                    <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg>
+                    <span>Snap</span>
+                  </button>
+                </div>
+
+                <div class="lousa-sep"></div>
+
+                <div class="lousa-grupo-btn" role="group" aria-label="Guias de Carreira">
+                  <button type="button" class="lousa-btn-toggle" id="lousa-btn-regua-h" title="Régua guia horizontal de carreiras (RF13)">
+                    <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 7 12 3 16 7"/><polyline points="8 17 12 21 16 17"/></svg>
+                    <span>Guia H</span>
+                  </button>
+                  <button type="button" class="lousa-btn-toggle" id="lousa-btn-regua-v" title="Régua guia vertical (RF13)">
+                    <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><polyline points="7 8 3 12 7 16"/><polyline points="17 8 21 12 17 16"/></svg>
+                    <span>Guia V</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ilha Direita: Exportar & Atalhos -->
+              <div class="lousa-ilha lousa-ilha-dir">
+                <div class="lousa-dropdown-wrap">
+                  <button type="button" class="lousa-btn-acao primario" id="lousa-btn-menu-export" aria-haspopup="true" aria-expanded="false">
+                    <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span>Exportar</span>
+                    <span class="lousa-caret">▾</span>
+                  </button>
+                  <div class="lousa-dropdown-menu" id="lousa-menu-export" hidden>
+                    <button type="button" data-lousa-export="png">PNG (Alta Resolução)</button>
+                    <button type="button" data-lousa-export="png-transparent">PNG Transparente</button>
+                    <button type="button" data-lousa-export="jpg">JPG</button>
+                    <button type="button" data-lousa-export="svg">SVG Vetorial</button>
+                    <button type="button" data-lousa-export="pdf">PDF (Visão Geral + Detalhes)</button>
+                    <hr />
+                    <button type="button" data-lousa-export="json">Baixar Projeto (.json)</button>
+                    <button type="button" id="lousa-btn-import-json">Importar Projeto (.json)</button>
+                    <hr />
+                    <button type="button" id="lousa-btn-limpar" class="perigo">Limpar Lousa</button>
+                  </div>
+                </div>
+                <button type="button" class="lousa-btn-icone" id="lousa-btn-atalhos" title="Atalhos de teclado (?)">
+                  <svg class="lousa-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <!-- Editor inline para Texto / Sticky Note -->
+            <div class="lousa-text-editor-wrap" id="lousa-text-editor-wrap" hidden>
+              <div class="lousa-text-toolbar" id="lousa-text-toolbar">
+                <button type="button" data-fmt="bold" title="Negrito"><b>B</b></button>
+                <button type="button" data-fmt="italic" title="Itálico"><i>I</i></button>
+                <button type="button" data-fmt="title" title="Título">H1</button>
+                <button type="button" data-fmt="list" title="Lista numerada">1.</button>
+                <button type="button" id="lousa-text-done" class="ok" title="Concluir (Esc)">✓</button>
+              </div>
+              <textarea id="lousa-text-editor" class="lousa-text-editor" rows="4" placeholder="Digite aqui..."></textarea>
+            </div>
+
+            <!-- Painel Inspetor Contextual Flutuante (Retrátil) -->
+            <aside class="lousa-inspetor" id="lousa-inspetor" aria-label="Propriedades da ferramenta ou seleção">
+              <div class="lousa-inspetor-header">
+                <span id="lousa-inspetor-titulo">Propriedades</span>
+                <button type="button" class="lousa-btn-mini" id="lousa-btn-toggle-inspetor" title="Recolher/Expandir painel">▾</button>
+              </div>
+              <div class="lousa-inspetor-corpo" id="lousa-inspetor-corpo"></div>
+            </aside>
+
+            <!-- Controles de Zoom (canto inferior esquerdo) -->
+            <div class="lousa-zoom-hud" aria-label="Controles de Zoom">
+              <button type="button" id="lousa-zoom-out" title="Reduzir zoom (-)">
+                <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <button type="button" id="lousa-zoom-reset" title="Resetar zoom para 100%">100%</button>
+              <button type="button" id="lousa-zoom-in" title="Aumentar zoom (+)">
+                <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <button type="button" id="lousa-zoom-fit" title="Ajustar elementos à tela">
+                <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+              </button>
+            </div>
+
+            <!-- Mini-mapa / Radar (canto inferior direito, RF05) -->
+            <div class="lousa-minimap-wrap" id="lousa-minimap-wrap" title="Mini-mapa (clique ou arraste para navegar)">
+              <canvas id="lousa-minimap" width="168" height="112"></canvas>
+              <button type="button" class="lousa-minimap-toggle" id="lousa-minimap-toggle" title="Ocultar/Mostrar mini-mapa">×</button>
+            </div>
+
+            <!-- Dock Inferior Estilo Figma / FigJam com Ícones SVG Próprios -->
+            <nav class="lousa-dock" id="lousa-dock" aria-label="Ferramentas da Lousa">
+              <button type="button" class="lousa-dock-btn ativo" data-lousa-tool="select" title="Selecionar / Mover (V)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+                <span class="lbl">Mover</span>
+                <kbd class="kbd-hint">V</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="pan" title="Mão / Navegar (H ou Espaço)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                <span class="lbl">Mão</span>
+                <kbd class="kbd-hint">H</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="pen" title="Pincel & Marca-texto (P)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+                <span class="lbl">Pincel</span>
+                <kbd class="kbd-hint">P</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="shape" title="Formas e Setas Conectivas (S)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="2"/><circle cx="16.5" cy="16.5" r="5.5"/></svg>
+                <span class="lbl">Formas</span>
+                <kbd class="kbd-hint">S</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="crochet" title="Símbolos de Crochê & Mandala (C)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                <span class="lbl">Crochê</span>
+                <kbd class="kbd-hint">C</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="matrix" title="Grade Jacquard / Tapeçaria (G)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+                <span class="lbl">Jacquard</span>
+                <kbd class="kbd-hint">G</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="text" title="Notas Adesivas e Texto (T)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M7 13h10M7 17h6"/></svg>
+                <span class="lbl">Notas</span>
+                <kbd class="kbd-hint">T</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="image" title="Importar Imagem ou Ctrl+V (I)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span class="lbl">Imagem</span>
+                <kbd class="kbd-hint">I</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="palette" title="Paleta e Fios do Inventário">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                <span class="lbl">Paleta</span>
+              </button>
+            </nav>
+
+            <!-- Inputs ocultos para upload de imagem e JSON -->
+            <input type="file" id="lousa-input-imagem" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+            <input type="file" id="lousa-input-json" accept="application/json,.json" hidden />
+
+            <div class="lousa-toast" id="lousa-toast" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Modal de Proporção de Ponto / Gauge (RN02) -->
+        <div class="lousa-modal-backdrop" id="lousa-modal-gauge" hidden>
+          <div class="lousa-modal" role="dialog" aria-modal="true" aria-labelledby="lousa-modal-gauge-titulo">
+            <h2 id="lousa-modal-gauge-titulo">Proporção de Ponto (Amostra / Gauge)</h2>
+            <p class="lousa-modal-desc">Informe a relação de pontos e carreiras da sua amostra para ajustar as células retangulares da grade.</p>
+            <div class="lousa-form-grid">
+              <label>Pontos (largura): <input type="number" id="lousa-gauge-pts" min="1" max="200" value="18" /></label>
+              <label>Carreiras (altura): <input type="number" id="lousa-gauge-carr" min="1" max="200" value="22" /></label>
+              <label>Largura (cm): <input type="number" id="lousa-gauge-larg" min="1" max="100" step="0.5" value="10" /></label>
+              <label>Altura (cm): <input type="number" id="lousa-gauge-alt" min="1" max="100" step="0.5" value="10" /></label>
+            </div>
+            <div class="lousa-prop-grupo" style="margin-bottom:12px;">
+              <span class="lousa-prop-titulo">Ou importe do Banco de Amostras:</span>
+              <select id="lousa-gauge-banco-select" class="lousa-select" style="width:100%;">
+                <option value="">— Selecionar amostra salva —</option>
+              </select>
+            </div>
+            <div class="lousa-modal-acoes">
+              <button type="button" class="lousa-btn-acao" id="lousa-gauge-do-projeto" title="Puxar dados da amostra do projeto ativo">Usar Amostra do Projeto</button>
+              <div class="lousa-modal-acoes-dir">
+                <button type="button" class="lousa-btn-acao" id="lousa-gauge-cancelar">Cancelar</button>
+                <button type="button" class="lousa-btn-acao primario" id="lousa-gauge-aplicar">Aplicar Grade</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal de Atalhos (RNF04) -->
+        <div class="lousa-modal-backdrop" id="lousa-modal-atalhos" hidden>
+          <div class="lousa-modal" role="dialog" aria-modal="true" aria-labelledby="lousa-modal-atalhos-titulo">
+            <h2 id="lousa-modal-atalhos-titulo">Atalhos &amp; Dicas da Lousa</h2>
+            <ul class="lousa-lista-atalhos">
+              <li><kbd>V</kbd> Selecionar / Mover &nbsp;|&nbsp; <kbd>H</kbd> ou <kbd>Espaço</kbd> Arrastar tela</li>
+              <li><kbd>P</kbd> Pincel / Marca-texto &nbsp;|&nbsp; <kbd>S</kbd> Formas &amp; Setas</li>
+              <li><kbd>C</kbd> Símbolos de Crochê &nbsp;|&nbsp; <kbd>G</kbd> Grade Jacquard</li>
+              <li><kbd>T</kbd> Texto / Sticky Note &nbsp;|&nbsp; <kbd>I</kbd> Importar Imagem</li>
+              <li><kbd>Ctrl+Z</kbd> Desfazer &nbsp;|&nbsp; <kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd> Refazer</li>
+              <li><kbd>Ctrl+G</kbd> Agrupar &nbsp;|&nbsp; <kbd>Ctrl+Shift+G</kbd> Desagrupar &nbsp;|&nbsp; <kbd>Ctrl+L</kbd> Travar</li>
+              <li><kbd>Ctrl+D</kbd> Duplicar &nbsp;|&nbsp; <kbd>Ctrl+V</kbd> Colar imagem da área de transferência</li>
+              <li><kbd>Shift</kbd> ao redimensionar: libera proporção em símbolos oficiais (RN01)</li>
+              <li>Roda do mouse / Pinça: Zoom (10% a 800%) &nbsp;|&nbsp; Botão do meio / 2 dedos: Pan</li>
+            </ul>
+            <div class="lousa-modal-acoes">
+              <button type="button" class="lousa-btn-acao primario" id="lousa-atalhos-fechar">Entendi</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
       <!-- 9. TABELAS DE CONVERSÃO E MEDIDAS (RF01–RF08, RNF01–RNF04)        -->
       <!-- ================================================================= -->
       <div
@@ -5347,10 +5633,19 @@
                   <p>Ajuste cores, conforto visual, animações e o menu lateral</p>
                 </header>
 
-                <div class="linha-config vertical" data-busca="tema cores escuro claro pergaminho alto contraste azul marinho linho terracota oliva salvia algodao natural artesanal ameixa roxo veludo mel cacau dourado floresta verde ambar">
-                  <div class="info-linha-config">
-                    <strong>Tema Visual</strong>
-                    <span>Troca a paleta de cores instantaneamente em todo o aplicativo</span>
+                <div class="linha-config vertical" data-busca="tema cores escuro claro contraste pergaminho alto contraste azul marinho linho terracota oliva salvia algodao natural artesanal ameixa roxo veludo mel cacau dourado floresta verde ambar lavanda menta ardosia coral laranja botanico jardim safira ceu">
+                  <div class="tema-header-cfg">
+                    <div class="info-linha-config">
+                      <strong>Tema Visual</strong>
+                      <span>Troca a paleta de cores instantaneamente em todo o aplicativo</span>
+                    </div>
+                    <div class="contraste-tema-wrap">
+                      <span class="rotulo-contraste-cfg">Contraste</span>
+                      <div class="segmented-cfg" id="cfg-contraste-tema" role="group" aria-label="Contraste do tema">
+                        <button type="button" class="btn-seg-cfg ativo" data-valor="escuro" title="Fundos mais escuros e elementos mais claros">🌙 Escuro</button>
+                        <button type="button" class="btn-seg-cfg" data-valor="claro" title="Fundos claros e elementos escuros">☀️ Claro</button>
+                      </div>
+                    </div>
                   </div>
                   <div class="grade-temas-cfg" id="cfg-grade-temas" role="radiogroup" aria-label="Tema visual">
                     <button type="button" class="card-tema-cfg ativo" data-tema-val="classico" role="radio" aria-checked="true">
@@ -5453,6 +5748,58 @@
                       <div class="meta-tema-cfg">
                         <strong>Floresta &amp; Âmbar</strong>
                         <span>Verde noturno, âmbar e marfim</span>
+                      </div>
+                      <span class="check-tema">✓</span>
+                    </button>
+
+                    <button type="button" class="card-tema-cfg" data-tema-val="lavanda" role="radio" aria-checked="false">
+                      <div class="preview-tema-mini tema-prev-lavanda">
+                        <span class="prev-bar"></span>
+                        <span class="prev-card"></span>
+                        <span class="prev-dot"></span>
+                      </div>
+                      <div class="meta-tema-cfg">
+                        <strong>Lavanda &amp; Menta</strong>
+                        <span>Ameixa suave, creme, sálvia e menta</span>
+                      </div>
+                      <span class="check-tema">✓</span>
+                    </button>
+
+                    <button type="button" class="card-tema-cfg" data-tema-val="ardosia" role="radio" aria-checked="false">
+                      <div class="preview-tema-mini tema-prev-ardosia">
+                        <span class="prev-bar"></span>
+                        <span class="prev-card"></span>
+                        <span class="prev-dot"></span>
+                      </div>
+                      <div class="meta-tema-cfg">
+                        <strong>Ardósia &amp; Coral</strong>
+                        <span>Grafite, turquesa, linho e laranja</span>
+                      </div>
+                      <span class="check-tema">✓</span>
+                    </button>
+
+                    <button type="button" class="card-tema-cfg" data-tema-val="botanico" role="radio" aria-checked="false">
+                      <div class="preview-tema-mini tema-prev-botanico">
+                        <span class="prev-bar"></span>
+                        <span class="prev-card"></span>
+                        <span class="prev-dot"></span>
+                      </div>
+                      <div class="meta-tema-cfg">
+                        <strong>Jardim Botânico</strong>
+                        <span>Verde-folha, musgo, creme e pêssego</span>
+                      </div>
+                      <span class="check-tema">✓</span>
+                    </button>
+
+                    <button type="button" class="card-tema-cfg" data-tema-val="safira" role="radio" aria-checked="false">
+                      <div class="preview-tema-mini tema-prev-safira">
+                        <span class="prev-bar"></span>
+                        <span class="prev-card"></span>
+                        <span class="prev-dot"></span>
+                      </div>
+                      <div class="meta-tema-cfg">
+                        <strong>Safira &amp; Céu</strong>
+                        <span>Azul-marinho, cobalto, céu e gelo</span>
                       </div>
                       <span class="check-tema">✓</span>
                     </button>

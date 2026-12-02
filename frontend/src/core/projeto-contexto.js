@@ -113,6 +113,7 @@ const ProjetoContexto = (() => {
       amostra: p.amostra && typeof p.amostra === "object" ? { ...p.amostra } : {},
       precificacao: p.precificacao && typeof p.precificacao === "object" ? { ...p.precificacao } : {},
       grafico: p.grafico && typeof p.grafico === "object" ? { ...p.grafico } : {},
+      lousa: p.lousa && typeof p.lousa === "object" ? { ...p.lousa } : {},
       criado_em: p.criado_em || new Date().toISOString(),
       atualizado_em: p.atualizado_em || new Date().toISOString()
     };
@@ -289,6 +290,9 @@ const ProjetoContexto = (() => {
       }
       if (jaAberta("editor-graficos") && typeof EditorGraficos !== "undefined" && typeof EditorGraficos.carregarDoProjeto === "function") {
         executarSeguro("EditorGraficos", () => EditorGraficos.carregarDoProjeto(normalizado));
+      }
+      if (jaAberta("lousa") && typeof Lousa !== "undefined" && typeof Lousa.carregarDoProjeto === "function") {
+        executarSeguro("Lousa", () => Lousa.carregarDoProjeto(normalizado));
       }
     } finally {
       setTimeout(() => {

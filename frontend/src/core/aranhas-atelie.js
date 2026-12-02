@@ -763,8 +763,8 @@ const AranhasAtelie = (() => {
       dancaPavao: true,
       estiloCaca: "papa_salto",
       presasAlvo: ["mosca", "mosquito"],
-      comportamentosPausa: ["danca_pavao", "danca_pavao", "curiosa", "grooming", "probing"],
-      movimentos: ["saltinhos", "saltinhos", "danca_pavao", "patrulha_borda", "contorno_card", "espiadinha"],
+      comportamentosPausa: ["curiosa", "grooming", "probing"],
+      movimentos: ["saltinhos", "saltinhos", "patrulha_borda", "contorno_card", "espiadinha"],
       gerarSvg: svgAranhaPavao
     },
     {
@@ -1131,6 +1131,37 @@ const AranhasAtelie = (() => {
   let contadorInstancia = 0;
   let cursorAtual = { x: -9999, y: -9999, vx: 0, vy: 0, speed: 0, lastTs: 0, ativo: false, ultimoMovX: -9999, ultimoMovY: -9999, paradoTempo: 0 };
   let scrollImpulso = 0;
+  let habitatScanner = null;
+  let domPhysics = null;
+  let ultimoCliqueBancada = { x: -9999, y: -9999, ts: 0 };
+
+  function garantirSubsistemaCognitivo() {
+    if (!habitatScanner && typeof UIScanner !== "undefined") {
+      habitatScanner = new UIScanner();
+      habitatScanner.start();
+    }
+    if (!domPhysics && typeof DOMPhysicsBridge !== "undefined") {
+      domPhysics = new DOMPhysicsBridge({
+        overlayContainer: camadaEl,
+        onSeismicShockwave: (ox, oy, srcUid) => {
+          for (let i = 0; i < ativas.length; i++) {
+            const a = ativas[i];
+            if (!a || a.uid === srcUid || a.fugindo) continue;
+            const d = Math.hypot(a.estado.x - ox, a.estado.y - oy);
+            if (d <= 340) {
+              if (a.brain) a.brain.onStartle(1.15, false);
+              if (a.especie.id !== "tarantula_golias" && !a.caca) {
+                const angLonge = (Math.atan2(a.estado.y - oy, a.estado.x - ox) * 180) / Math.PI + 90;
+                a._startle = { tipo: a.especie.timidaCongela ? "freeze" : "veer", tempo: a.especie.timidaCongela ? rand(2.2, 4.0) : 0.65, angAlvo: angLonge };
+              }
+            }
+          }
+        }
+      });
+    } else if (domPhysics && camadaEl) {
+      domPhysics.setOverlayContainer(camadaEl);
+    }
+  }
 
   const MAX_TEIAS_SIMULTANEAS = 1;
   const TEIA_COOLDOWN_MIN_MS = 2 * 60 * 1000;
@@ -1476,7 +1507,10 @@ const AranhasAtelie = (() => {
   }
 
   function garantirCamada() {
-    if (camadaEl && document.body.contains(camadaEl)) return camadaEl;
+    if (camadaEl && document.body.contains(camadaEl)) {
+      garantirSubsistemaCognitivo();
+      return camadaEl;
+    }
     camadaEl = document.getElementById("camada-aranhas-atelie");
     if (!camadaEl) {
       camadaEl = document.createElement("div");
@@ -1485,6 +1519,7 @@ const AranhasAtelie = (() => {
       camadaEl.setAttribute("aria-hidden", "true");
       document.body.appendChild(camadaEl);
     }
+    garantirSubsistemaCognitivo();
     return camadaEl;
   }
 
@@ -2211,8 +2246,13 @@ const AranhasAtelie = (() => {
     return { especie: esp, movimento: mov };
   }
 
-  function sortearComportamentoPausa(especie) {
-    const lista = especie.comportamentosPausa || ["probing"];
+  function sortearComportamentoPausa(especie, inst = null, forcedKind = null) {
+    if (inst && inst.microCtrl) {
+      const gesture = inst.microCtrl.nextParametricGesture(forcedKind);
+      inst._activeMicroId = gesture.id;
+      return gesture.ikKey;
+    }
+    const lista = (especie && especie.comportamentosPausa) || ["probing"];
     return lista[Math.floor(Math.random() * lista.length)];
   }
 
@@ -2299,6 +2339,18 @@ const AranhasAtelie = (() => {
     const horaAtual = new Date().getHours();
     const ehDia = horaAtual >= 6 && horaAtual < 19;
 
+    const personalidade = {
+      coragem: rand(0.85, 1.15),
+      curiosidade: rand(0.85, 1.15),
+      ritmo: rand(0.85, 1.15),
+      agilidade: rand(0.85, 1.15)
+    };
+    const microCtrl = typeof MicroActionController !== "undefined" ? new MicroActionController(especie.id) : null;
+    const brain = typeof SpiderBrain !== "undefined"
+      ? new SpiderBrain(especie.id, { microController: microCtrl, personality: personalidade })
+      : null;
+    const gestoIni = microCtrl ? microCtrl.nextParametricGesture() : null;
+
     const instancia = {
       uid: ++contadorInstancia,
       especie,
@@ -2316,22 +2368,20 @@ const AranhasAtelie = (() => {
       tamPx,
       tempoVida: 0,
       fasePassada: 0,
-      // Traços individuais de personalidade (±15%) para nenhuma aranha parecer clone da outra
-      personalidade: {
-        coragem: rand(0.85, 1.15),
-        curiosidade: rand(0.85, 1.15),
-        ritmo: rand(0.85, 1.15),
-        agilidade: rand(0.85, 1.15)
-      },
-      // Variáveis internas e memória curta (0-100) moduladas pelo horário real (dia ativo / noite serena)
+      // Traços individuais de personalidade (±15%) + Cérebro Utility AI + Anti-Repetição Paramétrica
+      personalidade,
+      microCtrl,
+      brain,
+      _activeMicroId: gestoIni ? gestoIni.id : "FRONT_LEG_PROBE",
+      // Espelho compatível com HUD de Debug Vetorial (sincronizado a cada frame a partir de SpiderBrain)
       mente: {
-        curiosity: Math.min(100, Math.max(15, (especie.curiosaCursor ? 68 : 48) + (ehDia ? 14 : -12) + rand(-10, 10))),
-        caution: Math.min(100, Math.max(10, (especie.timidaCongela ? 58 : 30) + rand(-8, 8))),
-        energy: Math.min(100, Math.max(35, (ehDia ? 86 : 68) + rand(-10, 10))),
-        memoriaMedo: 0 // segundos restantes lembrando de movimento brusco do cursor
+        curiosity: brain ? brain.drives.curiosity : Math.min(100, Math.max(15, (especie.curiosaCursor ? 68 : 48) + (ehDia ? 14 : -12) + rand(-10, 10))),
+        caution: brain ? 100 - brain.drives.safety : Math.min(100, Math.max(10, (especie.timidaCongela ? 58 : 30) + rand(-8, 8))),
+        energy: brain ? brain.drives.stamina : Math.min(100, Math.max(35, (ehDia ? 86 : 68) + rand(-10, 10))),
+        memoriaMedo: 0
       },
       _evadirFoco: null,
-      // Terreno UI (relevo 0/1/2), limite de permanência em hotZone e macro-exploração
+      // Terreno Sólido 3D (relevo 0/1/2), limite de permanência em HotZone e limite reto 90–140 px
       _currentElevation: 0,
       _lastTargetElev: 0,
       _stepClimbTimer: 0,
@@ -2339,17 +2389,21 @@ const AranhasAtelie = (() => {
       _exitingHotZone: null,
       _uiTarget: null,
       _edgeWalk: null,
-      _underCard: null,
-      // Ciclo orgânico de arrancada e pausa (Burst & Pause — estilo vídeo Itsy + Dossiê)
+      _straightDist: 0,
+      _straightLimit: rand(90, 140),
+      _lastStraightHeading: estado.angulo || 0,
+      _rappelAnchorEl: null,
+      _lastSeismicStepTs: 0,
+      // Ciclo orgânico de arrancada e pausa (Burst & Pause)
       _burst: {
         fase: "andando",
         tempo: 0,
         duracao: rand(bCfg.moveMin, bCfg.moveMax),
-        pausaDuracao: rand(bCfg.pauseMin, bCfg.pauseMax),
+        pausaDuracao: gestoIni ? gestoIni.duration : rand(bCfg.pauseMin, bCfg.pauseMax),
         olharOffset: 0
       },
       _alturaZ: 0,
-      comportamentoAtual: sortearComportamentoPausa(especie),
+      comportamentoAtual: gestoIni ? gestoIni.ikKey : sortearComportamentoPausa(especie),
       tempoComportamento: 0,
       ancoraMarcada: false,
       defesaRestante: 0,
@@ -2565,6 +2619,12 @@ const AranhasAtelie = (() => {
         d.presa.disputaRef = null;
       }
     }
+    if (ac.tipo === "danca_cortejo" && ac.parceira && ac.parceira.acaoEspecial && ac.parceira.acaoEspecial.tipo === "danca_cortejo") {
+      ac.parceira.acaoEspecial = null;
+      if (!ac.parceira.fugindo && ativas.includes(ac.parceira)) {
+        encaminharParaSaidaBorda(ac.parceira, 1.0);
+      }
+    }
     if (ac.gotaEl && ac.gotaEl.parentNode) ac.gotaEl.parentNode.removeChild(ac.gotaEl);
     if (ac.ootecaEl && ac.ootecaEl.parentNode) ac.ootecaEl.parentNode.removeChild(ac.ootecaEl);
     inst.acaoEspecial = null;
@@ -2572,6 +2632,7 @@ const AranhasAtelie = (() => {
 
   function removerInstancia(inst) {
     if (!inst) return;
+    if (domPhysics) domPhysics.releaseSpiderEffects(inst.uid);
     limparFioCaca(inst);
     limparAcaoEspecial(inst);
     const tinhaTeiaSemPersistente = Boolean(inst.estado && inst.estado.temTeiaCanto && !inst.estado._teiaPersistenteRef);
@@ -2611,6 +2672,7 @@ const AranhasAtelie = (() => {
       if (el && el.parentNode) el.parentNode.removeChild(el);
     }
     limparTeias(false);
+    if (domPhysics) domPhysics.cleanupAll();
     cancelarAgendamentoTeia();
     if (rafId) {
       cancelAnimationFrame(rafId);
@@ -2984,6 +3046,10 @@ const AranhasAtelie = (() => {
       ar.estado.temFio = false;
       ar.estado.temTeiaCanto = false;
       ar.estado.temFioVento = false;
+      if (ar.estado.tipo === "repouso_teia_canto") {
+        ar.estado.tipo = "travessia_curva";
+        ar.estado.fase = null;
+      }
       ar.interacao = null;
       ar.cooldownInteracao = 14;
       ar.estado.pausaRestante = 0;
@@ -4188,8 +4254,9 @@ const AranhasAtelie = (() => {
 
     // ----------------------------------------------------------------------
     // ESTILO A: ARANHA TECELÃ DE CANTO (Entra pelo canto → Tece a teia → Duplo Belisco → Corrida → Casulo)
+    // (Se venceu uma disputa por presa, 'contendo' e 'levando' seguem o fluxo comum mais abaixo!)
     // ----------------------------------------------------------------------
-    if (c.estilo === "tecela_teia") {
+    if (c.estilo === "tecela_teia" && c.fase !== "contendo" && c.fase !== "levando") {
       if (st.tipo === "repouso_teia_canto" && (st.fase === "chegando" || st.fase === "reparando_teia")) {
         c.tempoFase = 0;
         return false;
@@ -4419,6 +4486,12 @@ const AranhasAtelie = (() => {
             c.tempoFase = 0;
             c.pontoSaltoIni = { x: st.x, y: st.y };
             c.alvoBote = { x: p.x + p.velocidadeX * 0.14, y: p.y + p.velocidadeY * 0.14 };
+            if (domPhysics && habitatScanner && (!inst.brain || inst.brain.drives.hunger > 55 || inst.caca)) {
+              const blkApoio = habitatScanner.getBlockAt(st.x, st.y) || (habitatScanner.getNearestSolidWall(st.x, st.y, 64)?.wall?.block);
+              if (blkApoio && blkApoio.el) {
+                domPhysics.triggerHeavyShove(blkApoio.el, dx / Math.max(1, dist), dy / Math.max(1, dist));
+              }
+            }
           } else {
             c.fase = "espreitando";
             c.tempoFase = 0;
@@ -4462,6 +4535,12 @@ const AranhasAtelie = (() => {
           c.tempoFase = 0;
           c.pontoSaltoIni = { x: st.x, y: st.y };
           c.alvoBote = { x: p.x + p.velocidadeX * 0.12, y: p.y + p.velocidadeY * 0.12 };
+          if (domPhysics && habitatScanner && (!inst.brain || inst.brain.drives.hunger > 55 || inst.caca)) {
+            const blkApoio = habitatScanner.getBlockAt(st.x, st.y) || (habitatScanner.getNearestSolidWall(st.x, st.y, 64)?.wall?.block);
+            if (blkApoio && blkApoio.el) {
+              domPhysics.triggerHeavyShove(blkApoio.el, dx / Math.max(1, dist), dy / Math.max(1, dist));
+            }
+          }
         }
       } else if (c.fase === "bote_hidraulico") {
         // ETAPA 3: O BOTE HIDRÁULICO — explosão de velocidade em ~0.26s estendendo as patas por hemolinfa!
@@ -4650,8 +4729,9 @@ const AranhasAtelie = (() => {
             c.tapeteEl = null;
           }
           // Pausa breve limpando os pedipalpos e depois parte serenamente para a toca na borda!
+          if (inst.brain) inst.brain.onPreyConsumed(1.25);
           inst.caca = null;
-          inst.comportamentoAtual = "grooming";
+          inst.comportamentoAtual = sortearComportamentoPausa(inst.especie, inst, "groom");
           encaminharParaSaidaBorda(inst, 1.0, 1.05);
           return false;
         }
@@ -4739,6 +4819,10 @@ const AranhasAtelie = (() => {
             return false;
           }
           criarOndaVibracao(st.x, st.y, "solo");
+          if (domPhysics && habitatScanner) {
+            const hzTakeoff = habitatScanner.getHotZoneAt(st.x, st.y) || habitatScanner.getBlockAt(st.x, st.y);
+            if (hzTakeoff && hzTakeoff.el) domPhysics.triggerHopRecoil(hzTakeoff.el, 1.0);
+          }
           c.pontoSaltoIni = { x: st.x, y: st.y };
           c.fase = "bote";
           c.tempoFase = 0;
@@ -4763,6 +4847,11 @@ const AranhasAtelie = (() => {
         if (c.saltoT >= 1) {
           limparFioCaca(inst);
           criarOndaVibracao(p.x, p.y, "impacto");
+          if (domPhysics && habitatScanner) {
+            const hzLand = habitatScanner.getHotZoneAt(st.x, st.y) || habitatScanner.getBlockAt(st.x, st.y);
+            if (hzLand && hzLand.el) domPhysics.triggerHopRecoil(hzLand.el, 1.15);
+          }
+          if (inst.brain) inst.brain.onPreyConsumed(0.85);
           c.fase = "contendo";
           c.tempoFase = 0;
           p.modo = "capturada";
@@ -4936,7 +5025,7 @@ const AranhasAtelie = (() => {
       // Peso real: carregar Lagartinho ou Lagarta Gigante deixa a Tarântula Golias mais lenta e cadenciada!
       const pesoPresa = p.def.porte === "gigante" ? 0.68 : p.def.porte === "medio" ? 0.86 : 0.96;
       const vel = inst.especie.velocidadeBase * pesoPresa;
-      if (estaForaDaTela(st.x, st.y, inst.tamPx)) {
+      if (estaForaDaTela(st.x, st.y, inst.tamPx) || c.tempoFase > 22) {
         flags.terminado = true;
       } else if (dF <= vel * dt + 10) {
         // Caso o alvo antigo tenha ficado dentro da tela (ex.: resize), empurra a saída para bem fora da borda!
@@ -5286,45 +5375,111 @@ const AranhasAtelie = (() => {
   function acionarFuga(inst) {
     if (inst.fugindo) return;
     const st = inst.estado;
+    if (inst.brain) inst.brain.onStartle(1.25, true);
 
-    // 3. FREEZE_SHY (Aranha-Joro): trava imóvel na posição atual por 2–5 s em vez de fugir
-    const chanceCongelar = inst.especie.timidaCongela ? 0.85 : 0.55;
-    if (inst.especie.podeCamuflarGalhinho && !inst.camuflagemFeita && !inst.caca && !inst.acaoEspecial && Math.random() < chanceCongelar) {
-      inst.camuflagemFeita = true;
-      inst.camuflagemRestante = inst.especie.timidaCongela ? rand(2, 5) : 2.8;
+    // Argiope na teia: reação exclusiva WEB_PUMPING violento na primeira ameaça!
+    if (st.tipo === "repouso_teia_canto" && st.fase === "aguardando_em_x" && !inst._webPumpUsado) {
+      inst._webPumpUsado = true;
+      st.vibracaoRestante = 1.45;
       return;
     }
 
-    // Se estava espreitando presa quando o cursor chegou perto, a presa pode escapar!
-    if (inst.caca && inst.caca.presa && inst.caca.presa.modo !== "capturada") {
-      inst.caca.presa.modo = "escapando";
-      inst.caca.presa.cacador = null;
+    // Aranha-Joro: FREEZE_SHY (tanatose 2–5s respeitando raridade lendária do cérebro)
+    const podeFreezeShy = !inst.brain || !inst.brain.isActionOnCooldown("FREEZE_SHY");
+    if (inst.especie.timidaCongela && podeFreezeShy && !inst.camuflagemFeita && !inst.caca && !inst.acaoEspecial) {
+      inst.camuflagemFeita = true;
+      inst.camuflagemRestante = rand(2.0, 5.0);
+      if (inst.brain) inst.brain.triggerActionCooldown("FREEZE_SHY");
+      return;
+    }
+
+    // Se estava caçando ou segurando presa quando o cursor chegou perto, interrompe a caça e a presa escapa/é solta!
+    if (inst.caca) {
+      const presaCaca = inst.caca.presa;
       limparFioCaca(inst);
       inst.caca = null;
-    }
-
-    if (inst.especie.posturaDefensiva && !inst.defesaFeita) {
-      inst.defesaFeita = true;
-      inst.defesaRestante = 1.35;
-      if (cursorAtual.ativo) {
-        st.anguloAlvo = (Math.atan2(cursorAtual.y - st.y, cursorAtual.x - st.x) * 180) / Math.PI + 90;
+      if (presaCaca) {
+        if (presaCaca.modo === "capturada") {
+          presaCaca.cacador = null;
+          removerPresa(presaCaca);
+        } else {
+          presaCaca.modo = "escapando";
+          presaCaca.cacador = null;
+        }
       }
-      return;
     }
 
-    // 2. Defesa Nível 2 da Tarântula Golias: se o cursor insistir perto dela após a postura defensiva, solta nuvem de pelos urticantes!
+    // Tarântula Golias: THREAT_POSE e THREAT_SHOCKWAVE (exigem provocação do cursor e cooldown lendário 120–300s)
+    if (inst.especie.posturaDefensiva && !inst.defesaFeita) {
+      const podeThreat = !inst.brain || !inst.brain.isActionOnCooldown("THREAT_POSE");
+      if (podeThreat) {
+        inst.defesaFeita = true;
+        inst.defesaRestante = 1.45;
+        if (inst.brain) {
+          inst.brain.triggerActionCooldown("THREAT_POSE");
+          inst.brain.physiology.adrenaline = Math.min(100, inst.brain.physiology.adrenaline + 42);
+        }
+        if (cursorAtual.ativo) {
+          st.anguloAlvo = (Math.atan2(cursorAtual.y - st.y, cursorAtual.x - st.x) * 180) / Math.PI + 90;
+        }
+        // Se safety < 40 e adrenaline > 65 sob provocação, emite THREAT_SHOCKWAVE nos cards vizinhos!
+        if (
+          domPhysics &&
+          habitatScanner &&
+          inst.brain &&
+          inst.brain.drives.safety < 40 &&
+          inst.brain.physiology.adrenaline > 65 &&
+          !inst.brain.isActionOnCooldown("THREAT_SHOCKWAVE")
+        ) {
+          inst.brain.triggerActionCooldown("THREAT_SHOCKWAVE");
+          domPhysics.triggerThreatShockwave(st.x, st.y, habitatScanner.blocks, inst.uid);
+        }
+        return;
+      }
+    }
+
+    // Defesa Nível 2 da Tarântula Golias: provocação repetida após THREAT_POSE aciona THREAT_SHOCKWAVE + pelos urticantes!
     if (inst.especie.posturaDefensiva && inst.defesaFeita && !inst.urticanteFeito && cursorAtual.ativo) {
       const distC = Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y);
       if (distC < 125) {
         inst.urticanteFeito = true;
+        if (domPhysics && habitatScanner && (!inst.brain || !inst.brain.isActionOnCooldown("THREAT_SHOCKWAVE"))) {
+          if (inst.brain) inst.brain.triggerActionCooldown("THREAT_SHOCKWAVE");
+          domPhysics.triggerThreatShockwave(st.x, st.y, habitatScanner.blocks, inst.uid);
+        }
         inst.acaoEspecial = { tipo: "chute_urticante", fase: "chutando", tempo: 0, particulasLancadas: false };
         return;
       }
     }
 
+    // Aranha-Pavão assustada: fecha o leque imediatamente e apaga o palco (COURTSHIP_STAGE_LIFT startled)
+    if (inst.especie.id === "aranha_pavao") {
+      if (domPhysics) domPhysics.endCourtshipStage(inst.uid, true);
+      if (inst._classeDancaPavao) {
+        inst._classeDancaPavao = false;
+        inst.wrap.classList.remove("danca-pavao");
+      }
+    }
+
+    // Filhote Tecelão: fuga instantânea pelo fio aéreo (AERIAL_THREAD_ESCAPE) se houver reserva de seda >= 20
+    if (
+      inst.especie.id === "filhote" &&
+      st.tipo !== "ballooning" &&
+      (!inst.brain || inst.brain.physiology.silkReserve >= 20)
+    ) {
+      if (inst.brain) inst.brain.onSilkSpent(16);
+      acionarFugaBallooning(inst, cursorAtual.ativo ? cursorAtual : null);
+      return;
+    }
+
     limparAcaoEspecial(inst);
     inst.fugindo = true;
     inst.interacao = null;
+    inst.camuflagemRestante = 0;
+    inst._startle = null;
+    inst.atencaoClique = null;
+    inst._exitingHotZone = null;
+    inst._evadirFoco = null;
 
     if (st.tipo === "rapel_fio") {
       st.fase = "subindo";
@@ -5350,6 +5505,10 @@ const AranhasAtelie = (() => {
     if (inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao") {
       st.faseSalto = "no_ar";
       st.saltoT = 0;
+      if (domPhysics && habitatScanner) {
+        const hzTakeoff = habitatScanner.getHotZoneAt(st.x, st.y) || habitatScanner.getBlockAt(st.x, st.y);
+        if (hzTakeoff && hzTakeoff.el) domPhysics.triggerHopRecoil(hzTakeoff.el, 1.1);
+      }
     }
   }
 
@@ -5409,7 +5568,15 @@ const AranhasAtelie = (() => {
       inst._classeDancaPavao = dancaPavao;
       inst.wrap.classList.toggle("danca-pavao", dancaPavao);
     }
-    if (!dancaPavao && inst._baseDanca) inst._baseDanca = null;
+    if (!dancaPavao && inst._baseDanca) {
+      inst._baseDanca = null;
+      if (domPhysics) domPhysics.endCourtshipStage(inst.uid, false);
+    } else if (dancaPavao && domPhysics && habitatScanner) {
+      const palco = habitatScanner.getBlockAt(inst.estado.x, inst.estado.y) || (habitatScanner.getNearestSolidWall(inst.estado.x, inst.estado.y, 48)?.wall?.block);
+      if (palco && palco.el) {
+        domPhysics.updateCourtshipStage(inst.uid, palco.el, t);
+      }
+    }
     const cortejoZigueZague = ehPavao && Boolean(extras.cortejoZigueZague);
     const cortejoExibicao = ehPavao && Boolean(extras.cortejoExibicao);
     const cortejoCongelar = Boolean(extras.cortejoCongelar);
@@ -5604,15 +5771,23 @@ const AranhasAtelie = (() => {
       rotCefalo = Math.sin(t * 26) * 3;
       rotPalpos = Math.sin(t * 24) * 6;
     } else if (!andando && !noAr) {
-      inst.tempoComportamento += dt;
-      if (inst.comportamentoAtual === "grooming") {
-        rotCefalo = Math.sin(inst.tempoComportamento * 4.5) * 4;
+      let headTiltExtra = 0;
+      if (inst.microCtrl && inst.microCtrl.activeGesture) {
+        const gStep = inst.microCtrl.stepActiveGesture(dt);
+        inst.comportamentoAtual = gStep.ikKey;
+        inst.tempoComportamento = gStep.virtualTime;
+        headTiltExtra = gStep.headTiltDeg * 0.35;
+      } else {
+        inst.tempoComportamento += dt;
+      }
+      if (inst.comportamentoAtual === "grooming" || inst.comportamentoAtual === "banho_completo") {
+        rotCefalo = Math.sin(inst.tempoComportamento * 4.5) * 4 + headTiltExtra * 0.4;
         rotPalpos = Math.sin(inst.tempoComportamento * 12) * 11;
       } else if (inst.comportamentoAtual === "curiosa") {
-        rotCefalo = Math.sin(inst.tempoComportamento * 2.6) * 8;
+        rotCefalo = Math.sin(inst.tempoComportamento * 2.6) * 8 + headTiltExtra;
         rotPalpos = Math.sin(inst.tempoComportamento * 9) * 7;
       } else if (inst.comportamentoAtual === "probing") {
-        rotCefalo = Math.sin(inst.tempoComportamento * 2.2) * 4.5;
+        rotCefalo = Math.sin(inst.tempoComportamento * 2.2) * 4.5 + headTiltExtra * 0.5;
       } else if (inst.comportamentoAtual === "escovar_cerdas") {
         rotCefalo = Math.sin(inst.tempoComportamento * 2.4) * 2.5;
         rotPalpos = Math.sin(inst.tempoComportamento * 6.5) * 5;
@@ -6145,6 +6320,7 @@ const AranhasAtelie = (() => {
           if (pr.wrap) pr.wrap.style.opacity = Math.max(0, 1 - frac).toFixed(2);
         }
         if (ac.tempo >= durAli) {
+          if (inst.brain) inst.brain.onPreyConsumed(0.95);
           if (pr) {
             criarBolusExoesqueleto(ac.cx, ac.cy);
             removerPresa(pr);
@@ -6257,8 +6433,10 @@ const AranhasAtelie = (() => {
         flags.andando = false;
         inst.comportamentoAtual = "grooming";
         if (ac.tempo >= 0.95) {
+          if (inst.brain) inst.brain.onDewDrunk();
+          const continuar = Boolean(ac.continuarExplorando);
           inst.acaoEspecial = null;
-          encaminharParaSaidaBorda(inst, 1.0);
+          if (!continuar) encaminharParaSaidaBorda(inst, 1.0);
           return false;
         }
       }
@@ -6369,8 +6547,10 @@ const AranhasAtelie = (() => {
         return false;
       }
 
-      // Apenas a aranha "a" (ou a sobrevivente, se "a" saiu) avança o relógio compartilhado da disputa
-      const controlaRelogio = inst === disp.a || !ativas.includes(disp.a);
+      // Apenas a aranha "a" (ou a sobrevivente, se "a" já saiu da disputa) avança o relógio compartilhado da disputa
+      const aAtivaNaDisputa =
+        disp.a && ativas.includes(disp.a) && disp.a.acaoEspecial && disp.a.acaoEspecial.disputa === disp;
+      const controlaRelogio = inst === disp.a || !aAtivaNaDisputa;
       if (controlaRelogio) {
         disp.tempoFase += dt;
       }
@@ -7223,44 +7403,171 @@ const AranhasAtelie = (() => {
       }
     }
 
-    const temUIScanner = typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.getElevationAt === "function";
-    const emHotZone = temUIScanner ? AranhasCinematicaIK.isInsideHotZone(st.x, st.y) : false;
+    const temUIScanner = Boolean(habitatScanner) || (typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.getElevationAt === "function");
+    const emHotZone = habitatScanner
+      ? habitatScanner.isInsideHotZone(st.x, st.y)
+      : temUIScanner
+        ? AranhasCinematicaIK.isInsideHotZone(st.x, st.y)
+        : false;
     if (temUIScanner) {
-      const targetElev = AranhasCinematicaIK.getElevationAt(st.x, st.y);
+      const targetElev = habitatScanner ? habitatScanner.getElevationAt(st.x, st.y) : AranhasCinematicaIK.getElevationAt(st.x, st.y);
       if (targetElev !== inst._lastTargetElev) {
         inst._lastTargetElev = targetElev;
-        // Breve desaceleração de 0.15s–0.25s simulando subir/descer o degrau do card ou botão!
+        // Breve desaceleração de 0.15s–0.25s simulando subir/descer o degrau físico do card ou botão!
         inst._stepClimbTimer = rand(0.15, 0.25);
       }
       inst._currentElevation = lerp(inst._currentElevation || 0, targetElev, Math.min(1, dt * 10));
     }
 
-    // Regra "Passagem Livre, Sem Acampar" (HotZone Dwell Limit: 2.2s normal / 3.0s Golias)
+    if (habitatScanner && inst.microCtrl) {
+      inst.microCtrl.updateSpatialMemory(dt, habitatScanner.getZoneIdAt(st.x, st.y));
+    }
+
+    // Regra "Passagem Livre, Sem Acampar" (HotZone Dwell Limit: 2.2s normal / 3.0s Golias -> LEAVE_HOTZONE)
     const limiteHotZone = inst.especie.id === "tarantula_golias" ? 3.0 : 2.2;
     if (emHotZone && !inst.caca && !inst.acaoEspecial && !inst.fugindo && st.tipo !== "repouso_teia_canto") {
       inst._hotZoneDwellTime = (inst._hotZoneDwellTime || 0) + dt;
       if (inst._hotZoneDwellTime >= limiteHotZone && !inst._exitingHotZone) {
-        inst._exitingHotZone = AranhasCinematicaIK.getNearestPerchPoint(st.x, st.y);
+        inst._exitingHotZone = habitatScanner
+          ? habitatScanner.getEscapePointFromHotZone(st.x, st.y)
+          : AranhasCinematicaIK.getNearestPerchPoint(st.x, st.y);
         st.pausaRestante = 0;
         if (inst._burst) inst._burst.fase = "andando";
       }
     } else if (!emHotZone) {
-      inst._hotZoneDwellTime = 0;
+      inst._hotZoneDwellTime = Math.max(0, (inst._hotZoneDwellTime || 0) - dt * 2.5);
       if (inst._exitingHotZone) inst._exitingHotZone = null;
     }
 
-    if (inst.mente) {
+    // Cérebro Biológico Utility AI (SpiderBrain: 6 drives + 5 status fisiológicos + Histerese + Softmax Top-K + DECIDE_PAUSE)
+    let brainOut = null;
+    if (inst.brain) {
+      let menorPresaD = Infinity;
+      for (let kp = 0; kp < presasAtivas.length; kp++) {
+        const pr = presasAtivas[kp];
+        const dp = Math.hypot(pr.x - st.x, pr.y - st.y);
+        if (dp < menorPresaD) menorPresaD = dp;
+      }
+      let menorAranhaD = Infinity;
+      let predadorD = Infinity;
+      for (let ka = 0; ka < ativas.length; ka++) {
+        const oa = ativas[ka];
+        if (!oa || oa === inst) continue;
+        const da = Math.hypot(oa.estado.x - st.x, oa.estado.y - st.y);
+        if (da < menorAranhaD) menorAranhaD = da;
+        if (oa.especie.id === "tarantula_golias" && da < predadorD) predadorD = da;
+      }
+      const agoraMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const clickRecente = agoraMs - ultimoCliqueBancada.ts < 1200;
+      const distCliqueRec = clickRecente ? Math.hypot(ultimoCliqueBancada.x - st.x, ultimoCliqueBancada.y - st.y) : Infinity;
+      const dCur = cursorAtual.ativo ? Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y) : Infinity;
+      const pertoParede = habitatScanner ? Boolean(habitatScanner.getNearestSolidWall(st.x, st.y, 40)) : false;
+      const lumLocal = habitatScanner ? habitatScanner.getLuminanceAt(st.x, st.y) : 0.2;
+      const gapDisp = habitatScanner ? Boolean(habitatScanner.findBestWebGapNear(st.x, st.y, 280)) : false;
+
+      const prevAction = inst.brain.currentAction;
+      brainOut = inst.brain.update(dt, {
+        isMoving: (st.velEscalar || 0) > 0.12 && st.pausaRestante <= 0,
+        isSprinting: Boolean(inst.fugindo || (st.velEscalar || 0) > 1.45),
+        isClimbing: inst._stepClimbTimer > 0,
+        isWeaving: st.tipo === "repouso_teia_canto" && st.fase === "reparando_teia",
+        inHotZone: emHotZone,
+        hotZoneDwellTime: inst._hotZoneDwellTime || 0,
+        inWeb: st.tipo === "repouso_teia_canto" && st.fase === "aguardando_em_x",
+        nearWallOrCorner: pertoParede,
+        localLuminance: lumLocal,
+        hasAvailableWebGap: gapDisp,
+        cursorActive: cursorAtual.ativo,
+        cursorSpeed: cursorAtual.speed || 0,
+        cursorDist: dCur,
+        recentClickDist: distCliqueRec,
+        nearestPreyDist: menorPresaD,
+        nearbySpider: menorAranhaD < 320,
+        predatorDist: predadorD,
+        suggestedHeadingDeg: st.anguloAlvo
+      });
+
+      // Sincroniza inst.mente para telemetria em tempo real no HUD de Debug
+      if (inst.mente) {
+        inst.mente.curiosity = inst.brain.drives.curiosity;
+        inst.mente.caution = 100 - inst.brain.drives.safety;
+        inst.mente.energy = inst.brain.drives.stamina;
+      }
+
+      // Dispara transições biológicas autônomas e Física de DOM quando livre em ambiente visível
+      const livreAutonoma =
+        !inst.caca &&
+        !inst.acaoEspecial &&
+        !inst.interacao &&
+        !inst.fugindo &&
+        !emHotZone &&
+        Boolean(st.jaEntrouNaTela) &&
+        !st.saindoParaBorda &&
+        st.tipo !== "repouso_teia_canto" &&
+        st.tipo !== "ballooning";
+
+      if (livreAutonoma && brainOut.action !== prevAction) {
+        const act = brainOut.action;
+        if (act === "GROOM_SENSOR") {
+          const gestoGroom = inst.microCtrl ? inst.microCtrl.nextParametricGesture("groom") : null;
+          inst.comportamentoAtual = gestoGroom ? gestoGroom.ikKey : "grooming";
+          st.pausaRestante = gestoGroom ? gestoGroom.duration : rand(1.1, 1.8);
+          inst._pendingGroomFinish = true;
+        } else if (act === "REST_NAP" && inst.brain.physiology.adrenaline <= 25) {
+          inst.comportamentoAtual = "soneca_espreguica";
+          st.pausaRestante = rand(1.9, 2.75);
+        } else if (act === "PEACOCK_DANCE" && inst.especie.id === "aranha_pavao") {
+          inst.comportamentoAtual = "danca_pavao";
+          st.pausaRestante = rand(2.9, 4.1);
+        } else if (act === "TENSION_BRIDGE" && domPhysics && habitatScanner) {
+          const gap = habitatScanner.findBestWebGapNear(st.x, st.y, 280);
+          if (gap) {
+            domPhysics.startTensionBridge(inst.uid, inst.especie.id, gap);
+            inst._uiTarget = { x: gap.center.x, y: gap.center.y, edge: null, kind: "web_gap" };
+          }
+        } else if (act === "SILK_VEIL_DRAPE" && domPhysics && habitatScanner) {
+          const blk = habitatScanner.getBlockAt(st.x, st.y) || (habitatScanner.getNearestSolidWall(st.x, st.y, 72)?.wall?.block);
+          if (blk) {
+            domPhysics.startSilkVeilDrape(inst.uid, inst.especie.id, blk, () => {
+              if (inst.brain) inst.brain.onWebBroken();
+            });
+          }
+        } else if (act === "SEEK_DEW" && inst.brain.physiology.hydration < 35) {
+          const gx = Math.max(54, Math.min(vpW - 54, st.x + rand(-95, 95)));
+          const gy = Math.max(64, Math.min(vpH - 54, st.y + rand(-65, 65)));
+          const gotaEl = criarGotaOrvalho(gx, Math.max(12, gy - 44));
+          inst.acaoEspecial = {
+            tipo: "beber_orvalho",
+            fase: "indo",
+            gotaEl,
+            gx,
+            gy,
+            gotaYAtual: Math.max(12, gy - 44),
+            tempo: 0,
+            continuarExplorando: true
+          };
+        } else if (act === "MOLT_EVENT" && !inst._jaMudouExoesqueleto) {
+          inst._jaMudouExoesqueleto = true;
+          inst.acaoEspecial = {
+            tipo: "ecdise_muda",
+            fase: "indo",
+            alvoX: Math.max(85, Math.min(vpW - 85, st.x)),
+            alvoY: Math.max(85, Math.min(vpH - 85, st.y)),
+            tempo: 0,
+            exuviaCriada: false
+          };
+        }
+      }
+    } else if (inst.mente) {
       const m = inst.mente;
       if (m.memoriaMedo > 0) {
         m.memoriaMedo = Math.max(0, m.memoriaMedo - dt);
         m.caution = Math.max(25, m.caution - dt * 0.22);
       } else {
-        // Ambiente calmo (especialmente se usuário concentrado 20-40s sem mexer o mouse): habituação/confiança!
         const calmaMult = cursorAtual.paradoTempo >= 20 ? 2.4 : 1.0;
         m.caution = Math.max(12, m.caution - dt * 1.4 * calmaMult);
         m.curiosity = Math.min(95, m.curiosity + dt * (cursorAtual.paradoTempo >= 20 ? 1.8 : 0.45));
       }
-      // Energia cai devagar andando e recupera em pausa
       m.energy = Math.max(10, Math.min(100, m.energy + (flags.andando ? -dt * 1.1 : dt * 2.2)));
     }
 
@@ -7556,7 +7863,7 @@ const AranhasAtelie = (() => {
     } else if (inst.caca && atualizarCaca(inst, dt, flags)) {
       // Caça ativa assumiu o controle deste frame
     } else if (st.tipo === "contorno_card") {
-      // 9. Tigmotaxia: caminha exatamente pelas arestas e quinas de 90° de um card real da tela!
+      // 9. Tigmotaxia: contorna as paredes sólidas de um card real com desvios orgânicos (limite reto 90–140 px)!
       if (st.pausaRestante > 0) {
         flags.andando = false;
         st.pausaRestante -= dt;
@@ -7568,32 +7875,56 @@ const AranhasAtelie = (() => {
           const dx = alvo.x - st.x;
           const dy = alvo.y - st.y;
           const dist = Math.hypot(dx, dy);
-          // Ñanduobyeté desacelera suavemente para ~35 px/s ao contornar quinas de cards (Dossiê 2.2)
           const pertoQuina = dist < 42;
           const fatorQuina = pertoQuina ? Math.max(0.45, dist / 42) : 1.0;
           const velBase = inst.especie.velocidadeBase * ((inst.personalidade && inst.personalidade.agilidade) || 1.0);
           const vel = Math.max(24, velBase * 0.94 * fatorQuina);
-          if (dist <= vel * dt + 5) {
+
+          // Quebra qualquer aresta longa (> 90–140 px) com desvio orgânico (25°–55°) + tateio paramétrico!
+          const emTrechoInterno = st.idxAtual >= 2 && st.idxAtual < st.rota.length - 1;
+          if (emTrechoInterno && (inst._straightDist || 0) >= (inst._straightLimit || 115)) {
+            inst._straightDist = 0;
+            inst._straightLimit = rand(90, 140);
+            const desvio = (Math.random() < 0.5 ? -1 : 1) * rand(26, 52);
+            st._desvioContornoDeg = desvio;
+            st._desvioContornoTimer = rand(0.45, 0.80);
+            if (!emHotZone) {
+              const gCont = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+              st.pausaRestante = gCont ? Math.min(0.85, gCont.duration * 0.65) : rand(0.32, 0.65);
+              inst.comportamentoAtual = gCont ? gCont.ikKey : sortearComportamentoPausa(inst.especie, inst);
+            }
+          }
+
+          if (st._desvioContornoTimer > 0) {
+            st._desvioContornoTimer = Math.max(0, st._desvioContornoTimer - dt);
+          } else {
+            st._desvioContornoDeg = 0;
+          }
+
+          if (dist <= vel * dt + 6) {
             st.x = alvo.x;
             st.y = alvo.y;
             st.idxAtual += 1;
-            if (!st.pausaFeita && st.idxAtual === 3) {
+            if (!st.pausaFeita && st.idxAtual === 3 && !emHotZone) {
               st.pausaFeita = true;
-              st.pausaRestante = rand(1.4, 2.5);
-              inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
-            } else if (st.idxAtual < st.rota.length && Math.random() < 0.45) {
-              // Breve pausa de alerta na quina antes de virar 90°
-              st.pausaRestante = rand(0.28, 0.62);
-              inst.comportamentoAtual = "probing";
+              const gQuina = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+              st.pausaRestante = gQuina ? gQuina.duration : rand(1.1, 2.0);
+              inst.comportamentoAtual = gQuina ? gQuina.ikKey : sortearComportamentoPausa(inst.especie, inst);
+            } else if (st.idxAtual < st.rota.length && !emHotZone && Math.random() < 0.45) {
+              const gProbe = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+              st.pausaRestante = rand(0.28, 0.60);
+              inst.comportamentoAtual = gProbe ? gProbe.ikKey : "probing";
             }
             if (st.idxAtual >= st.rota.length) flags.terminado = true;
           } else {
-            st.anguloAlvo = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-            // Regra Turn-Before-Move: nas quinas de 90°, gira no próprio eixo antes de avançar!
+            const wobble = inst.microCtrl ? inst.microCtrl.sampleWanderNoise(inst.tempoVida) * 14 : 0;
+            const angBaseAresta = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+            st.anguloAlvo = angBaseAresta + (st._desvioContornoDeg || 0) + (emTrechoInterno ? wobble : 0);
             const angDiffCard = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
             if (angDiffCard <= 25) {
-              st.x += (dx / dist) * vel * dt;
-              st.y += (dy / dist) * vel * dt;
+              const radAvanco = (((st.angulo || 0) - 90) * Math.PI) / 180;
+              st.x += Math.cos(radAvanco) * vel * dt;
+              st.y += Math.sin(radAvanco) * vel * dt;
             } else {
               flags.andando = false;
             }
@@ -7739,6 +8070,21 @@ const AranhasAtelie = (() => {
     } else if (st.tipo === "rapel_fio") {
       st.balancoTempo += dt;
       const balanco = Math.sin(st.balancoTempo * 1.55) * (st.fase === "inspecionando" ? 11 : 4.5);
+      // SILK_TUG_PENDULUM: inclina botão/tag de ancoragem em sincronia com o pêndulo de rapel (Ñanduobyeté e Filhote)
+      if (
+        domPhysics &&
+        habitatScanner &&
+        (inst.especie.id === "nandu" || inst.especie.id === "filhote") &&
+        (!inst.brain || inst.brain.physiology.silkReserve > 25)
+      ) {
+        if (!inst._rappelAnchorEl) {
+          const topHz = habitatScanner.getHotZoneAt(st.xBase, 34) || habitatScanner.getHotZoneAt(st.xBase, 72) || habitatScanner.getBlockAt(st.xBase, 42);
+          if (topHz && topHz.el) inst._rappelAnchorEl = topHz.el;
+        }
+        if (inst._rappelAnchorEl) {
+          domPhysics.updateSilkPendulum(inst.uid, inst._rappelAnchorEl, balanco, st.fase === "subindo");
+        }
+      }
       if (st.fase === "descendo") {
         const restante = Math.max(0, st.profundidade - st.y);
         const fatorFreio = Math.min(1, Math.max(0.18, restante / 75));
@@ -7749,7 +8095,7 @@ const AranhasAtelie = (() => {
         if (st.y >= st.profundidade - 1.5) {
           st.fase = "inspecionando";
           st.tempoFase = 0;
-          inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
+          inst.comportamentoAtual = sortearComportamentoPausa(inst.especie, inst);
         }
       } else if (st.fase === "inspecionando") {
         flags.andando = false;
@@ -7766,7 +8112,10 @@ const AranhasAtelie = (() => {
         st.y -= inst.especie.velocidadeBase * st.velEscalar * dt;
         st.x = st.xBase + balanco * 0.35;
         st.anguloAlvo = balanco * 0.5;
-        if (st.y <= -inst.tamPx * 1.25) flags.terminado = true;
+        if (st.y <= -inst.tamPx * 1.25) {
+          if (domPhysics && inst._rappelAnchorEl) domPhysics.endSilkPendulum(inst.uid, false);
+          flags.terminado = true;
+        }
       }
     } else if (st.tipo === "espiadinha") {
       if (st.fase === "entrando") {
@@ -7846,6 +8195,10 @@ const AranhasAtelie = (() => {
         flags.andando = false;
         st.velEscalar = lerp(st.velEscalar, 0, dt * 10);
         st.pausaRestante -= dt;
+        if (st.pausaRestante <= 0 && inst._pendingGroomFinish) {
+          inst._pendingGroomFinish = false;
+          if (inst.brain) inst.brain.onGroomCompleted();
+        }
 
         if (inst.especie.curiosaCursor && cursorAtual.ativo) {
           const dCursor = Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y);
@@ -7857,8 +8210,16 @@ const AranhasAtelie = (() => {
           const alvoC = cursorAtual.ativo && Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y) <= 320 ? cursorAtual : null;
           aplicarDancaPavao(inst, st, flags, dt, alvoC, st.pausaRestante);
         }
+      } else if (brainOut && brainOut.inDecidePause && st.jaEntrouNaTela && !st.saindoParaBorda && !emHotZone) {
+        // DECIDE_PAUSE (0.25s–0.65s): Pausa de Antecipação Cognitiva encarando o novo alvo com tateio prévio
+        flags.andando = false;
+        st.velEscalar = lerp(st.velEscalar, 0, dt * 14);
+        if (inst._uiTarget) {
+          st.anguloAlvo = (Math.atan2(inst._uiTarget.y - st.y, inst._uiTarget.x - st.x) * 180) / Math.PI + 90;
+        }
+        inst.comportamentoAtual = "probing";
       } else {
-        // 1. Macro-Exploração pela Interface (uiTarget + EDGE_WALK) + Wander Steering + Turn-Before-Move + Burst & Hesitate
+        // 1. Macro-Exploração com Saturação Espacial (visitedZones) + Wander Steering (90–140 px) + Turn-Before-Move
         const spCfg = typeof AranhasCinematicaIK !== "undefined" && AranhasCinematicaIK.SPECIES_CONFIG
           ? AranhasCinematicaIK.SPECIES_CONFIG[inst.especie.id]
           : null;
@@ -7867,6 +8228,21 @@ const AranhasAtelie = (() => {
         const agilP = (inst.personalidade && inst.personalidade.agilidade) || 1.0;
         const ehSalticidae = inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao";
         const ehGolias = inst.especie.id === "tarantula_golias";
+
+        const selecionarNovoDestinoUI = () => {
+          if (habitatScanner && inst.microCtrl) {
+            const excl = inst.microCtrl.getExcludedZoneIds();
+            const actNow = inst.brain ? inst.brain.currentAction : "";
+            return habitatScanner.getRandomHabitatWaypoint(excl, {
+              preferGap: actNow === "MIGRATE_GAP" || actNow === "TENSION_BRIDGE",
+              preferHigh: actNow === "HIGH_VANTAGE_HOP" || actNow === "STAGE_SEEK",
+              preferDark: ehGolias || inst.especie.id === "aranha_joro"
+            });
+          }
+          return typeof AranhasCinematicaIK !== "undefined" && AranhasCinematicaIK.getRandomUIWaypoint
+            ? AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220)
+            : { x: vpW * 0.5, y: vpH * 0.5, edge: null, kind: "fallback" };
+        };
 
         let alvoVel = 0.95;
         let freioLerp = bCfg.brakeSharpness || 10;
@@ -7879,9 +8255,9 @@ const AranhasAtelie = (() => {
           st.jaEntrouNaTela = true;
         }
 
-        // Garante um Macro-objetivo real na interface (quina/borda de outro card ou sidebar a >= 220px)
+        // Garante um Macro-objetivo não saturado na interface (evitando os últimos 3 cards visitados!)
         if (!st.rotaGuiada && !inst._uiTarget && !inst._edgeWalk && st.t < 0.85 && temUIScanner) {
-          inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+          inst._uiTarget = selecionarNovoDestinoUI();
         }
 
         // Calcula direção orgânica combinando Macro-objetivo (uiTarget / EDGE_WALK / curva guiada) + Wander Steering suave
@@ -7892,23 +8268,23 @@ const AranhasAtelie = (() => {
           const alvoBez = pontoBezierCubica(Math.min(1, st.t + 0.16), st.p0, st.p1, st.p2, st.p3);
           dirOrg.targetAngleDeg = (Math.atan2(alvoBez.y - st.y, alvoBez.x - st.x) * 180) / Math.PI + 90;
         } else if (!st.jaEntrouNaTela) {
-          // Enquanto entra de fora da tela para dentro, caminha diretamente rumo ao primeiro ponto interno sem hesitar fora da borda
           const pEnt = inst._uiTarget || st.p1 || { x: vpW * 0.5, y: vpH * 0.5 };
           dirOrg.targetAngleDeg = (Math.atan2(pEnt.y - st.y, pEnt.x - st.x) * 180) / Math.PI + 90;
         } else if (st.t < 0.85 && typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.calcularDirecaoOrganica === "function") {
           dirOrg = AranhasCinematicaIK.calcularDirecaoOrganica(inst, dt, st.anguloAlvo, inst.tempoVida);
           if (inst._edgeWalk) {
-            // EDGE_WALK: caminha 80-200px seguindo a moldura do card antes de descansar ou trocar de destino!
+            // EDGE_WALK: segmentos retos estritamente limitados a 90–135 px seguindo a moldura sólida do card!
             const ew = inst._edgeWalk;
             const dxE = ew.endX - st.x;
             const dyE = ew.endY - st.y;
             const distE = Math.hypot(dxE, dyE);
-            if (distE < 18 || ew.tempo > 5.5) {
+            if (distE < 18 || ew.tempo > 4.2) {
               inst._edgeWalk = null;
-              inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+              inst._uiTarget = selecionarNovoDestinoUI();
               if (!emHotZone) {
-                st.pausaRestante = rand(0.9, 1.8);
-                inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
+                const gPausa = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+                st.pausaRestante = gPausa ? gPausa.duration : rand(0.8, 1.6);
+                inst.comportamentoAtual = gPausa ? gPausa.ikKey : sortearComportamentoPausa(inst.especie, inst);
               }
             } else {
               ew.tempo += dt;
@@ -7920,13 +8296,13 @@ const AranhasAtelie = (() => {
             const dyU = ut.y - st.y;
             const distU = Math.hypot(dxU, dyU);
             if (distU < 36) {
-              // Chegou na borda escolhida: inicia EDGE_WALK ao longo da moldura do card!
+              if (ut.blockId && inst.microCtrl) inst.microCtrl.markZoneVisited(ut.blockId);
               if (ut.edge && !emHotZone) {
                 const e = ut.edge;
                 const eLen = Math.max(1, Math.hypot(e.x2 - e.x1, e.y2 - e.y1));
                 const uxE = (e.x2 - e.x1) / eLen;
                 const uyE = (e.y2 - e.y1) / eLen;
-                const stepLen = Math.min(eLen * 0.7, rand(80, 200));
+                const stepLen = Math.min(eLen * 0.65, rand(90, 135));
                 const dirSign = Math.hypot(e.x2 - st.x, e.y2 - st.y) > Math.hypot(e.x1 - st.x, e.y1 - st.y) ? 1 : -1;
                 inst._edgeWalk = {
                   endX: Math.max(24, Math.min(vpW - 24, st.x + uxE * dirSign * stepLen)),
@@ -7934,21 +8310,20 @@ const AranhasAtelie = (() => {
                   tempo: 0
                 };
               } else {
-                inst._uiTarget = AranhasCinematicaIK.getRandomUIWaypoint(st.x, st.y, 220);
+                inst._uiTarget = selecionarNovoDestinoUI();
                 if (!emHotZone) {
-                  st.pausaRestante = rand(0.7, 1.5);
-                  inst.comportamentoAtual = ehGolias ? "probing" : sortearComportamentoPausa(inst.especie);
+                  const gPausa = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+                  st.pausaRestante = gPausa ? gPausa.duration : rand(0.7, 1.4);
+                  inst.comportamentoAtual = gPausa ? gPausa.ikKey : sortearComportamentoPausa(inst.especie, inst);
                 }
               }
-              inst._uiTarget = null;
+              if (inst._edgeWalk) inst._uiTarget = null;
             } else {
               const angMacro = (Math.atan2(dyU, dxU) * 180) / Math.PI + 90;
-              // 68% rumo ao Macro-objetivo + 32% Wander orgânico (garante cruzar a tela toda sem rodar em círculos!)
-              dirOrg.targetAngleDeg = lerpAngulo(angMacro, dirOrg.targetAngleDeg, 0.32);
+              dirOrg.targetAngleDeg = lerpAngulo(angMacro, dirOrg.targetAngleDeg, 0.36);
             }
           }
         } else if (st.p3) {
-          // Na reta final da visita, direciona suavemente para sair pela borda
           dirOrg.targetAngleDeg = (Math.atan2(st.p3.y - st.y, st.p3.x - st.x) * 180) / Math.PI + 90;
         }
 
@@ -8002,22 +8377,51 @@ const AranhasAtelie = (() => {
             const bonusCentro = dirOrg.inOpenCenter ? 1.32 : 1.0;
             // Desaceleração breve ao subir/descer degrau de relevo (0.15s–0.25s)
             const fatorDegrau = inst._stepClimbTimer > 0 ? 0.46 : 1.0;
-            alvoVel = (bCfg.burstPower || 1.15) * easeRamp * easeBrake * agilP * bonusCentro * fatorDegrau;
+            const adrMul = brainOut ? brainOut.adrenalineSpeedMul || 1.0 : 1.0;
+            const stamMul = brainOut ? brainOut.staminaSpeedMul || 1.0 : 1.0;
+            alvoVel = (bCfg.burstPower || 1.15) * easeRamp * easeBrake * agilP * bonusCentro * fatorDegrau * adrMul * stamMul;
 
             st.anguloAlvo = lerpAngulo(st.anguloAlvo, dirOrg.targetAngleDeg, Math.min(1, dt * (ehGolias ? 2.6 : 4.6)));
 
+            const limiteRetoAtingido = st.jaEntrouNaTela && !st.saindoParaBorda && (inst._straightDist || 0) >= (inst._straightLimit || 115);
             const pararPorQuina = !emHotZone && dirOrg.nearCorner && b.tempo > 0.35 && Math.random() < dt * 2.2;
-            if (!emHotZone && st.jaEntrouNaTela && !st.saindoParaBorda && (b.tempo >= b.duracao || pararPorQuina) && st.t > 0.06 && st.t < 0.88) {
+
+            if (limiteRetoAtingido) {
+              inst._straightDist = 0;
+              const radH = (((st.angulo || 0) - 90) * Math.PI) / 180;
+              const seg = inst.microCtrl
+                ? inst.microCtrl.nextWanderSegment(radH, st.x, st.y, vpW, vpH)
+                : { straightLimitPx: rand(90, 140), deviationDeg: (Math.random() < 0.5 ? -1 : 1) * rand(25, 75), pauseSec: rand(0.35, 0.85) };
+              inst._straightLimit = seg.straightLimitPx;
+              const novoAng = st.angulo + seg.deviationDeg;
+              const radNovo = ((novoAng - 90) * Math.PI) / 180;
+              const probeDist = rand(95, 138);
+              inst._edgeWalk = null;
+              inst._uiTarget = {
+                x: Math.max(padEntrada, Math.min(vpW - padEntrada, st.x + Math.cos(radNovo) * probeDist)),
+                y: Math.max(padEntrada, Math.min(vpH - padEntrada, st.y + Math.sin(radNovo) * probeDist)),
+                edge: null,
+                kind: "wander_deviation"
+              };
+              if (!emHotZone) {
+                const gSeg = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
+                b.fase = "pausa_curta";
+                b.tempo = 0;
+                b.pausaDuracao = (gSeg ? Math.min(0.95, gSeg.duration * 0.72) : seg.pauseSec) / ritmoP;
+                b.olharOffset = seg.deviationDeg;
+                b.recuoRestantePx = Math.random() < 0.26 ? rand(5, 9) : 0;
+                inst.comportamentoAtual = gSeg ? gSeg.ikKey : sortearComportamentoPausa(inst.especie, inst);
+              } else {
+                st.anguloAlvo = novoAng;
+              }
+            } else if (!emHotZone && st.jaEntrouNaTela && !st.saindoParaBorda && (b.tempo >= b.duracao || pararPorQuina) && st.t > 0.06 && st.t < 0.88) {
+              const gCurta = inst.microCtrl ? inst.microCtrl.nextParametricGesture() : null;
               b.fase = "pausa_curta";
               b.tempo = 0;
-              b.pausaDuracao = rand(bCfg.pauseMin, bCfg.pauseMax) / ritmoP;
-              b.olharOffset = (Math.random() < 0.5 ? 1 : -1) * rand(20, ehSalticidae ? 48 : 70);
+              b.pausaDuracao = (gCurta ? gCurta.duration : rand(bCfg.pauseMin, bCfg.pauseMax)) / ritmoP;
+              b.olharOffset = (Math.random() < 0.5 ? 1 : -1) * rand(25, ehSalticidae ? 56 : 75);
               b.recuoRestantePx = Math.random() < 0.28 ? rand(5, 10) : 0;
-              inst.comportamentoAtual = ehSalticidae
-                ? "curiosa"
-                : ehGolias
-                  ? "probing"
-                  : sortearComportamentoPausa(inst.especie);
+              inst.comportamentoAtual = gCurta ? gCurta.ikKey : sortearComportamentoPausa(inst.especie, inst);
             }
           }
         }
@@ -8047,6 +8451,10 @@ const AranhasAtelie = (() => {
             flags.escalaY = 1 - p * 0.22;
             if (st.saltoT >= 1) {
               criarOndaVibracao(st.x, st.y, "solo");
+              if (domPhysics && habitatScanner) {
+                const hzTk = habitatScanner.getHotZoneAt(st.x, st.y) || habitatScanner.getBlockAt(st.x, st.y);
+                if (hzTk && hzTk.el) domPhysics.triggerHopRecoil(hzTk.el, 0.9);
+              }
               st.faseSalto = "no_ar";
               st.saltoT = 0;
             }
@@ -8073,8 +8481,12 @@ const AranhasAtelie = (() => {
             flags.escalaY = 1 - bounce * 0.11;
             if (st.saltoT >= 1) {
               st.faseSalto = "andando";
+              if (domPhysics && habitatScanner) {
+                const hzLd = habitatScanner.getHotZoneAt(st.x, st.y) || habitatScanner.getBlockAt(st.x, st.y);
+                if (hzLd && hzLd.el) domPhysics.triggerHopRecoil(hzLd.el, 1.0);
+              }
               st.pausaRestante = rand(0.55, 1.15);
-              inst.comportamentoAtual = sortearComportamentoPausa(inst.especie);
+              inst.comportamentoAtual = sortearComportamentoPausa(inst.especie, inst);
             }
           }
         }
@@ -8121,6 +8533,24 @@ const AranhasAtelie = (() => {
           }
           // Mantém dentro da viewport apenas DEPOIS que a aranha já entrou pelas bordas (nunca puxa do lado de fora para dentro num frame!)
           if (st.jaEntrouNaTela && !st.saindoParaBorda && !st.rotaGuiada && st.t < 0.85) {
+            // Obstáculos sólidos de Nível 1 (cards e sidebar): impede atravessar rasante como papel; exige escalada frontal!
+            if (habitatScanner && !flags.noAr) {
+              const actNow = inst.brain ? inst.brain.currentAction : "";
+              const permiteEscalar =
+                Boolean(inst._exitingHotZone) ||
+                ((!inst.brain || inst.brain.drives.stamina >= 24) &&
+                  actNow !== "PATROL_EDGE" &&
+                  actNow !== "EDGE_AMBUSH");
+              const resSolido = habitatScanner.resolveSolidObstacleStep(prevX, prevY, st.x, st.y, permiteEscalar);
+              st.x = resSolido.x;
+              st.y = resSolido.y;
+              if (resSolido.climbedStep) {
+                inst._stepClimbTimer = rand(0.16, 0.25);
+              } else if (resSolido.deflected) {
+                const tangDeg = (Math.atan2(resSolido.wallNormalX || 0, -(resSolido.wallNormalY || 1)) * 180) / Math.PI + 90;
+                st.anguloAlvo = lerpAngulo(st.anguloAlvo, tangDeg, 0.65);
+              }
+            }
             st.x = Math.max(padEntrada, Math.min(vpW - padEntrada, st.x));
             st.y = Math.max(padEntrada, Math.min(vpH - padEntrada, st.y));
           }
@@ -8162,6 +8592,31 @@ const AranhasAtelie = (() => {
       : (turnCfg ? turnCfg.turnRateBase : 8);
     st.angulo = lerpAngulo(st.angulo, st.anguloAlvo, Math.min(1, dt * turnRate));
     const desloc = Math.hypot(st.x - prevX, st.y - prevY);
+
+    // Acumula distância em linha reta para garantir que NENHUMA aranha exceda 90–140 px retos sem desviar!
+    const deltaGiroReto = Math.abs(((st.angulo - (inst._lastStraightHeading ?? st.angulo) + 540) % 360) - 180);
+    if (deltaGiroReto > 22) {
+      inst._straightDist = 0;
+      inst._lastStraightHeading = st.angulo;
+    } else if (flags.andando && !flags.noAr) {
+      inst._straightDist = (inst._straightDist || 0) + desloc;
+    }
+
+    // SEISMIC_STEP (Tarântula Golias): onda sutil de 1px nos itens da barra lateral ao caminhar pesado por perto
+    if (
+      domPhysics &&
+      habitatScanner &&
+      inst.especie.id === "tarantula_golias" &&
+      flags.andando &&
+      desloc > 0.08 &&
+      inst.tempoVida - (inst._lastSeismicStepTs || 0) >= 0.22
+    ) {
+      inst._lastSeismicStepTs = inst.tempoVida;
+      const itensProx = habitatScanner.getSidebarItemsNear(st.x, st.y, 92);
+      if (itensProx.length > 0) {
+        domPhysics.triggerSeismicStep(itensProx);
+      }
+    }
 
     // Altura Z dinâmica (agachamento cola sombra no corpo; salto/rapel/ballooning afasta sombra)
     inst._alturaZ = flags.agachando || flags.encolhida
@@ -8327,6 +8782,9 @@ const AranhasAtelie = (() => {
       for (let i = presasAtivas.length - 1; i >= 0; i--) {
         atualizarPresa(presasAtivas[i], dt);
       }
+      if (domPhysics) {
+        domPhysics.update(dt, cursorAtual);
+      }
       if (typeof AranhasCinematicaIK !== "undefined") {
         AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, ts);
       }
@@ -8475,9 +8933,13 @@ const AranhasAtelie = (() => {
     for (let i = 0; i < ativas.length; i++) {
       const inst = ativas[i];
       if (inst.fugindo || inst.defesaRestante > 0) continue;
-      if (inst.caca || inst.acaoEspecial) continue;
 
       const dist = Math.hypot(clientX - inst.estado.x, clientY - inst.estado.y);
+      if (inst.acaoEspecial) {
+        if (inst.acaoEspecial.tipo === "chute_urticante") continue;
+        if (inst.acaoEspecial.tipo === "tatear_cursor" && !(dist < 44 && cursorRapido)) continue;
+      }
+      if (inst.camuflagemRestante > 0 && dist >= 42) continue;
       const coragem = (inst.personalidade && inst.personalidade.coragem) || 1.0;
       const raioBase = inst.especie.posturaDefensiva ? 112 : 84;
       // Movimento brusco do cursor assusta a uma distância ligeiramente maior (estilo vídeo Itsy)
@@ -8560,7 +9022,7 @@ const AranhasAtelie = (() => {
     garantirCamada();
 
     window.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse") processarPonteiro(e.clientX, e.clientY);
+      if (e.pointerType !== "touch") processarPonteiro(e.clientX, e.clientY);
     }, { passive: true });
 
     window.addEventListener("touchstart", (e) => {
@@ -8612,6 +9074,8 @@ const AranhasAtelie = (() => {
 
     window.addEventListener("pointerdown", (e) => {
       if (e.target && e.target.closest && e.target.closest("#aranhas-debug-hud")) return;
+      ultimoCliqueBancada = { x: e.clientX, y: e.clientY, ts: performance.now() };
+      if (domPhysics) domPhysics.notifyUserClick(e.clientX, e.clientY, e.target);
       liberarAreaDeFoco(e.target, e.clientX, e.clientY);
     }, { passive: true });
 
@@ -8712,6 +9176,33 @@ const AranhasAtelie = (() => {
     };
   }
 
+  function obterTelemetriaCognitiva() {
+    return {
+      habitat: habitatScanner
+        ? {
+            blocks: habitatScanner.blocks.length,
+            hotZones: habitatScanner.hotZones.length,
+            webGaps: habitatScanner.webGaps.length
+          }
+        : null,
+      aranhas: ativas.map((a) => ({
+        uid: a.uid,
+        especie: a.especie.id,
+        x: Math.round(a.estado.x),
+        y: Math.round(a.estado.y),
+        elevation: Number((a._currentElevation || 0).toFixed(2)),
+        straightDist: Math.round(a._straightDist || 0),
+        straightLimit: Math.round(a._straightLimit || 0),
+        hotZoneDwellTime: Number((a._hotZoneDwellTime || 0).toFixed(2)),
+        exitingHotZone: Boolean(a._exitingHotZone),
+        brain: a.brain ? a.brain.getTelemetrySnapshot() : null,
+        recentActions: a.microCtrl ? a.microCtrl.actionHistory.map((h) => h.id) : [],
+        recentMicros: a.microCtrl ? a.microCtrl.microHistory.map((h) => h.id) : [],
+        visitedZones: a.microCtrl ? a.microCtrl.visitedZones.map((z) => z.zoneId) : []
+      }))
+    };
+  }
+
   const api = {
     init,
     invocarAgora,
@@ -8720,6 +9211,7 @@ const AranhasAtelie = (() => {
     forcarCenaRaridade,
     limparTeias,
     obterResumoEcossistema,
+    obterTelemetriaCognitiva,
     aplicarConfiguracao,
     limparTodas,
     ESPECIES: ESPECIES.map((e) => ({ id: e.id, nome: e.nome, raridade: e.raridade })),

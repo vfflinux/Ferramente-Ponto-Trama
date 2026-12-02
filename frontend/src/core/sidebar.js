@@ -15,6 +15,7 @@ const BarraLateral = (() => {
     "amostra",
     "banco-amostras",
     "editor-graficos",
+    "lousa",
     "tabelas-conversao"
   ];
   const PADRAO_VISIVEIS = ["projetos", "contador-carreiras", "receitas", "precificacao", "fios"];
@@ -737,7 +738,7 @@ const BarraLateral = (() => {
         const t = e.touches[0];
         const alvo = e.target;
         if (
-          alvo?.closest?.("#canvas-editor-graficos, #overlay-contador-tela-toda, #modal-lightbox-galeria, #popup-ferramentas-lateral")
+          alvo?.closest?.("#canvas-editor-graficos, #lousa-canvas-container, #overlay-contador-tela-toda, #modal-lightbox-galeria, #popup-ferramentas-lateral")
         ) {
           edgeSwipe = null;
           return;

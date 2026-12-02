@@ -43,7 +43,11 @@ def verificar_referencias_html_sw() -> None:
 def verificar_modulos() -> None:
     obrigatorios = {
         "frontend/src/core/aranhas-cinematica-ik.js": ["AranhasCinematicaIK", "atualizarBiomecanicaAranha", "renderizarFrame"],
-        "frontend/src/core/aranhas-atelie.js": ["AranhasAtelie", "AranhasCinematicaIK", "avaliacao_ameaca", "esgrima_patas"],
+        "frontend/src/world/UIScanner.js": ["UIScanner", "resolveSolidObstacleStep", "getEscapePointFromHotZone", "webGaps"],
+        "frontend/src/world/DOMPhysicsBridge.js": ["DOMPhysicsBridge", "startTensionBridge", "triggerHeavyShove", "triggerHopRecoil", "startSilkVeilDrape", "updateCourtshipStage", "triggerThreatShockwave"],
+        "frontend/src/ai/MicroActionController.js": ["MicroActionController", "getActionPenalty", "nextParametricGesture", "nextWanderSegment"],
+        "frontend/src/ai/SpiderBrain.js": ["SpiderBrain", "SPECIES_ECOLOGY", "LEAVE_HOTZONE", "decidePause"],
+        "frontend/src/core/aranhas-atelie.js": ["AranhasAtelie", "AranhasCinematicaIK", "SpiderBrain", "MicroActionController", "DOMPhysicsBridge", "avaliacao_ameaca", "esgrima_patas"],
         "frontend/src/core/historico-acoes.js": ["HistoricoAcoes", "gerarFichaOrcamentoPDF", "alternarMiniJanelaTopo", "abrirModalSnapshots"],
         "frontend/src/modules/contador-carreiras.js": ["calcularTextoRitmoETA", "btn-contador-mini-topo"],
         "frontend/src/modules/leitor-receitas.js": ["abrirModalConferenciaEstoque", "btn-conferir-estoque-receita"],

@@ -3232,6 +3232,39 @@ svg circle[stroke-dasharray] {
 :root[data-tema-base="escuro-custom"] .conv-tabela-wrapper {
   background: var(--dt-surface);
   border-color: var(--dt-border);
+  color: var(--dt-ink);
+}
+
+:root[data-tema-base="escuro-custom"] .home-bv-titulo,
+:root[data-tema-base="escuro-custom"] .home-hero-nome,
+:root[data-tema-base="escuro-custom"] .home-anel-texto,
+:root[data-tema-base="escuro-custom"] .home-metrica-dados strong,
+:root[data-tema-base="escuro-custom"] .home-recente-info strong,
+:root[data-tema-base="escuro-custom"] .busca-item-titulo,
+:root[data-tema-base="escuro-custom"] .card-fio-nome,
+:root[data-tema-base="escuro-custom"] .modal-titulo,
+:root[data-tema-base="escuro-custom"] .barra-ativo-rotulo,
+:root[data-tema-base="escuro-custom"] .barra-ativo-nome,
+:root[data-tema-base="escuro-custom"] .meta-tema-cfg strong,
+:root[data-tema-base="escuro-custom"] .pasta-corpo,
+:root[data-tema-base="escuro-custom"] .pasta-aba-topo,
+:root[data-tema-base="escuro-custom"] .btn-cfg-suave,
+:root[data-tema-base="escuro-custom"] .btn-seg-cfg,
+:root[data-tema-base="escuro-custom"] .btn-barra-ativo.secundario {
+  color: var(--dt-ink);
+}
+
+:root[data-tema-base="escuro-custom"] .home-metrica-icone,
+:root[data-tema-base="escuro-custom"] .home-bv-ilustra,
+:root[data-tema-base="escuro-custom"] .home-hero-capa {
+  background: var(--dt-surface-2);
+  border-color: var(--dt-border);
+  color: var(--dt-ink);
+}
+
+:root[data-tema-base="escuro-custom"] .home-eyebrow,
+:root[data-tema-base="escuro-custom"] .meta-tema-cfg span {
+  color: var(--dt-ink-soft);
 }
 
 :root[data-tema-base="escuro-custom"] .pasta-corpo,
@@ -3327,6 +3360,11 @@ svg circle[stroke-dasharray] {
 
 :root[data-tema-base="escuro-custom"] .btn-novo-fio,
 :root[data-tema-base="escuro-custom"] .btn-acao-primaria,
+:root[data-tema-base="escuro-custom"] .btn-cfg-primario,
+:root[data-tema-base="escuro-custom"] .btn-novo-projeto-primario,
+:root[data-tema-base="escuro-custom"] .btn-adicionar-contador,
+:root[data-tema-base="escuro-custom"] .btn-nova-amostra-banco,
+:root[data-tema-base="escuro-custom"] .btn-novo-item-bib,
 :root[data-tema-base="escuro-custom"] .btn-modo-fios.ativo,
 :root[data-tema-base="escuro-custom"] .btn-sim-modo.ativo,
 :root[data-tema-base="escuro-custom"] .btn-simulador-fios,
@@ -3363,4 +3401,1003 @@ svg circle[stroke-dasharray] {
 
 :root[data-tema-base="escuro-custom"] .overlay-contador-tela-toda {
   background: radial-gradient(circle at 50% 40%, var(--dt-surface) 0%, var(--dt-bar) 100%);
+}
+
+/* ==========================================================================
+   8. NOVAS PALETAS (CONTRASTE ESCURO + CONTRASTE CLARO)
+      - Lavanda & Menta:  #744577, #F0E9B6, #ACCFA3, #84C5B1
+      - Ardósia & Coral:  #EFE8DD, #76ABAE, #303841, #FF5722
+      - Jardim Botânico:  #2A7C13, #76C457, #FFF8CF, #FBE6C2
+      - Safira & Céu:     #E3F2FD, #90CAF9, #2196F3, #0D47A1
+   ========================================================================== */
+
+/* 8A. LAVANDA & MENTA — CONTRASTE ESCURO */
+:root[data-tema="lavanda"] {
+  --cor-fundo-profundo: #4b2a4d;
+  --cor-fundo-base: #4b2a4d;
+  --cor-fundo-principal: #744577;
+  --cor-destaque: #5e3661;
+  --cor-destaque-hover: #825185;
+  --cor-destaque-ativo: #4b2a4d;
+  --cor-texto-principal: #f0e9b6;
+  --cor-branco: #fffdf5;
+  --cor-borda-suave: rgba(172, 207, 163, 0.28);
+  --cor-foco-destaque: #84c5b1;
+
+  --creme-opacidade-85: rgba(240, 233, 182, 0.92);
+  --creme-opacidade-75: rgba(240, 233, 182, 0.84);
+  --creme-opacidade-70: rgba(240, 233, 182, 0.78);
+  --creme-opacidade-65: rgba(172, 207, 163, 0.82);
+  --creme-opacidade-50: rgba(172, 207, 163, 0.62);
+  --creme-opacidade-45: rgba(172, 207, 163, 0.54);
+  --creme-opacidade-40: rgba(172, 207, 163, 0.45);
+  --creme-opacidade-30: rgba(132, 197, 177, 0.36);
+  --creme-opacidade-25: rgba(132, 197, 177, 0.28);
+  --creme-opacidade-20: rgba(132, 197, 177, 0.22);
+  --creme-opacidade-15: rgba(132, 197, 177, 0.16);
+  --creme-opacidade-12: rgba(132, 197, 177, 0.12);
+
+  --azul-medio-opacidade-95: rgba(94, 54, 97, 0.95);
+  --azul-medio-opacidade-70: rgba(94, 54, 97, 0.76);
+  --azul-medio-opacidade-55: rgba(94, 54, 97, 0.6);
+  --azul-medio-opacidade-50: rgba(94, 54, 97, 0.52);
+  --azul-medio-opacidade-40: rgba(94, 54, 97, 0.42);
+
+  --dt-bar: #4b2a4d;
+  --dt-header: #5e3661;
+  --dt-header-border: rgba(132, 197, 177, 0.45);
+  --dt-bg: #744577;
+  --dt-surface: #633a66;
+  --dt-surface-2: #825185;
+  --dt-modal: #563059;
+  --dt-input: #452647;
+  --dt-accent: #84c5b1;
+  --dt-accent-hover: #accfa3;
+  --dt-accent-text: #2f1731;
+  --dt-pill-bg: #f0e9b6;
+  --dt-pill-text: #3e2040;
+  --dt-ring: #84c5b1;
+  --dt-ring-soft: rgba(172, 207, 163, 0.24);
+  --dt-border: rgba(172, 207, 163, 0.26);
+  --dt-ink: #f0e9b6;
+  --dt-ink-soft: #accfa3;
+  --dt-grad-hero: linear-gradient(135deg, #5e3661 0%, #4b2a4d 100%);
+  --dt-grad-progress: linear-gradient(90deg, #84c5b1 0%, #f0e9b6 100%);
+}
+
+/* 8B. ARDÓSIA & CORAL — CONTRASTE ESCURO */
+:root[data-tema="ardosia"] {
+  --cor-fundo-profundo: #232930;
+  --cor-fundo-base: #232930;
+  --cor-fundo-principal: #303841;
+  --cor-destaque: #ff5722;
+  --cor-destaque-hover: #e64a19;
+  --cor-destaque-ativo: #283038;
+  --cor-texto-principal: #efe8dd;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(118, 171, 174, 0.3);
+  --cor-foco-destaque: #76abae;
+
+  --creme-opacidade-85: rgba(239, 232, 221, 0.92);
+  --creme-opacidade-75: rgba(239, 232, 221, 0.84);
+  --creme-opacidade-70: rgba(239, 232, 221, 0.78);
+  --creme-opacidade-65: rgba(118, 171, 174, 0.85);
+  --creme-opacidade-50: rgba(118, 171, 174, 0.65);
+  --creme-opacidade-45: rgba(118, 171, 174, 0.56);
+  --creme-opacidade-40: rgba(118, 171, 174, 0.46);
+  --creme-opacidade-30: rgba(118, 171, 174, 0.34);
+  --creme-opacidade-25: rgba(118, 171, 174, 0.26);
+  --creme-opacidade-20: rgba(118, 171, 174, 0.2);
+  --creme-opacidade-15: rgba(118, 171, 174, 0.15);
+  --creme-opacidade-12: rgba(118, 171, 174, 0.11);
+
+  --azul-medio-opacidade-95: rgba(48, 56, 65, 0.96);
+  --azul-medio-opacidade-70: rgba(59, 70, 82, 0.78);
+  --azul-medio-opacidade-55: rgba(59, 70, 82, 0.62);
+  --azul-medio-opacidade-50: rgba(59, 70, 82, 0.54);
+  --azul-medio-opacidade-40: rgba(59, 70, 82, 0.44);
+
+  --dt-bar: #232930;
+  --dt-header: #283038;
+  --dt-header-border: rgba(118, 171, 174, 0.48);
+  --dt-bg: #303841;
+  --dt-surface: #38424d;
+  --dt-surface-2: #414d59;
+  --dt-modal: #2a323a;
+  --dt-input: #20262c;
+  --dt-accent: #ff5722;
+  --dt-accent-hover: #e64a19;
+  --dt-accent-text: #ffffff;
+  --dt-pill-bg: #efe8dd;
+  --dt-pill-text: #232930;
+  --dt-ring: #76abae;
+  --dt-ring-soft: rgba(118, 171, 174, 0.22);
+  --dt-border: rgba(118, 171, 174, 0.26);
+  --dt-ink: #efe8dd;
+  --dt-ink-soft: #76abae;
+  --dt-grad-hero: linear-gradient(135deg, #3b4652 0%, #232930 100%);
+  --dt-grad-progress: linear-gradient(90deg, #76abae 0%, #ff5722 100%);
+}
+
+/* 8C. JARDIM BOTÂNICO — CONTRASTE ESCURO */
+:root[data-tema="botanico"] {
+  --cor-fundo-profundo: #184a0a;
+  --cor-fundo-base: #184a0a;
+  --cor-fundo-principal: #21630f;
+  --cor-destaque: #2a7c13;
+  --cor-destaque-hover: #35961a;
+  --cor-destaque-ativo: #1c540c;
+  --cor-texto-principal: #fff8cf;
+  --cor-branco: #fffef5;
+  --cor-borda-suave: rgba(251, 230, 194, 0.26);
+  --cor-foco-destaque: #76c457;
+
+  --creme-opacidade-85: rgba(255, 248, 207, 0.92);
+  --creme-opacidade-75: rgba(251, 230, 194, 0.86);
+  --creme-opacidade-70: rgba(251, 230, 194, 0.8);
+  --creme-opacidade-65: rgba(251, 230, 194, 0.74);
+  --creme-opacidade-50: rgba(251, 230, 194, 0.6);
+  --creme-opacidade-45: rgba(251, 230, 194, 0.52);
+  --creme-opacidade-40: rgba(251, 230, 194, 0.44);
+  --creme-opacidade-30: rgba(118, 196, 87, 0.36);
+  --creme-opacidade-25: rgba(118, 196, 87, 0.28);
+  --creme-opacidade-20: rgba(118, 196, 87, 0.22);
+  --creme-opacidade-15: rgba(118, 196, 87, 0.16);
+  --creme-opacidade-12: rgba(118, 196, 87, 0.12);
+
+  --azul-medio-opacidade-95: rgba(42, 124, 19, 0.95);
+  --azul-medio-opacidade-70: rgba(42, 124, 19, 0.76);
+  --azul-medio-opacidade-55: rgba(42, 124, 19, 0.6);
+  --azul-medio-opacidade-50: rgba(42, 124, 19, 0.52);
+  --azul-medio-opacidade-40: rgba(42, 124, 19, 0.42);
+
+  --dt-bar: #184a0a;
+  --dt-header: #2a7c13;
+  --dt-header-border: rgba(118, 196, 87, 0.55);
+  --dt-bg: #21630f;
+  --dt-surface: #287313;
+  --dt-surface-2: #31851a;
+  --dt-modal: #1c540c;
+  --dt-input: #143d08;
+  --dt-accent: #76c457;
+  --dt-accent-hover: #8ed470;
+  --dt-accent-text: #103306;
+  --dt-pill-bg: #fff8cf;
+  --dt-pill-text: #184a0a;
+  --dt-ring: #76c457;
+  --dt-ring-soft: rgba(251, 230, 194, 0.2);
+  --dt-border: rgba(251, 230, 194, 0.24);
+  --dt-ink: #fff8cf;
+  --dt-ink-soft: #fbe6c2;
+  --dt-grad-hero: linear-gradient(135deg, #2a7c13 0%, #184a0a 100%);
+  --dt-grad-progress: linear-gradient(90deg, #76c457 0%, #fbe6c2 100%);
+}
+
+/* 8D. SAFIRA & CÉU — CONTRASTE ESCURO */
+:root[data-tema="safira"] {
+  --cor-fundo-profundo: #082c66;
+  --cor-fundo-base: #082c66;
+  --cor-fundo-principal: #0d47a1;
+  --cor-destaque: #2196f3;
+  --cor-destaque-hover: #42a5f5;
+  --cor-destaque-ativo: #0a357a;
+  --cor-texto-principal: #e3f2fd;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(144, 202, 249, 0.28);
+  --cor-foco-destaque: #90caf9;
+
+  --creme-opacidade-85: rgba(227, 242, 253, 0.92);
+  --creme-opacidade-75: rgba(227, 242, 253, 0.85);
+  --creme-opacidade-70: rgba(227, 242, 253, 0.78);
+  --creme-opacidade-65: rgba(144, 202, 249, 0.84);
+  --creme-opacidade-50: rgba(144, 202, 249, 0.64);
+  --creme-opacidade-45: rgba(144, 202, 249, 0.56);
+  --creme-opacidade-40: rgba(144, 202, 249, 0.46);
+  --creme-opacidade-30: rgba(144, 202, 249, 0.34);
+  --creme-opacidade-25: rgba(144, 202, 249, 0.26);
+  --creme-opacidade-20: rgba(144, 202, 249, 0.2);
+  --creme-opacidade-15: rgba(144, 202, 249, 0.15);
+  --creme-opacidade-12: rgba(144, 202, 249, 0.12);
+
+  --azul-medio-opacidade-95: rgba(13, 71, 161, 0.95);
+  --azul-medio-opacidade-70: rgba(21, 90, 194, 0.76);
+  --azul-medio-opacidade-55: rgba(21, 90, 194, 0.6);
+  --azul-medio-opacidade-50: rgba(21, 90, 194, 0.52);
+  --azul-medio-opacidade-40: rgba(21, 90, 194, 0.42);
+
+  --dt-bar: #082c66;
+  --dt-header: #0b3c8a;
+  --dt-header-border: rgba(144, 202, 249, 0.48);
+  --dt-bg: #0d47a1;
+  --dt-surface: #1254b8;
+  --dt-surface-2: #1964d1;
+  --dt-modal: #0a357a;
+  --dt-input: #072659;
+  --dt-accent: #2196f3;
+  --dt-accent-hover: #42a5f5;
+  --dt-accent-text: #ffffff;
+  --dt-pill-bg: #e3f2fd;
+  --dt-pill-text: #082c66;
+  --dt-ring: #90caf9;
+  --dt-ring-soft: rgba(144, 202, 249, 0.22);
+  --dt-border: rgba(144, 202, 249, 0.26);
+  --dt-ink: #e3f2fd;
+  --dt-ink-soft: #90caf9;
+  --dt-grad-hero: linear-gradient(135deg, #1558bd 0%, #082c66 100%);
+  --dt-grad-progress: linear-gradient(90deg, #2196f3 0%, #90caf9 100%);
+}
+
+/* 8E. SUPORTE CONTRASTE ESCURO PARA TEMAS NATIVAMENTE CLAROS (CLARO / LINHO / SÁLVIA) */
+:root[data-tema="claro"][data-tema-base="escuro-custom"] {
+  --cor-fundo-profundo: #0d1a38;
+  --cor-fundo-base: #0d1a38;
+  --cor-fundo-principal: #16264d;
+  --cor-destaque: #2a478a;
+  --cor-destaque-hover: #385eb3;
+  --cor-destaque-ativo: #101e40;
+  --cor-texto-principal: #f4eee1;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(244, 238, 225, 0.22);
+  --cor-foco-destaque: #7aa2f7;
+
+  --dt-bar: #0d1a38;
+  --dt-header: #1c3163;
+  --dt-header-border: rgba(244, 238, 225, 0.2);
+  --dt-bg: #16264d;
+  --dt-surface: #1d3263;
+  --dt-surface-2: #243e78;
+  --dt-modal: #112045;
+  --dt-input: #0c1733;
+  --dt-accent: #385eb3;
+  --dt-accent-hover: #4973cf;
+  --dt-accent-text: #ffffff;
+  --dt-pill-bg: #f4eee1;
+  --dt-pill-text: #16264d;
+  --dt-ring: #7aa2f7;
+  --dt-ring-soft: rgba(244, 238, 225, 0.18);
+  --dt-border: rgba(244, 238, 225, 0.2);
+  --dt-ink: #f4eee1;
+  --dt-ink-soft: rgba(244, 238, 225, 0.78);
+  --dt-grad-hero: linear-gradient(135deg, #233b72 0%, #101d3d 100%);
+  --dt-grad-progress: linear-gradient(90deg, #5b87e8 0%, #f4eee1 100%);
+}
+
+:root[data-tema="linho"][data-tema-base="escuro-custom"] {
+  --cor-fundo-profundo: #2b1710;
+  --cor-fundo-base: #2b1710;
+  --cor-fundo-principal: #3d2118;
+  --cor-destaque: #a4472d;
+  --cor-destaque-hover: #bf5639;
+  --cor-destaque-ativo: #311a12;
+  --cor-texto-principal: #f6efe4;
+  --cor-branco: #fffbf4;
+  --cor-borda-suave: rgba(246, 239, 228, 0.22);
+  --cor-foco-destaque: #d97a5c;
+
+  --dt-bar: #2b1710;
+  --dt-header: #5c2718;
+  --dt-header-border: rgba(246, 239, 228, 0.2);
+  --dt-bg: #3d2118;
+  --dt-surface: #4c2a1f;
+  --dt-surface-2: #5b3326;
+  --dt-modal: #331b13;
+  --dt-input: #26130d;
+  --dt-accent: #a4472d;
+  --dt-accent-hover: #bf5639;
+  --dt-accent-text: #fffbf4;
+  --dt-pill-bg: #f6efe4;
+  --dt-pill-text: #2b1710;
+  --dt-ring: #d97a5c;
+  --dt-ring-soft: rgba(246, 239, 228, 0.18);
+  --dt-border: rgba(246, 239, 228, 0.2);
+  --dt-ink: #f6efe4;
+  --dt-ink-soft: rgba(246, 239, 228, 0.78);
+  --dt-grad-hero: linear-gradient(135deg, #6e3222 0%, #311a12 100%);
+  --dt-grad-progress: linear-gradient(90deg, #a4472d 0%, #f6efe4 100%);
+}
+
+:root[data-tema="linho"][data-tema-base="escuro-custom"] main,
+:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-ferramenta,
+:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-home,
+:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-inventario-fios {
+  background-color: var(--dt-bg);
+  background-image: none;
+  color: var(--dt-ink);
+}
+
+:root[data-tema="salvia"][data-tema-base="escuro-custom"] main,
+:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-ferramenta,
+:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-home,
+:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-inventario-fios {
+  background-color: var(--dt-bg);
+  background-image: none;
+  color: var(--dt-ink);
+}
+
+:root[data-tema="salvia"][data-tema-base="escuro-custom"] {
+  --cor-fundo-profundo: #162620;
+  --cor-fundo-base: #162620;
+  --cor-fundo-principal: #21372f;
+  --cor-destaque: #6b9080;
+  --cor-destaque-hover: #82a898;
+  --cor-destaque-ativo: #1a2d26;
+  --cor-texto-principal: #eef4ee;
+  --cor-branco: #f9fbf8;
+  --cor-borda-suave: rgba(238, 244, 238, 0.22);
+  --cor-foco-destaque: #82a898;
+
+  --dt-bar: #162620;
+  --dt-header: #243b32;
+  --dt-header-border: rgba(130, 168, 152, 0.35);
+  --dt-bg: #21372f;
+  --dt-surface: #29453b;
+  --dt-surface-2: #325448;
+  --dt-modal: #1a2d26;
+  --dt-input: #13211c;
+  --dt-accent: #6b9080;
+  --dt-accent-hover: #82a898;
+  --dt-accent-text: #101f19;
+  --dt-pill-bg: #eef4ee;
+  --dt-pill-text: #162620;
+  --dt-ring: #82a898;
+  --dt-ring-soft: rgba(238, 244, 238, 0.18);
+  --dt-border: rgba(238, 244, 238, 0.2);
+  --dt-ink: #eef4ee;
+  --dt-ink-soft: #b8d0c4;
+  --dt-grad-hero: linear-gradient(135deg, #2b473c 0%, #162620 100%);
+  --dt-grad-progress: linear-gradient(90deg, #6b9080 0%, #eef4ee 100%);
+}
+
+/* ==========================================================================
+   9. MOTOR DE CONTRASTE CLARO PARA TODOS OS TEMAS (FUNDOS CLAROS + ELEMENTOS ESCUROS)
+   ========================================================================== */
+
+:root[data-tema="lavanda"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #fcf9e8;
+  --cor-fundo-base: #e6dea6;
+  --cor-fundo-principal: #f0e9b6;
+  --cor-destaque: #744577;
+  --cor-destaque-hover: #5e3661;
+  --cor-destaque-ativo: #e5dda5;
+  --cor-texto-principal: #432245;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(116, 69, 119, 0.24);
+  --cor-foco-destaque: #744577;
+
+  --creme-opacidade-85: rgba(67, 34, 69, 0.92);
+  --creme-opacidade-75: rgba(67, 34, 69, 0.84);
+  --creme-opacidade-70: rgba(67, 34, 69, 0.78);
+  --creme-opacidade-65: rgba(67, 34, 69, 0.72);
+  --creme-opacidade-50: rgba(67, 34, 69, 0.58);
+  --creme-opacidade-45: rgba(67, 34, 69, 0.5);
+  --creme-opacidade-40: rgba(67, 34, 69, 0.42);
+  --creme-opacidade-30: rgba(116, 69, 119, 0.28);
+  --creme-opacidade-25: rgba(116, 69, 119, 0.22);
+  --creme-opacidade-20: rgba(116, 69, 119, 0.17);
+  --creme-opacidade-15: rgba(116, 69, 119, 0.13);
+  --creme-opacidade-12: rgba(116, 69, 119, 0.1);
+
+  --lt-bar: #744577;
+  --lt-bar-ink: #f0e9b6;
+  --lt-header: #5e3661;
+  --lt-header-border: #84c5b1;
+  --lt-accent: #744577;
+  --lt-accent-hover: #5e3661;
+  --lt-accent-text: #f0e9b6;
+  --lt-surface-tint: rgba(172, 207, 163, 0.24);
+  --lt-ring: #744577;
+  --lt-grad-progress: linear-gradient(90deg, #84c5b1 0%, #744577 100%);
+}
+
+:root[data-tema="ardosia"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #faf7f2;
+  --cor-fundo-base: #dfd5c6;
+  --cor-fundo-principal: #efe8dd;
+  --cor-destaque: #303841;
+  --cor-destaque-hover: #ff5722;
+  --cor-destaque-ativo: #e2d8c9;
+  --cor-texto-principal: #303841;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(48, 56, 65, 0.22);
+  --cor-foco-destaque: #ff5722;
+
+  --creme-opacidade-85: rgba(48, 56, 65, 0.92);
+  --creme-opacidade-75: rgba(48, 56, 65, 0.84);
+  --creme-opacidade-70: rgba(48, 56, 65, 0.78);
+  --creme-opacidade-65: rgba(48, 56, 65, 0.7);
+  --creme-opacidade-50: rgba(48, 56, 65, 0.56);
+  --creme-opacidade-45: rgba(48, 56, 65, 0.48);
+  --creme-opacidade-40: rgba(48, 56, 65, 0.4);
+  --creme-opacidade-30: rgba(48, 56, 65, 0.28);
+  --creme-opacidade-25: rgba(48, 56, 65, 0.22);
+  --creme-opacidade-20: rgba(48, 56, 65, 0.17);
+  --creme-opacidade-15: rgba(48, 56, 65, 0.13);
+  --creme-opacidade-12: rgba(48, 56, 65, 0.1);
+
+  --lt-bar: #303841;
+  --lt-bar-ink: #efe8dd;
+  --lt-header: #303841;
+  --lt-header-border: #76abae;
+  --lt-accent: #ff5722;
+  --lt-accent-hover: #e64a19;
+  --lt-accent-text: #ffffff;
+  --lt-surface-tint: rgba(118, 171, 174, 0.18);
+  --lt-ring: #ff5722;
+  --lt-grad-progress: linear-gradient(90deg, #76abae 0%, #ff5722 100%);
+}
+
+:root[data-tema="botanico"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #fffdf0;
+  --cor-fundo-base: #fbe6c2;
+  --cor-fundo-principal: #fff8cf;
+  --cor-destaque: #2a7c13;
+  --cor-destaque-hover: #20610e;
+  --cor-destaque-ativo: #fbe6c2;
+  --cor-texto-principal: #194d0a;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(42, 124, 19, 0.24);
+  --cor-foco-destaque: #2a7c13;
+
+  --creme-opacidade-85: rgba(25, 77, 10, 0.92);
+  --creme-opacidade-75: rgba(25, 77, 10, 0.84);
+  --creme-opacidade-70: rgba(25, 77, 10, 0.78);
+  --creme-opacidade-65: rgba(25, 77, 10, 0.7);
+  --creme-opacidade-50: rgba(25, 77, 10, 0.56);
+  --creme-opacidade-45: rgba(25, 77, 10, 0.48);
+  --creme-opacidade-40: rgba(25, 77, 10, 0.4);
+  --creme-opacidade-30: rgba(42, 124, 19, 0.28);
+  --creme-opacidade-25: rgba(42, 124, 19, 0.22);
+  --creme-opacidade-20: rgba(42, 124, 19, 0.17);
+  --creme-opacidade-15: rgba(42, 124, 19, 0.13);
+  --creme-opacidade-12: rgba(42, 124, 19, 0.1);
+
+  --lt-bar: #2a7c13;
+  --lt-bar-ink: #fff8cf;
+  --lt-header: #2a7c13;
+  --lt-header-border: #76c457;
+  --lt-accent: #2a7c13;
+  --lt-accent-hover: #76c457;
+  --lt-accent-text: #fff8cf;
+  --lt-surface-tint: rgba(251, 230, 194, 0.55);
+  --lt-ring: #2a7c13;
+  --lt-grad-progress: linear-gradient(90deg, #76c457 0%, #2a7c13 100%);
+}
+
+:root[data-tema="safira"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #ffffff;
+  --cor-fundo-base: #bbdefb;
+  --cor-fundo-principal: #e3f2fd;
+  --cor-destaque: #0d47a1;
+  --cor-destaque-hover: #2196f3;
+  --cor-destaque-ativo: #d2e9fc;
+  --cor-texto-principal: #0d47a1;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(13, 71, 161, 0.22);
+  --cor-foco-destaque: #2196f3;
+
+  --creme-opacidade-85: rgba(13, 71, 161, 0.92);
+  --creme-opacidade-75: rgba(13, 71, 161, 0.84);
+  --creme-opacidade-70: rgba(13, 71, 161, 0.78);
+  --creme-opacidade-65: rgba(13, 71, 161, 0.72);
+  --creme-opacidade-50: rgba(13, 71, 161, 0.58);
+  --creme-opacidade-45: rgba(13, 71, 161, 0.5);
+  --creme-opacidade-40: rgba(13, 71, 161, 0.42);
+  --creme-opacidade-30: rgba(33, 150, 243, 0.3);
+  --creme-opacidade-25: rgba(33, 150, 243, 0.24);
+  --creme-opacidade-20: rgba(33, 150, 243, 0.18);
+  --creme-opacidade-15: rgba(33, 150, 243, 0.13);
+  --creme-opacidade-12: rgba(33, 150, 243, 0.1);
+
+  --lt-bar: #0d47a1;
+  --lt-bar-ink: #e3f2fd;
+  --lt-header: #0d47a1;
+  --lt-header-border: #90caf9;
+  --lt-accent: #2196f3;
+  --lt-accent-hover: #0d47a1;
+  --lt-accent-text: #ffffff;
+  --lt-surface-tint: rgba(144, 202, 249, 0.25);
+  --lt-ring: #2196f3;
+  --lt-grad-progress: linear-gradient(90deg, #90caf9 0%, #0d47a1 100%);
+}
+
+:root[data-tema="noite"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #ffffff;
+  --cor-fundo-base: #dce3f2;
+  --cor-fundo-principal: #f2f5fc;
+  --cor-destaque: #18284d;
+  --cor-destaque-hover: #253f7a;
+  --cor-destaque-ativo: #e4eaf7;
+  --cor-texto-principal: #050812;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(5, 8, 18, 0.22);
+  --cor-foco-destaque: #18284d;
+
+  --creme-opacidade-85: rgba(5, 8, 18, 0.92);
+  --creme-opacidade-75: rgba(5, 8, 18, 0.84);
+  --creme-opacidade-70: rgba(5, 8, 18, 0.78);
+  --creme-opacidade-65: rgba(5, 8, 18, 0.7);
+  --creme-opacidade-50: rgba(5, 8, 18, 0.56);
+  --creme-opacidade-45: rgba(5, 8, 18, 0.48);
+  --creme-opacidade-40: rgba(5, 8, 18, 0.4);
+  --creme-opacidade-30: rgba(5, 8, 18, 0.26);
+  --creme-opacidade-25: rgba(5, 8, 18, 0.2);
+  --creme-opacidade-20: rgba(5, 8, 18, 0.16);
+  --creme-opacidade-15: rgba(5, 8, 18, 0.12);
+  --creme-opacidade-12: rgba(5, 8, 18, 0.09);
+
+  --lt-bar: #050812;
+  --lt-bar-ink: #f7f1de;
+  --lt-header: #111b36;
+  --lt-header-border: #80abff;
+  --lt-accent: #18284d;
+  --lt-accent-hover: #253f7a;
+  --lt-accent-text: #ffffff;
+  --lt-surface-tint: rgba(24, 40, 77, 0.08);
+  --lt-ring: #18284d;
+  --lt-grad-progress: linear-gradient(90deg, #18284d 0%, #253f7a 100%);
+}
+
+:root[data-tema="ameixa"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #fffdf5;
+  --cor-fundo-base: #e5daa4;
+  --cor-fundo-principal: #f6f0d2;
+  --cor-destaque: #430a5d;
+  --cor-destaque-hover: #5f374b;
+  --cor-destaque-ativo: #ece2b4;
+  --cor-texto-principal: #2b063d;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(67, 10, 93, 0.22);
+  --cor-foco-destaque: #5f374b;
+
+  --creme-opacidade-85: rgba(43, 6, 61, 0.92);
+  --creme-opacidade-75: rgba(43, 6, 61, 0.84);
+  --creme-opacidade-70: rgba(43, 6, 61, 0.78);
+  --creme-opacidade-65: rgba(95, 55, 75, 0.82);
+  --creme-opacidade-50: rgba(95, 55, 75, 0.65);
+  --creme-opacidade-45: rgba(95, 55, 75, 0.56);
+  --creme-opacidade-40: rgba(95, 55, 75, 0.46);
+
+  --lt-bar: #2b063d;
+  --lt-bar-ink: #eee4b1;
+  --lt-header: #430a5d;
+  --lt-header-border: #8c6a5d;
+  --lt-accent: #5f374b;
+  --lt-accent-hover: #430a5d;
+  --lt-accent-text: #fffdf5;
+  --lt-surface-tint: rgba(140, 106, 93, 0.14);
+  --lt-ring: #5f374b;
+  --lt-grad-progress: linear-gradient(90deg, #8c6a5d 0%, #430a5d 100%);
+}
+
+:root[data-tema="mel"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #fffdf6;
+  --cor-fundo-base: #efd998;
+  --cor-fundo-principal: #fbf2d4;
+  --cor-destaque: #cc6f00;
+  --cor-destaque-hover: #4d2a00;
+  --cor-destaque-ativo: #f3e4b5;
+  --cor-texto-principal: #331b00;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(77, 42, 0, 0.22);
+  --cor-foco-destaque: #cc6f00;
+
+  --creme-opacidade-85: rgba(51, 27, 0, 0.92);
+  --creme-opacidade-75: rgba(51, 27, 0, 0.84);
+  --creme-opacidade-70: rgba(51, 27, 0, 0.78);
+  --creme-opacidade-65: rgba(77, 42, 0, 0.76);
+  --creme-opacidade-50: rgba(77, 42, 0, 0.6);
+  --creme-opacidade-45: rgba(77, 42, 0, 0.52);
+  --creme-opacidade-40: rgba(77, 42, 0, 0.44);
+
+  --lt-bar: #331b00;
+  --lt-bar-ink: #f9e6a8;
+  --lt-header: #4d2a00;
+  --lt-header-border: #f2a900;
+  --lt-accent: #cc6f00;
+  --lt-accent-hover: #4d2a00;
+  --lt-accent-text: #ffffff;
+  --lt-surface-tint: rgba(242, 169, 0, 0.16);
+  --lt-ring: #cc6f00;
+  --lt-grad-progress: linear-gradient(90deg, #f2a900 0%, #cc6f00 100%);
+}
+
+:root[data-tema="floresta"][data-tema-base="claro"] {
+  --cor-fundo-profundo: #fffcf8;
+  --cor-fundo-base: #ebd7c2;
+  --cor-fundo-principal: #f8eadc;
+  --cor-destaque: #09251c;
+  --cor-destaque-hover: #a55704;
+  --cor-destaque-ativo: #f3d2af;
+  --cor-texto-principal: #09251c;
+  --cor-branco: #ffffff;
+  --cor-borda-suave: rgba(9, 37, 28, 0.22);
+  --cor-foco-destaque: #a55704;
+
+  --creme-opacidade-85: rgba(9, 37, 28, 0.92);
+  --creme-opacidade-75: rgba(9, 37, 28, 0.84);
+  --creme-opacidade-70: rgba(9, 37, 28, 0.78);
+  --creme-opacidade-65: rgba(9, 37, 28, 0.72);
+  --creme-opacidade-50: rgba(9, 37, 28, 0.58);
+  --creme-opacidade-45: rgba(9, 37, 28, 0.5);
+  --creme-opacidade-40: rgba(9, 37, 28, 0.42);
+
+  --lt-bar: #051711;
+  --lt-bar-ink: #f8eadc;
+  --lt-header: #09251c;
+  --lt-header-border: #a55704;
+  --lt-accent: #a55704;
+  --lt-accent-hover: #09251c;
+  --lt-accent-text: #ffffff;
+  --lt-surface-tint: rgba(243, 210, 175, 0.35);
+  --lt-ring: #a55704;
+  --lt-grad-progress: linear-gradient(90deg, #a55704 0%, #09251c 100%);
+}
+
+/* Aplicação compartilhada de barra lateral, cabeçalho e acentos no Contraste Claro para temas com --lt-bar */
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="lavanda"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="ardosia"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="botanico"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="safira"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="noite"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="ameixa"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="mel"] .nav-mobile-inferior,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .icon,
+:root[data-tema-base="claro"][data-tema="floresta"] .nav-mobile-inferior {
+  background-color: var(--lt-bar);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoNavegar,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .nomeLogo,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoFerramenta,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoNavegar {
+  color: var(--lt-bar-ink);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="lavanda"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="botanico"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="safira"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="noite"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="mel"] .nav-mob-btn.ativo,
+:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoFerramenta.ativo,
+:root[data-tema-base="claro"][data-tema="floresta"] .nav-mob-btn.ativo {
+  background-color: var(--lt-accent);
+  color: var(--lt-accent-text);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho {
+  background-color: var(--lt-header);
+  border-bottom: 2px solid var(--lt-header-border);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .subtitulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .titulo-ferramenta,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .subtitulo-ferramenta {
+  color: var(--lt-bar-ink);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-acao-primaria,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-seg-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-home-primario,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-home-hero-primario,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-acao-primaria {
+  background-color: var(--lt-accent);
+  border-color: var(--lt-accent);
+  color: var(--lt-accent-text);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="safira"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="noite"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="mel"] .home-anel-valor,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-anel-valor {
+  stroke: var(--lt-ring);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="lavanda"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="botanico"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="safira"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="safira"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="noite"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="noite"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="mel"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="mel"] .barra-progresso-fill,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-recente-fill,
+:root[data-tema-base="claro"][data-tema="floresta"] .barra-progresso-fill {
+  background: var(--lt-grad-progress);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="botanico"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="safira"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="noite"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="mel"] .card-tema-cfg.ativo,
+:root[data-tema-base="claro"][data-tema="floresta"] .card-tema-cfg.ativo {
+  border-color: var(--lt-accent);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-item-bib,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-projeto-primario,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-adicionar-contador,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-nova-amostra-banco,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-fio,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-item-bib {
+  background-color: var(--lt-bar-ink);
+  color: var(--lt-bar);
+  border-color: var(--lt-bar-ink);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-backup-fios,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-estoque-precificacao,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-consultar-gaveta,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-ajuda-amostra,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-modo-avancado-amostra,
+:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-backup-fios {
+  color: var(--lt-bar-ink);
+  border-color: var(--lt-header-border);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-cfg-primario,
+:root[data-tema-base="claro"][data-tema="lavanda"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="botanico"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="safira"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="noite"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="mel"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
+:root[data-tema-base="claro"][data-tema="floresta"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo {
+  background-color: var(--lt-accent);
+  border-color: var(--lt-accent);
+  color: var(--lt-accent-text);
+}
+
+:root[data-tema-base="claro"][data-tema="lavanda"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="lavanda"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="lavanda"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="lavanda"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="ardosia"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="ardosia"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="botanico"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="botanico"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="botanico"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="botanico"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="safira"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="safira"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="safira"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="safira"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="safira"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="safira"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="safira"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="safira"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="noite"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="noite"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="noite"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="noite"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="noite"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="noite"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="noite"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="noite"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="ameixa"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="ameixa"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="mel"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="mel"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="mel"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="mel"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="mel"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="mel"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="mel"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="mel"] .btn-cfg-suave,
+:root[data-tema-base="claro"][data-tema="floresta"] .barra-ativo-rotulo,
+:root[data-tema-base="claro"][data-tema="floresta"] .barra-ativo-nome,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-bv-titulo,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-hero-nome,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-anel-texto,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-metrica-dados strong,
+:root[data-tema-base="claro"][data-tema="floresta"] .home-recente-info strong,
+:root[data-tema-base="claro"][data-tema="floresta"] .btn-cfg-suave {
+  color: var(--cor-texto-principal);
 }

@@ -40,6 +40,7 @@ const BuscaGlobal = (() => {
     { chave: "amostra", nome: "Calculadora de Amostra & Medidas", icone: "📐", sub: "Regra de 3, tensão, aumentos e diminuições", palavras: "amostra tensao gauge pontos centimetros aumentos" },
     { chave: "banco-amostras", nome: "Banco de Amostras", icone: "🧪", sub: "Histórico de amostras de tensão salvas", palavras: "banco amostras historico tensao fotos" },
     { chave: "editor-graficos", nome: "Editor de Gráficos (Pixel Art / Tapestry)", icone: "🎨", sub: "Grade de pixels, crochê conduzido e C2C", palavras: "graficos pixel art tapestry c2c grade desenho" },
+    { chave: "lousa", nome: "A Lousa (Moodboard, Diagramas & Jacquard)", icone: "🖼️", sub: "Canvas infinito, símbolos de crochê, mandala e matriz de pontos", palavras: "lousa canvas moodboard simbolos croche mandala jacquard sticky notas" },
     { chave: "tabelas-conversao", nome: "Tabelas de Conversão e Medidas", icone: "📏", sub: "Agulhas mm/US/UK, TEX/CYC e medidas padrão", palavras: "tabelas conversao medidas touca meia blusa manta bolsa cyc tex" },
     { chave: "configuracoes", nome: "Configurações", icone: "⚙️", sub: "Temas, nome do ateliê, barra lateral e backup", palavras: "configuracoes tema claro escuro backup exportar importar" }
   ];

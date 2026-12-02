@@ -6,7 +6,7 @@
 // imediatamente quando online/local e funcionar 100% offline sem rede.
 // ==========================================================================
 
-const CACHE_NOME = "ponto-e-trama-offline-v53";
+const CACHE_NOME = "ponto-e-trama-offline-v56";
 
 const RECURSOS_ESSENCIAIS = [
   "./",
@@ -30,6 +30,7 @@ const RECURSOS_ESSENCIAIS = [
   "./styles/modules/calculadora-amostra.css",
   "./styles/modules/banco-amostras.css",
   "./styles/modules/editor-graficos.css",
+  "./styles/modules/lousa.css",
   "./styles/modules/tabelas-conversao.css",
   "./styles/modules/configuracoes.css",
   "./styles/modules/ferramentas-atelie-pro.css",
@@ -46,6 +47,9 @@ const RECURSOS_ESSENCIAIS = [
   "./src/core/aranhas-debug-hud.js",
   "./src/core/math.js",
   "./src/world/UIScanner.js",
+  "./src/world/DOMPhysicsBridge.js",
+  "./src/ai/MicroActionController.js",
+  "./src/ai/SpiderBrain.js",
   "./src/entities/GaitController.js",
   "./src/entities/Spider.js",
   "./src/modules/home.js",
@@ -62,6 +66,7 @@ const RECURSOS_ESSENCIAIS = [
   "./src/modules/banco-amostras.js",
   "./src/modules/editor-graficos.js",
   "./src/modules/editor-simbolos-croche.js",
+  "./src/modules/lousa.js",
   "./src/modules/tabelas-conversao.js",
   "./src/modules/configuracoes.js",
   "./src/main.js"

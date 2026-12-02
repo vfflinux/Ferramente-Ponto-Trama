@@ -844,7 +844,9 @@ const EditorGraficos = (() => {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(ox, oy, gridW, gridH);
 
-    const temaClaro = document.documentElement.getAttribute("data-tema") === "claro";
+    const temaClaro =
+      document.documentElement.getAttribute("data-tema-base") === "claro" ||
+      document.documentElement.getAttribute("data-tema") === "claro";
     ctx.fillStyle = temaClaro ? "#16264d" : "rgba(252, 241, 208, 0.85)";
     const passoNumY = ch < 12 ? 5 : ch < 18 ? 2 : 1;
     const passoNumX = cw < 14 ? 5 : cw < 20 ? 2 : 1;

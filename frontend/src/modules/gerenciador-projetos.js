@@ -1202,6 +1202,12 @@ const GerenciadorProjetos = (() => {
           : "Desenhar ou importar gráfico";
     }
 
+    const lousaResumo = document.getElementById("ws-resumo-lousa");
+    if (lousaResumo) {
+      const qtdLousa = Array.isArray(projeto.lousa?.nodes) ? projeto.lousa.nodes.length : 0;
+      lousaResumo.textContent = qtdLousa > 0 ? `${qtdLousa} ${qtdLousa === 1 ? "elemento" : "elementos"} na lousa` : "Moodboard, diagramas e jacquard";
+    }
+
     const aumResumo = document.getElementById("ws-resumo-aum-dim");
     if (aumResumo) {
       const ptsRef = projeto.contadores?.[0]?.pontosPorCarreira || 0;
@@ -2380,6 +2386,7 @@ const GerenciadorProjetos = (() => {
     document.getElementById("btn-ws-ir-amostra")?.addEventListener("click", () => abrirNaFerramenta("amostra"));
     document.getElementById("btn-ws-ir-precificacao")?.addEventListener("click", () => abrirNaFerramenta("precificacao"));
     document.getElementById("btn-ws-ir-grafico")?.addEventListener("click", () => abrirNaFerramenta("editor-graficos"));
+    document.getElementById("btn-ws-ir-lousa")?.addEventListener("click", () => abrirNaFerramenta("lousa"));
     document.getElementById("btn-ws-ir-aum-dim")?.addEventListener("click", async () => {
       const p = obterProjetoPorId(projetoWorkspaceId);
       const ptsRef = p?.contadores?.[0]?.pontosPorCarreira || 0;

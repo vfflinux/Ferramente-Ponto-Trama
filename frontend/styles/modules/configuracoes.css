@@ -487,7 +487,31 @@
   box-shadow: var(--sombra-sm);
 }
 
-/* Seletor de Temas (Miniaturas — 5 temas incluindo Fios Naturais) */
+/* Cabeçalho da seção de temas com botão de contraste integrado */
+.tema-header-cfg {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.contraste-tema-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rotulo-contraste-cfg {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--creme-opacidade-75);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Seletor de Temas (Miniaturas) */
 .grade-temas-cfg {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -576,6 +600,47 @@
 .tema-prev-floresta .prev-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: #051711; }
 .tema-prev-floresta .prev-card { position: absolute; left: 30%; top: 14px; right: 12px; height: 26px; border-radius: 5px; background: #123b2d; border: 1px solid rgba(243, 210, 175, 0.24); }
 .tema-prev-floresta .prev-dot { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #f8eadc; box-shadow: -14px 0 0 #f3d2af, -28px 0 0 #a55704; }
+
+.tema-prev-lavanda { background: #744577; border-color: rgba(240, 233, 182, 0.28); }
+.tema-prev-lavanda .prev-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: #4b2a4d; }
+.tema-prev-lavanda .prev-card { position: absolute; left: 30%; top: 14px; right: 12px; height: 26px; border-radius: 5px; background: #5e3661; border: 1px solid rgba(172, 207, 163, 0.35); }
+.tema-prev-lavanda .prev-dot { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #f0e9b6; box-shadow: -14px 0 0 #accfa3, -28px 0 0 #84c5b1; }
+
+.tema-prev-ardosia { background: #303841; border-color: rgba(239, 232, 221, 0.26); }
+.tema-prev-ardosia .prev-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: #232930; }
+.tema-prev-ardosia .prev-card { position: absolute; left: 30%; top: 14px; right: 12px; height: 26px; border-radius: 5px; background: #3b4652; border: 1px solid rgba(118, 171, 174, 0.4); }
+.tema-prev-ardosia .prev-dot { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #efe8dd; box-shadow: -14px 0 0 #76abae, -28px 0 0 #ff5722; }
+
+.tema-prev-botanico { background: #2a7c13; border-color: rgba(255, 248, 207, 0.28); }
+.tema-prev-botanico .prev-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: #194d0a; }
+.tema-prev-botanico .prev-card { position: absolute; left: 30%; top: 14px; right: 12px; height: 26px; border-radius: 5px; background: #21630f; border: 1px solid rgba(118, 196, 87, 0.45); }
+.tema-prev-botanico .prev-dot { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #fff8cf; box-shadow: -14px 0 0 #fbe6c2, -28px 0 0 #76c457; }
+
+.tema-prev-safira { background: #0d47a1; border-color: rgba(227, 242, 253, 0.28); }
+.tema-prev-safira .prev-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: #082c66; }
+.tema-prev-safira .prev-card { position: absolute; left: 30%; top: 14px; right: 12px; height: 26px; border-radius: 5px; background: #1558bd; border: 1px solid rgba(144, 202, 249, 0.42); }
+.tema-prev-safira .prev-dot { position: absolute; right: 18px; top: 22px; width: 10px; height: 10px; border-radius: 50%; background: #e3f2fd; box-shadow: -14px 0 0 #90caf9, -28px 0 0 #2196f3; }
+
+/* Adapta mini-previews quando o Contraste Claro está ativo */
+:root[data-tema-base="claro"] .tema-prev-lavanda { background: #f0e9b6; border-color: rgba(116, 69, 119, 0.28); }
+:root[data-tema-base="claro"] .tema-prev-lavanda .prev-bar { background: #744577; }
+:root[data-tema-base="claro"] .tema-prev-lavanda .prev-card { background: #ffffff; border-color: rgba(132, 197, 177, 0.55); }
+:root[data-tema-base="claro"] .tema-prev-lavanda .prev-dot { background: #744577; box-shadow: -14px 0 0 #accfa3, -28px 0 0 #84c5b1; }
+
+:root[data-tema-base="claro"] .tema-prev-ardosia { background: #efe8dd; border-color: rgba(48, 56, 65, 0.26); }
+:root[data-tema-base="claro"] .tema-prev-ardosia .prev-bar { background: #303841; }
+:root[data-tema-base="claro"] .tema-prev-ardosia .prev-card { background: #ffffff; border-color: rgba(118, 171, 174, 0.55); }
+:root[data-tema-base="claro"] .tema-prev-ardosia .prev-dot { background: #303841; box-shadow: -14px 0 0 #76abae, -28px 0 0 #ff5722; }
+
+:root[data-tema-base="claro"] .tema-prev-botanico { background: #fff8cf; border-color: rgba(42, 124, 19, 0.28); }
+:root[data-tema-base="claro"] .tema-prev-botanico .prev-bar { background: #2a7c13; }
+:root[data-tema-base="claro"] .tema-prev-botanico .prev-card { background: #fbe6c2; border-color: rgba(118, 196, 87, 0.6); }
+:root[data-tema-base="claro"] .tema-prev-botanico .prev-dot { background: #2a7c13; box-shadow: -14px 0 0 #76c457; }
+
+:root[data-tema-base="claro"] .tema-prev-safira { background: #e3f2fd; border-color: rgba(13, 71, 161, 0.28); }
+:root[data-tema-base="claro"] .tema-prev-safira .prev-bar { background: #0d47a1; }
+:root[data-tema-base="claro"] .tema-prev-safira .prev-card { background: #ffffff; border-color: rgba(144, 202, 249, 0.7); }
+:root[data-tema-base="claro"] .tema-prev-safira .prev-dot { background: #0d47a1; box-shadow: -14px 0 0 #2196f3, -28px 0 0 #90caf9; }
 
 .meta-tema-cfg strong {
   display: block;

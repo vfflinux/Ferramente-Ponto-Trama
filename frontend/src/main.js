@@ -28,6 +28,7 @@ const PontoTramaApp = (() => {
       if (typeof EditorGraficos !== "undefined") EditorGraficos.init();
       if (typeof EditorSimbolosCroche !== "undefined") EditorSimbolosCroche.init();
     },
+    lousa: () => typeof Lousa !== "undefined" && Lousa.init(),
     "tabelas-conversao": () => typeof TabelasConversao !== "undefined" && TabelasConversao.init(),
     configuracoes: () => typeof Configuracoes !== "undefined" && Configuracoes.init()
   };

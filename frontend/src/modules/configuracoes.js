@@ -15,7 +15,8 @@ const Configuracoes = (() => {
     nomeAtelie: "Ponto & Trama",
     assinaturaOrcamento: "",
     tecnicaPrincipal: "croche", // 'croche' | 'trico' | 'ambos'
-    tema: "classico", // 'classico' | 'noite' | 'claro' | 'linho' | 'salvia' | 'ameixa' | 'mel' | 'floresta'
+    tema: "classico", // 'classico' | 'noite' | 'claro' | 'linho' | 'salvia' | 'ameixa' | 'mel' | 'floresta' | 'lavanda' | 'ardosia' | 'botanico' | 'safira'
+    contraste: "escuro", // 'escuro' | 'claro'
     tamanhoFonte: "padrao", // 'compacto' | 'padrao' | 'grande'
     reduzirAnimacoes: false,
     aranhasAtelie: "discreto", // 'desligado' | 'raro' | 'discreto' | 'vivo'
@@ -64,7 +65,13 @@ const Configuracoes = (() => {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return { ...PADROES };
       const parsed = JSON.parse(raw);
-      return { ...PADROES, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+      const mesclado = { ...PADROES, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+      if (parsed && typeof parsed === "object" && !("contraste" in parsed)) {
+        if (parsed.tema === "claro" || parsed.tema === "linho" || parsed.tema === "salvia") {
+          mesclado.contraste = "claro";
+        }
+      }
+      return mesclado;
     } catch {
       return { ...PADROES };
     }
@@ -136,18 +143,34 @@ const Configuracoes = (() => {
       if (taRecWs) taRecWs.placeholder = phRec;
     }
 
-    if (!chaveAlterada || chaveAlterada === "tema") {
-      if (chaveAlterada === "tema") {
+    if (!chaveAlterada || chaveAlterada === "tema" || chaveAlterada === "contraste") {
+      if (chaveAlterada === "tema" || chaveAlterada === "contraste") {
         root.classList.add("transicao-tema");
         setTimeout(() => root.classList.remove("transicao-tema"), 260);
       }
-      const temasValidos = new Set(["classico", "noite", "claro", "linho", "salvia", "ameixa", "mel", "floresta"]);
+      const temasValidos = new Set([
+        "classico",
+        "noite",
+        "claro",
+        "linho",
+        "salvia",
+        "ameixa",
+        "mel",
+        "floresta",
+        "lavanda",
+        "ardosia",
+        "botanico",
+        "safira"
+      ]);
       const temaEfetivo = temasValidos.has(prefs.tema) ? prefs.tema : "classico";
-      const ehBaseClara = temaEfetivo === "claro" || temaEfetivo === "linho" || temaEfetivo === "salvia";
-      const ehBaseEscuraCustom = temaEfetivo === "ameixa" || temaEfetivo === "mel" || temaEfetivo === "floresta";
+      const contrasteEfetivo = prefs.contraste === "claro" ? "claro" : "escuro";
+      const ehBaseClara = contrasteEfetivo === "claro";
+      const ehBaseEscuraCustom = !ehBaseClara && temaEfetivo !== "classico" && temaEfetivo !== "noite";
 
       if (temaEfetivo === "classico") root.removeAttribute("data-tema");
       else root.setAttribute("data-tema", temaEfetivo);
+
+      root.setAttribute("data-contraste", contrasteEfetivo);
 
       if (ehBaseClara) root.setAttribute("data-tema-base", "claro");
       else if (ehBaseEscuraCustom) root.setAttribute("data-tema-base", "escuro-custom");
@@ -161,9 +184,21 @@ const Configuracoes = (() => {
         salvia: "#243b32",
         ameixa: "#2b063d",
         mel: "#331b00",
-        floresta: "#051711"
+        floresta: "#051711",
+        lavanda: "#4b2a4d",
+        ardosia: "#232930",
+        botanico: "#184a0a",
+        safira: "#082c66"
       };
-      const corBarra = CORES_BARRA_TEMA[temaEfetivo] || "#010736";
+      const corBarra = ehBaseClara && temaEfetivo === "lavanda"
+        ? "#744577"
+        : ehBaseClara && temaEfetivo === "ardosia"
+          ? "#303841"
+          : ehBaseClara && temaEfetivo === "botanico"
+            ? "#2a7c13"
+            : ehBaseClara && temaEfetivo === "safira"
+              ? "#0d47a1"
+              : CORES_BARRA_TEMA[temaEfetivo] || "#010736";
       const metaTheme = document.querySelector('meta[name="theme-color"]');
       if (metaTheme) metaTheme.setAttribute("content", corBarra);
 
@@ -402,6 +437,7 @@ const Configuracoes = (() => {
     };
 
     ativarSegmented("cfg-tecnica-principal", prefs.tecnicaPrincipal);
+    ativarSegmented("cfg-contraste-tema", prefs.contraste === "claro" ? "claro" : "escuro");
     ativarSegmented("cfg-tamanho-fonte", prefs.tamanhoFonte);
     ativarSegmented("cfg-aranhas-atelie", prefs.aranhasAtelie || "discreto");
     atualizarDescAranhas(prefs.aranhasAtelie || "discreto");
@@ -1208,6 +1244,7 @@ const Configuracoes = (() => {
       });
     };
     ligarSegmented("cfg-tecnica-principal", "tecnicaPrincipal");
+    ligarSegmented("cfg-contraste-tema", "contraste");
     ligarSegmented("cfg-tamanho-fonte", "tamanhoFonte");
     ligarSegmented("cfg-aranhas-atelie", "aranhasAtelie");
     ligarSegmented("cfg-sidebar-inicial", "sidebarInicial");
