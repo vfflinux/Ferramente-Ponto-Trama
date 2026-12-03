@@ -66,6 +66,19 @@ const Configuracoes = (() => {
   let syncScanEmAndamento = false;
   let syncCanvasAuxiliar = null;
 
+  // Estado da Sincronização em Tempo Real (Live Sync após "Sincronizar Tudo")
+  let syncAoVivoAtivo = false;
+  let syncAoVivoPapel = ""; // "host" | "cliente"
+  let syncAoVivoBaseOrigin = "";
+  let syncAoVivoToken = "";
+  let syncAoVivoRev = 0;
+  let syncAoVivoPollTimer = null;
+  let syncAoVivoDebounceTimer = null;
+  let syncAplicandoRemoto = false;
+  let syncPushEmVoo = false;
+  let syncPushPendente = false;
+  let ultimoExtrasFingerprint = "";
+
   function carregarPrefsStorage() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -93,6 +106,9 @@ const Configuracoes = (() => {
     if (notificar) {
       mostrarBadgeSalvo();
       window.dispatchEvent(new CustomEvent("ponto-trama:configuracoes-atualizadas", { detail: { ...prefs } }));
+      if (!syncAplicandoRemoto && typeof agendarPushAoVivo === "function") {
+        agendarPushAoVivo();
+      }
     }
   }
 
@@ -1501,8 +1517,9 @@ const Configuracoes = (() => {
       );
 
       const pacoteLocal = await montarPacoteCompletoLocal();
+      const qsManter = direcaoEfetiva === "mesclar" ? "&manter_ativo=1" : "";
       const up = await QRSyncPT.requisitarHttpLan(
-        `${baseOrigin}/sync/upload?token=${encodeURIComponent(token)}&direcao=${encodeURIComponent(direcaoEfetiva)}`,
+        `${baseOrigin}/sync/upload?token=${encodeURIComponent(token)}&direcao=${encodeURIComponent(direcaoEfetiva)}${qsManter}`,
         {
           method: "POST",
           body: pacoteLocal,
@@ -1517,13 +1534,28 @@ const Configuracoes = (() => {
       if (direcaoEfetiva === "mesclar" && up.json.pacote_mesclado) {
         const valM = validarSchemaBackupJson(up.json.pacote_mesclado);
         if (!valM.ok) throw new Error(valM.erro);
-        const { resumo } = await aplicarPacoteSincronizadoNoAparelho(valM.pacote, "substituir", "qr_merge_wifi");
+        const execMerge = () => aplicarPacoteSincronizadoNoAparelho(valM.pacote, "substituir", "qr_merge_wifi");
+        const { resumo } =
+          typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.executarSemEventos === "function"
+            ? await BancoDadosPT.executarSemEventos(execMerge)
+            : await execMerge();
         const txtRes = up.json.resumo_texto || "ambos os aparelhos atualizados";
-        setStatusScanner("ok", `✓ Sincronização bidirecional concluída (${txtRes})!`);
-        exibirResumoPosSync("✅ Ambos os aparelhos sincronizados!", `PC/Site e Mobile atualizados (${txtRes}).`, resumo);
+        if (up.json.ao_vivo) {
+          ativarLiveSyncCliente(baseOrigin, token, Number(up.json.rev) || 1);
+          setStatusScanner("ok", `✓ Ambos os aparelhos salvos e sincronizados em tempo real (${txtRes})!`);
+          exibirResumoPosSync(
+            "🔄 Sincronizado em Tempo Real!",
+            `Dados salvos nos dois aparelhos (${txtRes}). Qualquer alteração aparecerá no outro aparelho automaticamente até você parar a sincronização.`,
+            resumo
+          );
+          mostrarToast("🔄 Sincronização em tempo real ativada nos dois aparelhos!");
+        } else {
+          setStatusScanner("ok", `✓ Sincronização bidirecional concluída (${txtRes})!`);
+          exibirResumoPosSync("✅ Ambos os aparelhos sincronizados!", `PC/Site e Mobile atualizados (${txtRes}).`, resumo);
+          mostrarToast("✅ Sincronização completa via QR Code concluída!");
+        }
         tocarSomAlarme(false);
         vibrar([50, 40, 80]);
-        mostrarToast("✅ Sincronização completa via QR Code concluída!");
       } else {
         const stEnvio = up.json.stats || pacoteLocal.dados;
         setStatusScanner("ok", `✓ ${up.json.mensagem || "Dados enviados para o PC / Site com sucesso!"}`);
@@ -1613,7 +1645,7 @@ const Configuracoes = (() => {
     if (barra) barra.className = `sync-status-barra ${st.status || "aguardando"}`;
     if (txt) txt.textContent = st.mensagem || "Aguardando leitura do QR Code no celular...";
     if (timerEl) {
-      timerEl.textContent = st.ativo ? formatarContagemRegressiva(st.expira_em_seg) : st.status === "concluido" ? "✓" : "Encerrado";
+      timerEl.textContent = st.ao_vivo ? "AO VIVO" : st.ativo ? formatarContagemRegressiva(st.expira_em_seg) : st.status === "concluido" ? "✓" : "Encerrado";
     }
     if (qrBox && st.qr_svg && qrBox.dataset.url !== st.url) {
       qrBox.innerHTML = st.qr_svg;
@@ -1624,6 +1656,36 @@ const Configuracoes = (() => {
     if (cmdUfw && syncPortaAtual > 0) cmdUfw.textContent = `sudo ufw allow ${syncPortaAtual}/tcp`;
     if (diagBox) diagBox.style.display = st.mostrar_diagnostico_rede ? "block" : "none";
     if (btnRenovar) btnRenovar.style.display = syncAbaAtiva === "exibir" && (!st.ativo || st.status === "expirado" || st.status === "erro") ? "inline-flex" : "none";
+
+    if (st.status === "ao_vivo") {
+      if (!syncConcluidoTratado) {
+        syncConcluidoTratado = true;
+        syncAoVivoAtivo = true;
+        syncAoVivoPapel = "host";
+        syncAoVivoRev = Number(st.rev) || 1;
+        await aplicarPacoteRemotoAoVivo(
+          {
+            dados: st.pacote_final_host?.dados || null,
+            preferencias: st.preferencias_recebidas || st.pacote_final_host?.preferencias || null,
+            extras: st.extras_recebidos || st.pacote_final_host?.extras || null
+          },
+          syncAoVivoRev,
+          true
+        );
+        atualizarUISyncAoVivo();
+        await atualizarEstadoRollbackUI();
+        vibrar([40, 30, 60]);
+        mostrarToast("🔄 Ambos os aparelhos salvos! Sincronização em tempo real ativada.");
+      } else if (st.pacote_live && Number(st.rev) > syncAoVivoRev && !syncPushEmVoo) {
+        await aplicarPacoteRemotoAoVivo(st.pacote_live, Number(st.rev), false);
+      }
+      return;
+    }
+
+    if (syncAoVivoAtivo && syncAoVivoPapel === "host" && !st.ativo) {
+      pararSincronizacaoAoVivo(false, st.mensagem || "Sincronização em tempo real encerrada.");
+      return;
+    }
 
     if (st.status === "concluido" && !syncConcluidoTratado) {
       syncConcluidoTratado = true;
@@ -1655,6 +1717,218 @@ const Configuracoes = (() => {
     }
   }
 
+  function atualizarUISyncAoVivo(subtexto = null) {
+    const barra = document.getElementById("barra-sync-ao-vivo");
+    const estadoEl = document.getElementById("barra-sync-ao-vivo-estado");
+    const btnModalParar = document.getElementById("btn-sync-parar-ao-vivo");
+    const btnModalFechar = document.getElementById("btn-sync-encerrar");
+    if (barra) barra.style.display = syncAoVivoAtivo ? "flex" : "none";
+    if (estadoEl && subtexto) estadoEl.textContent = subtexto;
+    else if (estadoEl && syncAoVivoAtivo) {
+      estadoEl.textContent = "Alterações aparecem nos dois aparelhos automaticamente";
+    }
+    if (btnModalParar) btnModalParar.style.display = syncAoVivoAtivo ? "inline-flex" : "none";
+    if (btnModalFechar) btnModalFechar.textContent = syncAoVivoAtivo ? "Continuar em Segundo Plano" : "Fechar";
+  }
+
+  async function aplicarPacoteRemotoAoVivo(pacote, novoRev, ehHostInicial = false) {
+    if (!pacote || typeof pacote !== "object") return;
+    syncAplicandoRemoto = true;
+    try {
+      const aplicarInterno = async () => {
+        if (typeof BancoDadosPT !== "undefined") {
+          const modoBanco = BancoDadosPT.obterModo();
+          if (syncAoVivoPapel === "host" && modoBanco === "sqlite") {
+            BancoDadosPT.invalidarCache();
+            await BancoDadosPT.precarregarTudo();
+          } else if (pacote.dados && typeof pacote.dados === "object") {
+            if (ehHostInicial) await salvarBackupPreSyncLocal("sync_web_host");
+            await BancoDadosPT.importarTudo(pacote.dados, "substituir");
+          }
+        }
+        if (pacote.preferencias && typeof pacote.preferencias === "object") {
+          prefs = { ...PADROES, ...pacote.preferencias };
+          aplicarNoDOM(null);
+          salvarPrefsStorage(true);
+          preencherFormularioComPrefs();
+        }
+        if (pacote.extras && typeof pacote.extras === "object") {
+          await aplicarExtrasFerramentasLocais(pacote.extras);
+        }
+      };
+
+      if (typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.executarSemEventos === "function") {
+        await BancoDadosPT.executarSemEventos(aplicarInterno);
+      } else {
+        await aplicarInterno();
+      }
+
+      ultimoExtrasFingerprint = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+      syncAoVivoRev = Math.max(syncAoVivoRev, Number(novoRev) || syncAoVivoRev);
+      await atualizarDiagnosticoBanco();
+      await recarregarModulosAposDados();
+      atualizarUISyncAoVivo("✓ Sincronizado em tempo real agora");
+    } finally {
+      syncAplicandoRemoto = false;
+    }
+  }
+
+  function agendarPushAoVivo() {
+    if (!syncAoVivoAtivo || syncAplicandoRemoto) return;
+    if (syncAoVivoDebounceTimer) clearTimeout(syncAoVivoDebounceTimer);
+    syncAoVivoDebounceTimer = setTimeout(() => {
+      syncAoVivoDebounceTimer = null;
+      enviarAlteracaoLocalAoVivo();
+    }, 220);
+  }
+
+  async function enviarAlteracaoLocalAoVivo() {
+    if (!syncAoVivoAtivo || syncAplicandoRemoto) return;
+    if (syncPushEmVoo) {
+      syncPushPendente = true;
+      return;
+    }
+    syncPushEmVoo = true;
+    try {
+      ultimoExtrasFingerprint = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+      if (syncAoVivoPapel === "cliente") {
+        const pacoteLocal = await montarPacoteCompletoLocal();
+        const resp = await QRSyncPT.requisitarHttpLan(
+          `${syncAoVivoBaseOrigin}/sync/live/atualizar?token=${encodeURIComponent(syncAoVivoToken)}`,
+          {
+            method: "POST",
+            body: { pacote: pacoteLocal, base_rev: syncAoVivoRev },
+            timeoutMs: 15000
+          }
+        );
+        if (resp.status === 401) {
+          pararSincronizacaoAoVivo(false, "Sincronização encerrada pelo outro aparelho.");
+          return;
+        }
+        if (resp.ok && resp.json && resp.json.ok) {
+          const revResp = Number(resp.json.rev) || syncAoVivoRev;
+          if (revResp > syncAoVivoRev + 1 && resp.json.pacote) {
+            await aplicarPacoteRemotoAoVivo(resp.json.pacote, revResp, false);
+          } else {
+            syncAoVivoRev = Math.max(syncAoVivoRev, revResp);
+            atualizarUISyncAoVivo("✓ Alteração enviada em tempo real");
+          }
+        }
+      } else if (syncAoVivoPapel === "host") {
+        const ehWebIdb = typeof BancoDadosPT !== "undefined" && BancoDadosPT.obterModo() !== "sqlite";
+        const corpo = ehWebIdb
+          ? { pacote: await montarPacoteCompletoLocal() }
+          : { preferencias: { ...prefs }, extras: coletarExtrasFerramentasLocais() };
+        const resp = await fetch("/api/sync/live/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(corpo)
+        });
+        if (resp.status === 400) {
+          pararSincronizacaoAoVivo(false, "Sincronização em tempo real encerrada.");
+          return;
+        }
+        if (resp.ok) {
+          const j = await resp.json();
+          if (j && j.rev) syncAoVivoRev = Math.max(syncAoVivoRev, Number(j.rev));
+          atualizarUISyncAoVivo("✓ Alteração enviada em tempo real");
+        }
+      }
+    } catch {
+      // ignora falha transitória na rede local
+    } finally {
+      syncPushEmVoo = false;
+      if (syncPushPendente) {
+        syncPushPendente = false;
+        agendarPushAoVivo();
+      }
+    }
+  }
+
+  function ativarLiveSyncCliente(baseOrigin, token, revInicial) {
+    if (syncAoVivoPollTimer) clearInterval(syncAoVivoPollTimer);
+    syncAoVivoAtivo = true;
+    syncAoVivoPapel = "cliente";
+    syncAoVivoBaseOrigin = baseOrigin;
+    syncAoVivoToken = token;
+    syncAoVivoRev = Number(revInicial) || 1;
+    ultimoExtrasFingerprint = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+    atualizarUISyncAoVivo();
+
+    syncAoVivoPollTimer = setInterval(async () => {
+      if (!syncAoVivoAtivo || syncAoVivoPapel !== "cliente") return;
+      try {
+        const fpAtual = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+        if (fpAtual !== ultimoExtrasFingerprint && !syncAplicandoRemoto) {
+          ultimoExtrasFingerprint = fpAtual;
+          agendarPushAoVivo();
+        }
+        const resp = await QRSyncPT.requisitarHttpLan(
+          `${syncAoVivoBaseOrigin}/sync/live/estado?token=${encodeURIComponent(syncAoVivoToken)}&rev=${syncAoVivoRev}`,
+          { method: "GET", timeoutMs: 8000 }
+        );
+        if (resp.status === 401 || (resp.json && resp.json.ativo === false)) {
+          pararSincronizacaoAoVivo(false, "Sincronização encerrada pelo outro aparelho.");
+          return;
+        }
+        if (resp.ok && resp.json && resp.json.mudou && resp.json.pacote && !syncPushEmVoo) {
+          await aplicarPacoteRemotoAoVivo(resp.json.pacote, Number(resp.json.rev), false);
+        }
+      } catch {
+        // ignora oscilação transitória de Wi-Fi
+      }
+    }, 850);
+  }
+
+  async function pararSincronizacaoAoVivo(notificarServidor = true, msgToast = null) {
+    const papelAnterior = syncAoVivoPapel;
+    const baseAnterior = syncAoVivoBaseOrigin;
+    const tokenAnterior = syncAoVivoToken;
+
+    syncAoVivoAtivo = false;
+    syncAoVivoPapel = "";
+    syncAoVivoBaseOrigin = "";
+    syncAoVivoToken = "";
+    syncAoVivoRev = 0;
+    syncPushPendente = false;
+
+    if (syncAoVivoPollTimer) {
+      clearInterval(syncAoVivoPollTimer);
+      syncAoVivoPollTimer = null;
+    }
+    if (syncAoVivoDebounceTimer) {
+      clearTimeout(syncAoVivoDebounceTimer);
+      syncAoVivoDebounceTimer = null;
+    }
+    pararPollingSync();
+    syncServidorAtivo = false;
+    atualizarUISyncAoVivo();
+
+    if (notificarServidor) {
+      try {
+        if (papelAnterior === "host") {
+          await fetch("/api/sync/encerrar", { method: "POST" });
+        } else if (papelAnterior === "cliente" && baseAnterior && tokenAnterior && typeof QRSyncPT !== "undefined") {
+          await QRSyncPT.requisitarHttpLan(
+            `${baseAnterior}/sync/live/encerrar?token=${encodeURIComponent(tokenAnterior)}`,
+            { method: "POST", timeoutMs: 5000 }
+          );
+        }
+      } catch {
+        // ignora erro ao encerrar
+      }
+    }
+
+    const txtBarra = document.getElementById("sync-status-texto");
+    const barra = document.getElementById("sync-status-barra");
+    const timerEl = document.getElementById("sync-timer-pill");
+    if (txtBarra) txtBarra.textContent = "Sincronização encerrada. Todas as informações foram salvas nos dois aparelhos.";
+    if (barra) barra.className = "sync-status-barra";
+    if (timerEl) timerEl.textContent = "Encerrado";
+
+    mostrarToast(msgToast || "⏹ Sincronização parada. Todas as informações permanecem salvas nos dois aparelhos.");
+  }
+
   function pararPollingSync() {
     if (syncPollTimer) {
       clearInterval(syncPollTimer);
@@ -1666,14 +1940,22 @@ const Configuracoes = (() => {
     pararPollingSync();
     syncPollTimer = setInterval(async () => {
       try {
-        const resp = await fetch("/api/sync/status", { cache: "no-store" });
+        if (syncAoVivoAtivo && syncAoVivoPapel === "host" && !syncAplicandoRemoto) {
+          const fpAtual = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+          if (fpAtual !== ultimoExtrasFingerprint) {
+            ultimoExtrasFingerprint = fpAtual;
+            agendarPushAoVivo();
+          }
+        }
+        const qsRev = syncAoVivoAtivo && syncAoVivoPapel === "host" ? `?rev=${syncAoVivoRev}` : "";
+        const resp = await fetch(`/api/sync/status${qsRev}`, { cache: "no-store" });
         if (!resp.ok) return;
         const st = await resp.json();
         await renderizarEstadoSyncPC(st);
       } catch {
         // ignora falha transitória
       }
-    }, 900);
+    }, 850);
   }
 
   async function iniciarSessaoSyncWifi() {
@@ -1750,7 +2032,7 @@ const Configuracoes = (() => {
     }
 
     if (syncAbaAtiva === "escanear") {
-      pararPollingSync();
+      if (!syncAoVivoAtivo) pararPollingSync();
       if (pPc) pPc.style.display = "none";
       if (pScanner) pScanner.style.display = "flex";
       if (btnRenovar) btnRenovar.style.display = "none";
@@ -1761,7 +2043,11 @@ const Configuracoes = (() => {
       pararCameraScanner();
       if (pScanner) pScanner.style.display = "none";
       if (pPc) pPc.style.display = "flex";
-      await iniciarSessaoSyncWifi();
+      if (syncAoVivoAtivo && syncAoVivoPapel === "host") {
+        atualizarUISyncAoVivo();
+      } else {
+        await iniciarSessaoSyncWifi();
+      }
     }
   }
 
@@ -1770,18 +2056,25 @@ const Configuracoes = (() => {
     if (!modal) return;
     modal.style.display = "flex";
     setStatusScanner("", "");
+    atualizarUISyncAoVivo();
 
     let abaAlvo = modoInicial;
-    if (abaAlvo !== "escanear" && abaAlvo !== "exibir") {
+    if (syncAoVivoAtivo) {
+      abaAlvo = syncAoVivoPapel === "cliente" ? "escanear" : "exibir";
+    } else if (abaAlvo !== "escanear" && abaAlvo !== "exibir") {
       abaAlvo = ehMobileOuApk() ? "escanear" : "exibir";
     }
-    await alternarAbaModalSync(abaAlvo, modoInicial === "escanear");
+    await alternarAbaModalSync(abaAlvo, modoInicial === "escanear" && !syncAoVivoAtivo);
   }
 
   async function fecharModalSyncWifi() {
-    pararPollingSync();
     pararCameraScanner();
     fecharModal("modal-cfg-sync-wifi");
+    if (syncAoVivoAtivo) {
+      atualizarUISyncAoVivo();
+      return;
+    }
+    pararPollingSync();
     if (syncServidorAtivo) {
       syncServidorAtivo = false;
       try {
@@ -2443,6 +2736,14 @@ const Configuracoes = (() => {
 
     document.getElementById("btn-sync-ir-escanear")?.addEventListener("click", () => alternarAbaModalSync("escanear", true));
     document.getElementById("btn-sync-gerar-qr-direto")?.addEventListener("click", gerarQrDiretoOfflineCompacto);
+    document.getElementById("btn-sync-parar-ao-vivo")?.addEventListener("click", () => pararSincronizacaoAoVivo(true));
+    document.getElementById("btn-barra-parar-sync-ao-vivo")?.addEventListener("click", () => pararSincronizacaoAoVivo(true));
+
+    window.addEventListener("pt:dados-mutados", () => {
+      if (syncAoVivoAtivo && !syncAplicandoRemoto) {
+        agendarPushAoVivo();
+      }
+    });
 
     if (typeof window !== "undefined") {
       window.__aoQrEscanearExterno = (ev) => {

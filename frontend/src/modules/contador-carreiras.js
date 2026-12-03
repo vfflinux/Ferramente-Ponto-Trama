@@ -590,6 +590,20 @@ const ContadorCarreiras = (() => {
     }
   }
 
+  function atualizarCapturaVolumeAndroid() {
+    if (
+      typeof window === "undefined" ||
+      !window.PontoETramaAndroid ||
+      typeof window.PontoETramaAndroid.definirCapturaVolumeContador !== "function"
+    ) {
+      return;
+    }
+    const secCont = document.getElementById("secao-contador-carreiras");
+    const contVisivel = Boolean(cardTelaToda || (secCont && secCont.style.display !== "none"));
+    const cards = document.querySelectorAll("#area-contadores .card-contador");
+    window.PontoETramaAndroid.definirCapturaVolumeContador(contVisivel && cards.length === 1);
+  }
+
   function atualizarVisibilidadeBotoesRemover() {
     const areaContadores = document.getElementById("area-contadores");
     if (!areaContadores) return;
@@ -611,6 +625,7 @@ const ContadorCarreiras = (() => {
         btn.style.display = cards.length <= 1 ? "none" : "";
       }
     });
+    atualizarCapturaVolumeAndroid();
   }
 
   function adicionarNovoContador(tipo = "carreiras") {
@@ -751,6 +766,7 @@ const ContadorCarreiras = (() => {
     atualizarTelaToda();
     const ov = document.getElementById("overlay-contador-tela-toda");
     if (ov) ov.style.display = "flex";
+    atualizarCapturaVolumeAndroid();
   }
 
   function fecharTelaToda() {
@@ -758,6 +774,7 @@ const ContadorCarreiras = (() => {
     if (ov) ov.style.display = "none";
     cardTelaToda = null;
     confirmarZerarPendente = false;
+    atualizarCapturaVolumeAndroid();
   }
 
   function vincularRepeticaoPressaoLonga(botao, acao) {
@@ -983,6 +1000,32 @@ const ContadorCarreiras = (() => {
           }
         }
       }
+    });
+
+    // Mobile Android: botões de volume controlam o contador quando há apenas 1 contador visível
+    window.__aoBotaoVolumeContador = (direcao) => {
+      const secCont = document.getElementById("secao-contador-carreiras");
+      const contVisivel = Boolean(cardTelaToda || (secCont && secCont.style.display !== "none" && secCont.offsetParent !== null));
+      if (!contVisivel) return;
+      const cards = document.querySelectorAll("#area-contadores .card-contador");
+      if (cards.length !== 1) return;
+      const alvo = cardTelaToda || cards[0];
+      if (!alvo) return;
+      if (direcao === "up") {
+        incrementarCarreiras(alvo);
+      } else if (direcao === "down") {
+        decrementarCarreiras(alvo);
+      } else {
+        return;
+      }
+      if (cardTelaToda) {
+        atualizarTelaToda();
+        pulsarNumeroTelaToda();
+      }
+    };
+
+    window.addEventListener("ponto-trama:ferramenta-alterada", () => {
+      atualizarCapturaVolumeAndroid();
     });
 
     // Converte scroll vertical (roda do mouse) em rolagem horizontal suave quando há múltiplos contadores lado a lado

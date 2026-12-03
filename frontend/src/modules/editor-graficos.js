@@ -103,6 +103,13 @@ const EditorGraficos = (() => {
   let previaForma = []; // [{x, y}]
   let fiosInventarioCache = [];
 
+  // Suporte avançado a Mesa Digitalizadora (Tomate 5080 LPI MTM-1106)
+  let stylusActiveUntil = 0;
+  let mesaDetectada = false;
+  let botaoDireitoAcao = "borracha"; // 'borracha' | 'pan' | 'contagotas'
+  let pressaoPincelLargo = false;
+  let acaoTemporariaBotao = null; // null | 'borracha'
+
   // Estado multi-touch (Pinch-to-Zoom, Pan 2 dedos, Undo 2 dedos, Redo 3 dedos, Long-Press Conta-gotas)
   const ponteirosToque = new Map(); // pointerId -> { x, y, startX, startY, ts }
   let gestoMultiAtivo = false;
@@ -402,6 +409,30 @@ const EditorGraficos = (() => {
 
     for (const [px, py] of pontos) {
       estado.celulas[py * estado.largura + px] = corIdx;
+    }
+  }
+
+  function pintarComPressao(x, y, corIdx, pressure = 0.5, pointerType = "mouse") {
+    if (pressaoPincelLargo && pointerType === "pen" && pressure > 0.72) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          pintarCelulaComSimetria(x + dx, y + dy, corIdx);
+        }
+      }
+      return;
+    }
+    pintarCelulaComSimetria(x, y, corIdx);
+  }
+
+  function marcarMesaDetectada() {
+    stylusActiveUntil = Date.now() + 1000;
+    if (mesaDetectada) return;
+    mesaDetectada = true;
+    const st = document.getElementById("graf-mesa-status");
+    if (st) {
+      st.textContent = "✓ Caneta 5080 LPI ativa";
+      st.style.opacity = "1";
+      st.style.color = "#4ade80";
     }
   }
 
@@ -835,6 +866,15 @@ const EditorGraficos = (() => {
         (sel.x2 - sel.x1 + 1) * cw,
         (sel.y2 - sel.y1 + 1) * ch
       );
+      ctx.restore();
+    }
+
+    // 6b. Destaque da célula sob o cursor/caneta em hover (precisão 5080 LPI)
+    if (estado.modo === "edicao" && celulaHover && !ponteiroAtivo) {
+      ctx.save();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(ox + celulaHover.x * cw + 0.5, oy + celulaHover.y * ch + 0.5, Math.max(2, cw - 1), Math.max(2, ch - 1));
       ctx.restore();
     }
 
@@ -2120,16 +2160,20 @@ const EditorGraficos = (() => {
     }
   }
 
-  function iniciarInteracaoCanvas(clientX, clientY, button = 0, pointerType = "mouse") {
+  function iniciarInteracaoCanvas(clientX, clientY, button = 0, pointerType = "mouse", pressure = 0.5, buttons = 0) {
     const cel = clientParaCelula(clientX, clientY);
     ponteiroAtivo = true;
     longPressDisparado = false;
     execDragPendente = null;
     tracoRecenteUndo = null;
+    acaoTemporariaBotao = null;
     cancelarLongPressCanvas();
 
-    // Pan com ferramenta Mão, botão do meio ou Espaço
-    if (estado.ferramenta === "pan" || button === 1 || espacoPressionado) {
+    const ehPontaBorracha = button === 5 || (buttons & 32) !== 0;
+    const ehBotaoDireito = button === 2;
+
+    // Pan com ferramenta Mão, botão do meio, Espaço ou botão direito configurado como Pan
+    if (estado.ferramenta === "pan" || button === 1 || espacoPressionado || (ehBotaoDireito && botaoDireitoAcao === "pan")) {
       botaoMeioOuEspaco = true;
       panInicio = { x: clientX, y: clientY, panX: estado.panX, panY: estado.panY };
       return;
@@ -2182,12 +2226,22 @@ const EditorGraficos = (() => {
       }, 460);
     }
 
-    if (estado.ferramenta === "contagotas") {
+    if (estado.ferramenta === "contagotas" || (ehBotaoDireito && botaoDireitoAcao === "contagotas")) {
       estado.corAtivaIdx = estado.celulas[cel.y * estado.largura + cel.x] || 0;
       renderizarPaletaUI();
-      selecionarFerramenta("pincel");
+      if (estado.ferramenta === "contagotas") selecionarFerramenta("pincel");
       mostrarToast(`💧 Cor capturada: ${estado.paleta[estado.corAtivaIdx]?.nome || ""}`);
       ponteiroAtivo = false;
+      return;
+    }
+
+    if (ehPontaBorracha || (ehBotaoDireito && botaoDireitoAcao === "borracha")) {
+      const undoAntes = estado.undoStack.length;
+      empilharHistorico();
+      tracoRecenteUndo = { ts: Date.now(), cel, undoLenAntes: undoAntes };
+      acaoTemporariaBotao = "borracha";
+      pintarComPressao(cel.x, cel.y, 0, pressure, pointerType);
+      solicitarRedesenho();
       return;
     }
 
@@ -2209,7 +2263,7 @@ const EditorGraficos = (() => {
       empilharHistorico();
       tracoRecenteUndo = { ts: Date.now(), cel, undoLenAntes: undoAntes };
       const cor = estado.ferramenta === "borracha" ? 0 : estado.corAtivaIdx;
-      pintarCelulaComSimetria(cel.x, cel.y, cor);
+      pintarComPressao(cel.x, cel.y, cor, pressure, pointerType);
       solicitarRedesenho();
       return;
     }
@@ -2246,7 +2300,7 @@ const EditorGraficos = (() => {
     solicitarRedesenho();
   }
 
-  function moverInteracaoCanvas(clientX, clientY) {
+  function moverInteracaoCanvas(clientX, clientY, pressure = 0.5, pointerType = "mouse") {
     const cel = clientParaCelula(clientX, clientY);
     if (cel && (!celulaHover || cel.x !== celulaHover.x || cel.y !== celulaHover.y)) {
       celulaHover = cel;
@@ -2254,6 +2308,9 @@ const EditorGraficos = (() => {
       if (hud) {
         const cor = estado.paleta[estado.celulas[cel.y * estado.largura + cel.x] || 0];
         hud.textContent = `Carr ${yParaCarreira(cel.y)} · Pt ${cel.x + 1}${cor ? ` · ${cor.nome}` : ""}`;
+      }
+      if (!ponteiroAtivo && estado.modo === "edicao") {
+        solicitarRedesenho();
       }
     }
 
@@ -2286,11 +2343,11 @@ const EditorGraficos = (() => {
       cancelarLongPressCanvas();
     }
 
-    if (estado.ferramenta === "pincel" || estado.ferramenta === "borracha") {
-      const cor = estado.ferramenta === "borracha" ? 0 : estado.corAtivaIdx;
+    if (acaoTemporariaBotao === "borracha" || estado.ferramenta === "pincel" || estado.ferramenta === "borracha") {
+      const cor = (acaoTemporariaBotao === "borracha" || estado.ferramenta === "borracha") ? 0 : estado.corAtivaIdx;
       const prev = celulaAnterior || cel;
       const linha = pontosLinhaBresenham(prev.x, prev.y, cel.x, cel.y);
-      for (const p of linha) pintarCelulaComSimetria(p.x, p.y, cor);
+      for (const p of linha) pintarComPressao(p.x, p.y, cor, pressure, pointerType);
       celulaAnterior = cel;
       solicitarRedesenho();
       return;
@@ -2377,7 +2434,7 @@ const EditorGraficos = (() => {
         for (const p of previaForma) pintarCelulaComSimetria(p.x, p.y, estado.corAtivaIdx);
         previaForma = [];
         atualizarTudoAposEdicao();
-      } else if (estado.ferramenta === "pincel" || estado.ferramenta === "borracha" || estado.arrastandoSelecao) {
+      } else if (acaoTemporariaBotao === "borracha" || estado.ferramenta === "pincel" || estado.ferramenta === "borracha" || estado.arrastandoSelecao) {
         estado.arrastandoSelecao = false;
         estado.selBufferMovido = null;
         estado.selFundoSemBloco = null;
@@ -2385,6 +2442,7 @@ const EditorGraficos = (() => {
       }
     }
 
+    acaoTemporariaBotao = null;
     celulaInicio = null;
     celulaAnterior = null;
   }
@@ -2408,8 +2466,21 @@ const EditorGraficos = (() => {
     // Pointer Events unificados (mouse + caneta + multi-touch no celular)
     // Suporta: Pinça para Zoom + Pan com 2 dedos, Toque 2 dedos = Desfazer,
     // Toque 3 dedos = Refazer, Long-Press = Conta-gotas e Toque Duplo na Execução = Enquadrar.
+    canvas?.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas?.addEventListener("pointerleave", () => {
+      if (celulaHover) {
+        celulaHover = null;
+        solicitarRedesenho();
+      }
+    });
+
     canvas?.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      if (e.pointerType === "pen") {
+        marcarMesaDetectada();
+      } else if (e.pointerType === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
+        return;
+      }
       canvas.setPointerCapture?.(e.pointerId);
 
       if (e.pointerType === "touch") {
@@ -2453,11 +2524,16 @@ const EditorGraficos = (() => {
       }
 
       if (!gestoMultiAtivo) {
-        iniciarInteracaoCanvas(e.clientX, e.clientY, e.button, e.pointerType);
+        iniciarInteracaoCanvas(e.clientX, e.clientY, e.button, e.pointerType, e.pressure || 0.5, e.buttons || 0);
       }
     });
 
     canvas?.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "pen") {
+        marcarMesaDetectada();
+      } else if (e.pointerType === "touch" && Date.now() < stylusActiveUntil) {
+        return;
+      }
       if (e.pointerType === "touch" && ponteirosToque.has(e.pointerId)) {
         const reg = ponteirosToque.get(e.pointerId);
         reg.x = e.clientX;
@@ -2488,10 +2564,26 @@ const EditorGraficos = (() => {
         return;
       }
 
-      moverInteracaoCanvas(e.clientX, e.clientY);
+      if (
+        e.pointerType === "pen" &&
+        ponteiroAtivo &&
+        (acaoTemporariaBotao === "borracha" || estado.ferramenta === "pincel" || estado.ferramenta === "borracha") &&
+        typeof e.getCoalescedEvents === "function"
+      ) {
+        const coalesced = e.getCoalescedEvents();
+        if (coalesced && coalesced.length > 0) {
+          for (const ev of coalesced) {
+            moverInteracaoCanvas(ev.clientX, ev.clientY, ev.pressure || 0.5, ev.pointerType || "pen");
+          }
+          return;
+        }
+      }
+
+      moverInteracaoCanvas(e.clientX, e.clientY, e.pressure || 0.5, e.pointerType);
     });
 
     const aoSoltarPonteiro = (e) => {
+      try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
       if (e.pointerType === "touch") {
         ponteirosToque.delete(e.pointerId);
         if (gestoMultiAtivo) {
@@ -2597,6 +2689,12 @@ const EditorGraficos = (() => {
     });
     document.getElementById("chk-graf-forma-cheia")?.addEventListener("change", (e) => {
       estado.formaPreenchida = Boolean(e.target.checked);
+    });
+    document.getElementById("select-graf-mesa-dir")?.addEventListener("change", (e) => {
+      botaoDireitoAcao = e.target.value || "borracha";
+    });
+    document.getElementById("chk-graf-mesa-pressao")?.addEventListener("change", (e) => {
+      pressaoPincelLargo = Boolean(e.target.checked);
     });
 
     // Simetria & Manipulação (RF03)
@@ -2930,6 +3028,42 @@ const EditorGraficos = (() => {
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         refazer();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "b") selecionarFerramenta("pincel");
+        else if (k === "e") selecionarFerramenta("borracha");
+        else if (k === "g") selecionarFerramenta("balde");
+        else if (k === "i") selecionarFerramenta("contagotas");
+        else if (k === "l") selecionarFerramenta("linha");
+        else if (k === "r") selecionarFerramenta("retangulo");
+        else if (k === "o") selecionarFerramenta("elipse");
+        else if (k === "s") selecionarFerramenta("selecao");
+        else if (k === "h") selecionarFerramenta("pan");
+        else if (e.key === "[") {
+          estado.corAtivaIdx = (estado.corAtivaIdx - 1 + estado.paleta.length) % estado.paleta.length;
+          renderizarPaletaUI();
+          mostrarToast(`Cor: ${estado.paleta[estado.corAtivaIdx]?.nome || ""}`);
+        } else if (e.key === "]") {
+          estado.corAtivaIdx = (estado.corAtivaIdx + 1) % estado.paleta.length;
+          renderizarPaletaUI();
+          mostrarToast(`Cor: ${estado.paleta[estado.corAtivaIdx]?.nome || ""}`);
+        } else if (e.key === "+" || e.key === "=") {
+          estado.zoom = clamp(estado.zoom * 1.18, 0.18, 4.5);
+          atualizarIndicadorZoom();
+          solicitarRedesenho();
+        } else if (e.key === "-") {
+          estado.zoom = clamp(estado.zoom * 0.85, 0.18, 4.5);
+          atualizarIndicadorZoom();
+          solicitarRedesenho();
+        } else if (e.key === "0") {
+          ajustarZoomNaTela();
+        } else if (estado.modo === "execucao" && (e.key === "ArrowUp" || e.key === "PageUp")) {
+          e.preventDefault();
+          if (estado.carreiraAtual < estado.altura) definirCarreiraAtual(estado.carreiraAtual + 1, { sincronizarComContador: true });
+        } else if (estado.modo === "execucao" && (e.key === "ArrowDown" || e.key === "PageDown")) {
+          e.preventDefault();
+          if (estado.carreiraAtual > 1) definirCarreiraAtual(estado.carreiraAtual - 1, { sincronizarComContador: true });
+        }
       }
     });
     document.addEventListener("keyup", (e) => {

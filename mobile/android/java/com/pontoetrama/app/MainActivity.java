@@ -11,6 +11,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
     private byte[] bytesPendentesSalvar;
     private final Map<String, byte[]> cacheAssets = new ConcurrentHashMap<>();
     private final ExecutorService lanExecutor = Executors.newCachedThreadPool();
+    private volatile boolean interceptarBotoesVolume = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @SuppressWarnings("deprecation")
@@ -342,6 +344,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void definirCapturaVolumeContador(final boolean ativo) {
+            interceptarBotoesVolume = ativo;
+        }
+
+        @JavascriptInterface
         public void salvarArquivo(final String nomeArquivo, final String conteudo) {
             conteudoPendenteSalvar = conteudo;
             bytesPendentesSalvar = null;
@@ -546,6 +553,19 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (interceptarBotoesVolume && (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                String direcao = (keyCode == KeyEvent.KEYCODE_VOLUME_UP) ? "\"up\"" : "\"down\"";
+                emitirEventoJs("__aoBotaoVolumeContador", direcao);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @SuppressWarnings("deprecation")

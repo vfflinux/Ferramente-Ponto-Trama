@@ -169,6 +169,18 @@ class PontoTramaDesktopApp:
         settings.set_enable_html5_database(True)
         settings.set_javascript_can_access_clipboard(True)
         settings.set_enable_smooth_scrolling(True)
+        # Garante encaminhamento de eventos de mesa digitalizadora (proximidade, movimento fino e rolagem suave)
+        try:
+            self.webview.add_events(
+                Gdk.EventMask.POINTER_MOTION_MASK
+                | Gdk.EventMask.BUTTON_PRESS_MASK
+                | Gdk.EventMask.BUTTON_RELEASE_MASK
+                | Gdk.EventMask.PROXIMITY_IN_MASK
+                | Gdk.EventMask.PROXIMITY_OUT_MASK
+                | Gdk.EventMask.SMOOTH_SCROLL_MASK
+            )
+        except Exception:
+            pass
         # DevTools desativado em uso normal para evitar overhead de instrumentação (ative com PONTO_TRAMA_DEVTOOLS=1)
         settings.set_enable_developer_extras(os.environ.get("PONTO_TRAMA_DEVTOOLS") == "1")
         for attr, val in (

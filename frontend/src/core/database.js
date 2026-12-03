@@ -30,6 +30,25 @@ const BancoDadosPT = (() => {
   const cacheStores = new Map();
   const leiturasEmVoo = new Map();
   let promessaPreload = null;
+  let eventosMutacaoSuprimidos = 0;
+
+  function emitirMutacao(storeName, acao) {
+    if (eventosMutacaoSuprimidos > 0 || typeof window === "undefined") return;
+    try {
+      window.dispatchEvent(new CustomEvent("pt:dados-mutados", { detail: { storeName, acao } }));
+    } catch {
+      // ignora em ambiente sem CustomEvent
+    }
+  }
+
+  async function executarSemEventos(fn) {
+    eventosMutacaoSuprimidos++;
+    try {
+      return await fn();
+    } finally {
+      eventosMutacaoSuprimidos = Math.max(0, eventosMutacaoSuprimidos - 1);
+    }
+  }
 
   // Fallback local ultraleve em localStorage (usado automaticamente se IndexedDB
   // estiver bloqueado por outra aba, restrito em file:// ou sem a store esperada)
@@ -420,6 +439,9 @@ const BancoDadosPT = (() => {
     if (!modoAtual) await detectarModoEPrecarregar();
 
     const payload = { ...registro };
+    if (eventosMutacaoSuprimidos === 0) {
+      payload.atualizado_em = new Date().toISOString();
+    }
     const temId = payload.id !== undefined && payload.id !== null && payload.id !== "" && !Number.isNaN(Number(payload.id));
     if (temId) {
       payload.id = Number(payload.id);
@@ -465,6 +487,7 @@ const BancoDadosPT = (() => {
       if (idx !== -1) lista[idx] = salvo;
       else lista.unshift(salvo);
     }
+    emitirMutacao(storeName, "salvar");
     return salvo;
   }
 
@@ -495,7 +518,9 @@ const BancoDadosPT = (() => {
     }
 
     invalidarCache(storeName);
-    return await obterTodos(storeName, true);
+    const todos = await obterTodos(storeName, true);
+    emitirMutacao(storeName, "salvarEmLote");
+    return todos;
   }
 
   async function excluir(storeName, id) {
@@ -536,6 +561,7 @@ const BancoDadosPT = (() => {
         lista.filter((item) => String(item.id) !== String(id) && Number(item.id) !== Number(id))
       );
     }
+    emitirMutacao(storeName, "excluir");
     return true;
   }
 
@@ -569,6 +595,7 @@ const BancoDadosPT = (() => {
 
     lsGravarStore(storeName, []);
     cacheStores.set(storeName, []);
+    emitirMutacao(storeName, "limparColecao");
     return true;
   }
 
@@ -586,99 +613,102 @@ const BancoDadosPT = (() => {
   async function importarTudo(dados, modo = "mesclar") {
     if (!dados || typeof dados !== "object") return { total: 0 };
     if (!modoAtual) await detectarModoEPrecarregar();
-    const colecoes = [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS, STORES.PROJETOS];
-    const resumo = { projetos: 0, fios: 0, itens_biblioteca: 0, banco_amostras: 0 };
+    const resumo = await executarSemEventos(async () => {
+      const resumoInterno = { projetos: 0, fios: 0, itens_biblioteca: 0, banco_amostras: 0 };
 
-    if (modo === "substituir" && modoAtual === "sqlite") {
-      try {
-        const resSql = await fetchLocalJson("/api/sync/substituir", {
-          method: "POST",
-          body: { dados },
-          timeoutMs: 12000
-        });
-        if (resSql && resSql.ok && resSql.resumo) {
-          cacheStores.set(STORES.FIOS, resSql.fios || []);
-          cacheStores.set(STORES.BIBLIOTECA, resSql.itens_biblioteca || []);
-          cacheStores.set(STORES.AMOSTRAS, resSql.banco_amostras || []);
-          cacheStores.set(STORES.PROJETOS, resSql.projetos || []);
-          return resSql.resumo;
+      if (modo === "substituir" && modoAtual === "sqlite") {
+        try {
+          const resSql = await fetchLocalJson("/api/sync/substituir", {
+            method: "POST",
+            body: { dados },
+            timeoutMs: 12000
+          });
+          if (resSql && resSql.ok && resSql.resumo) {
+            cacheStores.set(STORES.FIOS, resSql.fios || []);
+            cacheStores.set(STORES.BIBLIOTECA, resSql.itens_biblioteca || []);
+            cacheStores.set(STORES.AMOSTRAS, resSql.banco_amostras || []);
+            cacheStores.set(STORES.PROJETOS, resSql.projetos || []);
+            return resSql.resumo;
+          }
+        } catch {
+          // fallback para importação item a item abaixo
         }
-      } catch {
-        // fallback para importação item a item abaixo
       }
-    }
 
-    if (modo === "substituir") {
-      // Limpa projetos primeiro por causa de foreign keys opcionais no SQLite
-      await limparColecao(STORES.PROJETOS);
-      await limparColecao(STORES.AMOSTRAS);
-      await limparColecao(STORES.BIBLIOTECA);
-      await limparColecao(STORES.FIOS);
-    }
+      if (modo === "substituir") {
+        // Limpa projetos primeiro por causa de foreign keys opcionais no SQLite
+        await limparColecao(STORES.PROJETOS);
+        await limparColecao(STORES.AMOSTRAS);
+        await limparColecao(STORES.BIBLIOTECA);
+        await limparColecao(STORES.FIOS);
+      }
 
-    const mapaIds = {
-      fios: new Map(),
-      itens_biblioteca: new Map(),
-      banco_amostras: new Map()
-    };
+      const mapaIds = {
+        fios: new Map(),
+        itens_biblioteca: new Map(),
+        banco_amostras: new Map()
+      };
 
-    for (const col of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS]) {
-      const lista = Array.isArray(dados[col]) ? dados[col] : [];
-      for (const item of lista) {
+      for (const col of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS]) {
+        const lista = Array.isArray(dados[col]) ? dados[col] : [];
+        for (const item of lista) {
+          if (!item || typeof item !== "object") continue;
+          const oldId = item.id !== undefined && item.id !== null && item.id !== "" ? Number(item.id) : null;
+          const copia = { ...item };
+          delete copia.id;
+          const salvo = await salvar(col, copia);
+          if (oldId !== null && !Number.isNaN(oldId) && salvo && salvo.id !== undefined) {
+            mapaIds[col].set(oldId, Number(salvo.id));
+          }
+          resumoInterno[col]++;
+        }
+      }
+
+      const listaProj = Array.isArray(dados[STORES.PROJETOS]) ? dados[STORES.PROJETOS] : [];
+      for (const item of listaProj) {
         if (!item || typeof item !== "object") continue;
-        const oldId = item.id !== undefined && item.id !== null && item.id !== "" ? Number(item.id) : null;
         const copia = { ...item };
         delete copia.id;
-        const salvo = await salvar(col, copia);
-        if (oldId !== null && !Number.isNaN(oldId) && salvo && salvo.id !== undefined) {
-          mapaIds[col].set(oldId, Number(salvo.id));
+
+        if (copia.agulha_id !== undefined && copia.agulha_id !== null && copia.agulha_id !== "") {
+          const aid = Number(copia.agulha_id);
+          if (mapaIds.itens_biblioteca.has(aid)) copia.agulha_id = mapaIds.itens_biblioteca.get(aid);
         }
-        resumo[col]++;
-      }
-    }
-
-    const listaProj = Array.isArray(dados[STORES.PROJETOS]) ? dados[STORES.PROJETOS] : [];
-    for (const item of listaProj) {
-      if (!item || typeof item !== "object") continue;
-      const copia = { ...item };
-      delete copia.id;
-
-      if (copia.agulha_id !== undefined && copia.agulha_id !== null && copia.agulha_id !== "") {
-        const aid = Number(copia.agulha_id);
-        if (mapaIds.itens_biblioteca.has(aid)) copia.agulha_id = mapaIds.itens_biblioteca.get(aid);
-      }
-      if (copia.amostra_id !== undefined && copia.amostra_id !== null && copia.amostra_id !== "") {
-        const amid = Number(copia.amostra_id);
-        if (mapaIds.banco_amostras.has(amid)) copia.amostra_id = mapaIds.banco_amostras.get(amid);
-      }
-      if (copia.materiais && typeof copia.materiais === "object") {
-        const mat = { ...copia.materiais };
-        if (mat.agulha_id !== undefined && mat.agulha_id !== null && mat.agulha_id !== "") {
-          const maid = Number(mat.agulha_id);
-          if (mapaIds.itens_biblioteca.has(maid)) mat.agulha_id = mapaIds.itens_biblioteca.get(maid);
+        if (copia.amostra_id !== undefined && copia.amostra_id !== null && copia.amostra_id !== "") {
+          const amid = Number(copia.amostra_id);
+          if (mapaIds.banco_amostras.has(amid)) copia.amostra_id = mapaIds.banco_amostras.get(amid);
         }
-        if (Array.isArray(mat.fios)) {
-          mat.fios = mat.fios.map((f) => {
-            if (!f || typeof f !== "object") return f;
-            const fc = { ...f };
-            if (fc.fio_id !== undefined && fc.fio_id !== null && mapaIds.fios.has(Number(fc.fio_id))) {
-              fc.fio_id = mapaIds.fios.get(Number(fc.fio_id));
-            }
-            if (fc.id !== undefined && fc.id !== null && mapaIds.fios.has(Number(fc.id))) {
-              fc.id = mapaIds.fios.get(Number(fc.id));
-            }
-            return fc;
-          });
+        if (copia.materiais && typeof copia.materiais === "object") {
+          const mat = { ...copia.materiais };
+          if (mat.agulha_id !== undefined && mat.agulha_id !== null && mat.agulha_id !== "") {
+            const maid = Number(mat.agulha_id);
+            if (mapaIds.itens_biblioteca.has(maid)) mat.agulha_id = mapaIds.itens_biblioteca.get(maid);
+          }
+          if (Array.isArray(mat.fios)) {
+            mat.fios = mat.fios.map((f) => {
+              if (!f || typeof f !== "object") return f;
+              const fc = { ...f };
+              if (fc.fio_id !== undefined && fc.fio_id !== null && mapaIds.fios.has(Number(fc.fio_id))) {
+                fc.fio_id = mapaIds.fios.get(Number(fc.fio_id));
+              }
+              if (fc.id !== undefined && fc.id !== null && mapaIds.fios.has(Number(fc.id))) {
+                fc.id = mapaIds.fios.get(Number(fc.id));
+              }
+              return fc;
+            });
+          }
+          copia.materiais = mat;
         }
-        copia.materiais = mat;
+
+        await salvar(STORES.PROJETOS, copia);
+        resumoInterno[STORES.PROJETOS]++;
       }
 
-      await salvar(STORES.PROJETOS, copia);
-      resumo[STORES.PROJETOS]++;
-    }
-
-    invalidarCache();
-    await detectarModoEPrecarregar();
+      invalidarCache();
+      await detectarModoEPrecarregar();
+      return resumoInterno;
+    });
+    emitirMutacao("*", "importarTudo");
     return resumo;
   }
 
@@ -749,6 +779,7 @@ const BancoDadosPT = (() => {
     limparColecao,
     exportarTudo,
     importarTudo,
+    executarSemEventos,
     invalidarCache,
     escapeHtml,
     comprimirImagem,

@@ -1160,6 +1160,7 @@ def _renderizar_pagina_mobile(token: str, direcao: str, resumo_pc: dict) -> byte
 
 class GerenciadorSyncWifi:
     TTL_SEGUNDOS = 300  # 5 minutos (RNF01)
+    TTL_AO_VIVO_SEGUNDOS = 3600  # 1 hora de sessão ao vivo (renovada a cada atividade)
 
     def __init__(
         self,
@@ -1180,6 +1181,9 @@ class GerenciadorSyncWifi:
 
         self._ativo = False
         self._token = ""
+        self._ao_vivo = False
+        self._rev = 0
+        self._ultimo_autor = ""
         self._ip = ""
         self._tem_lan = False
         self._porta = 0
@@ -1198,6 +1202,9 @@ class GerenciadorSyncWifi:
         self._preferencias_recebidas: dict | None = None
         self._extras_recebidos: dict | None = None
         self._pacote_final_para_host: dict | None = None
+        self._ao_vivo = False
+        self._rev = 0
+        self._ultimo_autor = ""
 
     def _obter_dados_host(self) -> dict:
         if self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict):
@@ -1205,6 +1212,32 @@ class GerenciadorSyncWifi:
             if isinstance(dados_w, dict):
                 return dados_w
         return self.exportar_fn()
+
+    def _montar_pacote_atual_host(self) -> dict:
+        if self._origem_sessao == "web_idb" and isinstance(self._pacote_cliente_web, dict):
+            pkg = dict(self._pacote_cliente_web)
+            if not pkg.get("preferencias") and self._preferencias_pc:
+                pkg["preferencias"] = self._preferencias_pc
+            if not pkg.get("extras") and self._extras_pc:
+                pkg["extras"] = self._extras_pc
+            return pkg
+        return {
+            "app": "Ponto & Trama",
+            "versao": "1.0.0",
+            "exportado_em": datetime.now(timezone.utc).isoformat(),
+            "preferencias": self._preferencias_pc or None,
+            "extras": self._extras_pc,
+            "dados": self.exportar_fn(),
+        }
+
+    def _reagendar_timer_expiracao(self, segundos: int) -> None:
+        if self._timer_expirar:
+            self._timer_expirar.cancel()
+            self._timer_expirar = None
+        self._expira_em = time.time() + segundos
+        self._timer_expirar = threading.Timer(segundos, self._ao_expirar)
+        self._timer_expirar.daemon = True
+        self._timer_expirar.start()
 
     def iniciar(
         self,
@@ -1272,7 +1305,11 @@ class GerenciadorSyncWifi:
                 def do_GET(self) -> None:
                     parsed = urlparse(self.path)
                     if not self._validar_token():
-                        if parsed.path.startswith("/sync/info") or parsed.path.startswith("/sync/download"):
+                        if (
+                            parsed.path.startswith("/sync/info")
+                            or parsed.path.startswith("/sync/download")
+                            or parsed.path.startswith("/sync/live/")
+                        ):
                             self._enviar_json({"ok": False, "erro": "Sessão expirada ou token inválido. Gere um novo QR Code."}, HTTPStatus.UNAUTHORIZED)
                         else:
                             self._enviar(
@@ -1315,6 +1352,15 @@ class GerenciadorSyncWifi:
                         gerenciador.concluir_e_agendar_fechamento("Dados enviados para o celular com sucesso!")
                         return
 
+                    if parsed.path == "/sync/live/estado":
+                        qs = parse_qs(urlparse(self.path).query)
+                        try:
+                            client_rev = int((qs.get("rev") or ["0"])[0])
+                        except (TypeError, ValueError):
+                            client_rev = 0
+                        self._enviar_json(gerenciador.obter_estado_live(client_rev))
+                        return
+
                     self._enviar_json({"erro": "Rota não encontrada"}, HTTPStatus.NOT_FOUND)
 
                 def do_POST(self) -> None:
@@ -1342,6 +1388,7 @@ class GerenciadorSyncWifi:
                     if parsed.path == "/sync/upload":
                         qs = parse_qs(urlparse(self.path).query)
                         dir_req = (qs.get("direcao") or [gerenciador._direcao])[0]
+                        manter_ativo = (qs.get("manter_ativo") or ["0"])[0] == "1"
                         try:
                             payload = json.loads(bruto.decode("utf-8"))
                         except json.JSONDecodeError:
@@ -1352,8 +1399,47 @@ class GerenciadorSyncWifi:
                         if not ok:
                             self._enviar_json({"ok": False, "erro": msg}, HTTPStatus.BAD_REQUEST)
                             return
+                        if dir_req == "mesclar" and manter_ativo:
+                            info_live = gerenciador.ativar_modo_ao_vivo(msg)
+                            extra = {**extra, **info_live}
+                            self._enviar_json({"ok": True, "mensagem": msg, **extra})
+                        else:
+                            self._enviar_json({"ok": True, "mensagem": msg, **extra})
+                            gerenciador.concluir_e_agendar_fechamento(msg)
+                        return
+
+                    if parsed.path == "/sync/live/atualizar":
+                        try:
+                            body = json.loads(bruto.decode("utf-8"))
+                        except json.JSONDecodeError:
+                            self._enviar_json({"ok": False, "erro": "JSON inválido."}, HTTPStatus.BAD_REQUEST)
+                            return
+                        if not isinstance(body, dict) or not isinstance(body.get("pacote"), dict):
+                            self._enviar_json({"ok": False, "erro": "Pacote ausente."}, HTTPStatus.BAD_REQUEST)
+                            return
+                        try:
+                            base_rev = int(body.get("base_rev") or 0)
+                        except (TypeError, ValueError):
+                            base_rev = 0
+                        ok, msg, extra = gerenciador.processar_atualizacao_live(body["pacote"], base_rev, autor="celular")
+                        if not ok:
+                            self._enviar_json({"ok": False, "erro": msg}, HTTPStatus.BAD_REQUEST)
+                            return
                         self._enviar_json({"ok": True, "mensagem": msg, **extra})
-                        gerenciador.concluir_e_agendar_fechamento(msg)
+                        return
+
+                    if parsed.path == "/sync/live/encerrar":
+                        gerenciador.encerrar()
+                        self._enviar_json({"ok": True, "mensagem": "Sincronização em tempo real encerrada."})
+                        return
+
+                    if parsed.path == "/sync/live/estado":
+                        qs = parse_qs(urlparse(self.path).query)
+                        try:
+                            client_rev = int((qs.get("rev") or ["0"])[0])
+                        except (TypeError, ValueError):
+                            client_rev = 0
+                        self._enviar_json(gerenciador.obter_estado_live(client_rev))
                         return
 
                     self._enviar_json({"erro": "Rota não encontrada"}, HTTPStatus.NOT_FOUND)
@@ -1396,6 +1482,9 @@ class GerenciadorSyncWifi:
             self._preferencias_recebidas = None
             self._extras_recebidos = None
             self._pacote_final_para_host = None
+            self._ao_vivo = False
+            self._rev = 0
+            self._ultimo_autor = ""
 
             self._timer_expirar = threading.Timer(self.TTL_SEGUNDOS, self._ao_expirar)
             self._timer_expirar.daemon = True
@@ -1504,7 +1593,10 @@ class GerenciadorSyncWifi:
                     self._pacote_final_para_host = None
                 else:
                     resumo_db = {col: len(pkg_final["dados"].get(col) or []) for col in COLECOES_SYNC}
+                    self._pacote_cliente_web = pkg_final
                     self._pacote_final_para_host = pkg_final
+                self._preferencias_pc = dict(pkg_final.get("preferencias") or {})
+                self._extras_pc = dict(pkg_final["extras"]) if isinstance(pkg_final.get("extras"), dict) else None
                 self._preferencias_recebidas = pkg_final.get("preferencias")
                 self._extras_recebidos = pkg_final.get("extras")
                 self._ultima_stats = {**stats, **resumo_db}
@@ -1535,6 +1627,95 @@ class GerenciadorSyncWifi:
                 "stats": self._ultima_stats,
             }
 
+    def ativar_modo_ao_vivo(self, mensagem: str) -> dict:
+        with self._lock:
+            self._ao_vivo = True
+            self._status = "ao_vivo"
+            self._mensagem = mensagem
+            self._rev = max(1, self._rev + 1)
+            self._ultimo_autor = "inicial"
+            self._reagendar_timer_expiracao(self.TTL_AO_VIVO_SEGUNDOS)
+            return {
+                "ao_vivo": True,
+                "rev": self._rev,
+                "expira_em_seg": self.TTL_AO_VIVO_SEGUNDOS,
+            }
+
+    def obter_estado_live(self, client_rev: int) -> dict:
+        with self._lock:
+            if not self._ativo or not self._ao_vivo:
+                return {"ok": False, "ativo": False, "ao_vivo": False, "erro": "Sessão ao vivo encerrada."}
+            self._reagendar_timer_expiracao(self.TTL_AO_VIVO_SEGUNDOS)
+            mudou = self._rev > client_rev
+            return {
+                "ok": True,
+                "ativo": True,
+                "ao_vivo": True,
+                "rev": self._rev,
+                "autor": self._ultimo_autor,
+                "mudou": mudou,
+                "pacote": self._montar_pacote_atual_host() if mudou else None,
+            }
+
+    def processar_atualizacao_live(self, payload: Any, base_rev: int, autor: str = "celular") -> tuple[bool, str, dict]:
+        with self._lock:
+            if not self._ativo or not self._ao_vivo:
+                return False, "Sincronização em tempo real não está ativa.", {}
+            ok, erro, pkg_remoto = validar_pacote_json(payload)
+            if not ok or pkg_remoto is None:
+                return False, erro, {}
+
+            if base_rev >= self._rev:
+                pkg_final = pkg_remoto
+            else:
+                pkg_local = self._montar_pacote_atual_host()
+                pkg_final, _ = mesclar_pacotes(pkg_local, pkg_remoto)
+
+            if self._origem_sessao == "sqlite":
+                self.aplicar_fn(pkg_final["dados"])
+                self._pacote_final_para_host = None
+            else:
+                self._pacote_cliente_web = pkg_final
+                self._pacote_final_para_host = pkg_final
+
+            self._preferencias_pc = dict(pkg_final.get("preferencias") or {})
+            self._extras_pc = dict(pkg_final["extras"]) if isinstance(pkg_final.get("extras"), dict) else None
+            self._preferencias_recebidas = pkg_final.get("preferencias")
+            self._extras_recebidos = pkg_final.get("extras")
+
+            self._rev += 1
+            self._ultimo_autor = autor
+            self._mensagem = "Sincronizado em tempo real (alterações sincronizadas nos dois aparelhos)."
+            self._reagendar_timer_expiracao(self.TTL_AO_VIVO_SEGUNDOS)
+            return True, "Atualizado em tempo real", {
+                "rev": self._rev,
+                "pacote": pkg_final,
+            }
+
+    def push_host_live(self, payload: dict | None = None) -> tuple[bool, str, dict]:
+        with self._lock:
+            if not self._ativo or not self._ao_vivo:
+                return False, "Sessão ao vivo não está ativa.", {}
+            if isinstance(payload, dict):
+                if self._origem_sessao == "web_idb" and isinstance(payload.get("pacote"), dict):
+                    ok, erro, pkg_norm = validar_pacote_json(payload["pacote"])
+                    if not ok or pkg_norm is None:
+                        return False, erro, {}
+                    self._pacote_cliente_web = pkg_norm
+                    self._preferencias_pc = dict(pkg_norm.get("preferencias") or {})
+                    self._extras_pc = dict(pkg_norm["extras"]) if isinstance(pkg_norm.get("extras"), dict) else None
+                else:
+                    if isinstance(payload.get("preferencias"), dict):
+                        self._preferencias_pc = dict(payload["preferencias"])
+                    if "extras" in payload:
+                        self._extras_pc = dict(payload["extras"]) if isinstance(payload["extras"], dict) else None
+
+            self._rev += 1
+            self._ultimo_autor = "pc"
+            self._mensagem = "Sincronizado em tempo real (alterações enviadas ao outro aparelho)."
+            self._reagendar_timer_expiracao(self.TTL_AO_VIVO_SEGUNDOS)
+            return True, "Alteração enviada em tempo real", {"rev": self._rev}
+
     def concluir_e_agendar_fechamento(self, mensagem: str) -> None:
         with self._lock:
             self._status = "concluido"
@@ -1549,9 +1730,11 @@ class GerenciadorSyncWifi:
 
     def _ao_expirar(self) -> None:
         with self._lock:
-            if self._ativo and self._status in ("aguardando", "conectado"):
+            if self._ativo and self._status in ("aguardando", "conectado", "ao_vivo"):
+                if time.time() < self._expira_em:
+                    return
                 self._status = "expirado"
-                self._mensagem = "Token temporário expirado (5 min). Gere um novo QR Code se precisar."
+                self._mensagem = "Sessão de sincronização expirada por inatividade. Inicie novamente se precisar."
                 self._encerrar_interno(resetar_status=False)
 
     def encerrar(self) -> dict:
@@ -1572,6 +1755,9 @@ class GerenciadorSyncWifi:
         self._thread = None
         self._ativo = False
         self._token = ""
+        self._ao_vivo = False
+        self._rev = 0
+        self._ultimo_autor = ""
 
         if srv is not None:
             def _desligar(s: ThreadingHTTPServer) -> None:
@@ -1624,13 +1810,18 @@ class GerenciadorSyncWifi:
             except Exception as exc:
                 return False, f"Erro ao restaurar rollback: {exc}", None
 
-    def obter_status(self) -> dict:
+    def obter_status(self, rev_conhecida: int | None = None) -> dict:
         with self._lock:
             agora = time.time()
             restante = max(0, int(round(self._expira_em - agora))) if self._ativo else 0
             segundos_esperando = int(agora - self._iniciado_em) if (self._ativo and self._status == "aguardando") else 0
+            incluir_live = self._ao_vivo and rev_conhecida is not None and self._rev > rev_conhecida
+            status_pronto = self._status in ("concluido", "ao_vivo")
             return {
                 "ativo": self._ativo,
+                "ao_vivo": self._ao_vivo,
+                "rev": self._rev,
+                "ultimo_autor": self._ultimo_autor,
                 "status": self._status,
                 "mensagem": self._mensagem,
                 "ip": self._ip,
@@ -1644,8 +1835,9 @@ class GerenciadorSyncWifi:
                 "segundos_esperando": segundos_esperando,
                 "mostrar_diagnostico_rede": (self._status == "aguardando" and segundos_esperando >= 10) or (self._ativo and not self._tem_lan),
                 "stats": self._ultima_stats,
-                "preferencias_recebidas": self._preferencias_recebidas if self._status == "concluido" else None,
-                "extras_recebidos": self._extras_recebidos if self._status == "concluido" else None,
-                "pacote_final_host": self._pacote_final_para_host if self._status == "concluido" else None,
+                "preferencias_recebidas": self._preferencias_recebidas if status_pronto else None,
+                "extras_recebidos": self._extras_recebidos if status_pronto else None,
+                "pacote_final_host": self._pacote_final_para_host if status_pronto else None,
+                "pacote_live": self._montar_pacote_atual_host() if incluir_live else None,
                 "rollback": self.info_rollback(),
             }

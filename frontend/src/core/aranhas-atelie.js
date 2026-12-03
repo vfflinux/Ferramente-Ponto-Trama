@@ -737,7 +737,7 @@ const AranhasAtelie = (() => {
       raridade: "incomum",
       pesoSorteio: 0.85,
       tamanho: 94,
-      velocidadeBase: 45,
+      velocidadeBase: 56,
       fatorPassada: 0.13,
       ampPata: 9.8,
       rastroSeda: true,
@@ -1528,12 +1528,18 @@ const AranhasAtelie = (() => {
   }
 
   function lerp(a, b, f) {
-    return a + (b - a) * f;
+    const aa = Number.isFinite(a) ? a : 0;
+    const bb = Number.isFinite(b) ? b : aa;
+    const ff = Number.isFinite(f) ? f : 0;
+    return aa + (bb - aa) * ff;
   }
 
   function lerpAngulo(atual, alvo, f) {
-    const diff = ((alvo - atual + 540) % 360) - 180;
-    return atual + diff * Math.min(1, f);
+    const at = Number.isFinite(atual) ? atual : 0;
+    const al = Number.isFinite(alvo) ? alvo : at;
+    const ff = Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0;
+    const diff = ((al - at + 540) % 360) - 180;
+    return at + diff * ff;
   }
 
   function pontoBezierCubica(t, p0, p1, p2, p3) {
@@ -4295,8 +4301,9 @@ const AranhasAtelie = (() => {
           p.vibrandoPresa = true;
           p.lutaIntensidade = 1;
         } else {
-          st.x += (dx / dist) * vel * dt;
-          st.y += (dy / dist) * vel * dt;
+          const dSafe = Math.max(1, dist);
+          st.x += (dx / dSafe) * vel * dt;
+          st.y += (dy / dSafe) * vel * dt;
         }
       } else if (c.fase === "enrolando_seda") {
         // 0.25s mordida inicial, depois gira rapidamente puxando seda prateada!
@@ -4395,8 +4402,9 @@ const AranhasAtelie = (() => {
           p.vibrandoPresa = true;
           p.lutaIntensidade = 1;
         } else {
-          st.x += (dx / dist) * vel * dt;
-          st.y += (dy / dist) * vel * dt;
+          const dSafe = Math.max(1, dist);
+          st.x += (dx / dSafe) * vel * dt;
+          st.y += (dy / dSafe) * vel * dt;
         }
       }
     }
@@ -4883,8 +4891,9 @@ const AranhasAtelie = (() => {
           c.fioSvg = fio.svg;
           c.fioPath = fio.path;
         } else {
-          st.x += (dx / dist) * vel * dt;
-          st.y += (dy / dist) * vel * dt;
+          const dSafe = Math.max(1, dist);
+          st.x += (dx / dSafe) * vel * dt;
+          st.y += (dy / dSafe) * vel * dt;
         }
       } else if (c.fase === "arremessando_seda") {
         flags.andando = false;
@@ -4930,8 +4939,9 @@ const AranhasAtelie = (() => {
           p.vibrandoPresa = false;
           p.lutaIntensidade = 0;
         } else {
-          st.x += (dx / dist) * vel * dt;
-          st.y += (dy / dist) * vel * dt;
+          const dSafe = Math.max(1, dist);
+          st.x += (dx / dSafe) * vel * dt;
+          st.y += (dy / dSafe) * vel * dt;
         }
       }
     }
@@ -4979,8 +4989,9 @@ const AranhasAtelie = (() => {
           p.vibrandoPresa = true;
           p.lutaIntensidade = 1;
         } else {
-          st.x += (dx / dist) * vel * dt;
-          st.y += (dy / dist) * vel * dt;
+          const dSafe = Math.max(1, dist);
+          st.x += (dx / dSafe) * vel * dt;
+          st.y += (dy / dSafe) * vel * dt;
         }
       }
     }
@@ -5384,11 +5395,11 @@ const AranhasAtelie = (() => {
       return;
     }
 
-    // Aranha-Joro: FREEZE_SHY (tanatose 2–5s respeitando raridade lendária do cérebro)
+    // Aranha-Joro: FREEZE_SHY breve (0.9–1.8s) para não parecer travada na tela
     const podeFreezeShy = !inst.brain || !inst.brain.isActionOnCooldown("FREEZE_SHY");
     if (inst.especie.timidaCongela && podeFreezeShy && !inst.camuflagemFeita && !inst.caca && !inst.acaoEspecial) {
       inst.camuflagemFeita = true;
-      inst.camuflagemRestante = rand(2.0, 5.0);
+      inst.camuflagemRestante = rand(0.9, 1.8);
       if (inst.brain) inst.brain.triggerActionCooldown("FREEZE_SHY");
       return;
     }
@@ -7364,6 +7375,7 @@ const AranhasAtelie = (() => {
       sombraExtra: 0,
       andando: true,
       noAr: false,
+      segurada: false,
       agachando: false,
       emDefesa: false,
       emPosturaX: false,
@@ -7388,9 +7400,61 @@ const AranhasAtelie = (() => {
       terminado: false
     };
 
+    // 0. Modo Aranha Pegada/Segurada pelo Usuário (tirada do chão, se debatendo no ar)
+    if (inst._segurada && aranhaSegurada && aranhaSegurada.inst === inst) {
+      const alvoX = aranhaSegurada.alvoX;
+      const alvoY = aranhaSegurada.alvoY;
+      const dxDrag = alvoX - st.x;
+      const dyDrag = alvoY - st.y;
+      const interp = Math.min(1, dt * 24);
+      st.x = lerp(st.x, alvoX, interp);
+      st.y = lerp(st.y, alvoY, interp);
+
+      const velDrag = Math.hypot(dxDrag, dyDrag);
+      if (velDrag > 2) {
+        const angMov = (Math.atan2(dyDrag, dxDrag) * 180) / Math.PI + 90;
+        const diffA = ((angMov - st.angulo + 540) % 360) - 180;
+        st.angulo = (st.angulo + diffA * Math.min(1, dt * 8) + 360) % 360;
+      } else {
+        st.angulo = (st.angulo + Math.sin(inst.tempoVida * 14) * 45 * dt + 360) % 360;
+      }
+
+      inst._currentElevation = lerp(inst._currentElevation || 0, 3.2, Math.min(1, dt * 14));
+      flags.segurada = true;
+      flags.noAr = true;
+      flags.andando = false;
+      flags.sombraExtra = 20;
+      inst._alturaZ = 20;
+
+      const deslocDrag = Math.hypot(st.x - prevX, st.y - prevY);
+      animarPatasEComportamentos(inst, dt, false, deslocDrag, true, false, flags);
+
+      const bobAr = Number.isFinite(inst._bodyBobY) ? inst._bodyBobY : Math.cos(inst.tempoVida * 18) * 2.0;
+      const swayAr = Number.isFinite(inst._bodySwayX) ? inst._bodySwayX : 0;
+      const rollAr = Number.isFinite(inst._bodyRollDeg) ? inst._bodyRollDeg : 0;
+      const elevScaleAr = 1 + (inst._currentElevation || 0) * 0.038;
+      const meiaAr = inst.tamPx / 2;
+      const txWrapAr = `translate3d(${(st.x - meiaAr + swayAr).toFixed(1)}px, ${(st.y - meiaAr + bobAr).toFixed(1)}px, 0) rotate(${(st.angulo + rollAr).toFixed(1)}deg) scale(${elevScaleAr.toFixed(3)}, ${elevScaleAr.toFixed(3)})`;
+      if (txWrapAr !== inst._lastWrapTx) {
+        inst._lastWrapTx = txWrapAr;
+        inst.wrap.style.transform = txWrapAr;
+      }
+      if (!inst._elevadaAtiva) {
+        inst._elevadaAtiva = true;
+        inst.wrap.classList.add("aranha-elevada");
+      }
+      return;
+    }
+
+    if (inst._soltaNoChao > 0) {
+      inst._soltaNoChao = Math.max(0, inst._soltaNoChao - dt);
+      flags.sombraExtra = Math.max(flags.sombraExtra, (inst._soltaNoChao / 0.35) * 14);
+    }
+
     // 0. Consciência e Memória Curta (curiosity / caution / energy) + Relevo Físico da UI + HotZone Dwell Limit
     if (inst._startleCooldown > 0) inst._startleCooldown = Math.max(0, inst._startleCooldown - dt);
     if (inst._stepClimbTimer > 0) inst._stepClimbTimer = Math.max(0, inst._stepClimbTimer - dt);
+    if (inst._wallSlideTimer > 0) inst._wallSlideTimer = Math.max(0, inst._wallSlideTimer - dt);
 
     // Gatilho diferido de camuflagem para cenas que entram pelas bordas e só congelam dentro da tela!
     if (inst._gatilhoCamuflagem && !inst.camuflagemFeita) {
@@ -7628,10 +7692,12 @@ const AranhasAtelie = (() => {
     } else if (inst.camuflagemRestante > 0) {
       inst.camuflagemRestante -= dt;
       flags.andando = false;
-      if (!inst.especie.timidaCongela) {
-        flags.camuflagemGalhinho = true;
-        flags.escalaX = 0.88;
-        flags.escalaY = 1.07;
+      flags.camuflagemGalhinho = true;
+      flags.escalaX = inst.especie.timidaCongela ? 0.93 : 0.88;
+      flags.escalaY = inst.especie.timidaCongela ? 1.04 : 1.07;
+      if (inst.especie.timidaCongela && cursorAtual.ativo && Math.hypot(cursorAtual.x - st.x, cursorAtual.y - st.y) < 95) {
+        inst.camuflagemRestante = 0;
+        acionarFuga(inst);
       }
     } else if (inst.defesaRestante > 0) {
       inst.defesaRestante -= dt;
@@ -8493,8 +8559,9 @@ const AranhasAtelie = (() => {
 
         // 2. REGRA DE "VIRAR ANTES DE ANDAR" (Turn-Before-Move):
         // Se a diferença angular ultrapassar 25°, reduz velocidade linear para quase zero e gira no próprio eixo primeiro!
+        // (Desativada brevemente durante deslize em parede de card para evitar travamento em quinas)
         const angDiffMove = Math.abs(((st.anguloAlvo - st.angulo + 540) % 360) - 180);
-        if (!flags.noAr && !flags.agachando && !microRecuoAtivo && angDiffMove > 25) {
+        if (!flags.noAr && !flags.agachando && !microRecuoAtivo && !(inst._wallSlideTimer > 0) && angDiffMove > 25) {
           alvoVel = Math.min(alvoVel, 0.04);
           flags.andando = false;
         }
@@ -8548,7 +8615,8 @@ const AranhasAtelie = (() => {
                 inst._stepClimbTimer = rand(0.16, 0.25);
               } else if (resSolido.deflected) {
                 const tangDeg = (Math.atan2(resSolido.wallNormalX || 0, -(resSolido.wallNormalY || 1)) * 180) / Math.PI + 90;
-                st.anguloAlvo = lerpAngulo(st.anguloAlvo, tangDeg, 0.65);
+                st.anguloAlvo = lerpAngulo(st.anguloAlvo, tangDeg, 0.72);
+                inst._wallSlideTimer = 0.45;
               }
             }
             st.x = Math.max(padEntrada, Math.min(vpW - padEntrada, st.x));
@@ -8629,22 +8697,52 @@ const AranhasAtelie = (() => {
             ? 7
             : 0;
 
-    // Watchdog anti-travamento nas bordas/cantos: nenhuma aranha pode ficar parada pela metade sem se mexer!
+    // Watchdog anti-travamento global e de bordas: nenhuma aranha pode ficar presa parada indefinidamente!
     if (!isFinite(st.x) || !isFinite(st.y)) {
       removerInstancia(inst);
       return;
     }
+    if (!isFinite(st.angulo)) st.angulo = Number.isFinite(st.anguloAlvo) ? st.anguloAlvo : 0;
+    if (!isFinite(st.anguloAlvo)) st.anguloAlvo = st.angulo;
+
     const WAtual = vpW;
     const HAtual = vpH;
     const faixaBorda = Math.max(38, inst.tamPx * 0.72);
     const pertoDaBorda =
       st.x < faixaBorda || st.x > WAtual - faixaBorda || st.y < faixaBorda || st.y > HAtual - faixaBorda;
-    const pausaIntencionalBorda =
+    const pausaIntencional =
       (st.tipo === "repouso_teia_canto" && st.fase === "aguardando_em_x" && st.tempoFase < st.duracaoVigilia) ||
       (st.tipo === "espiadinha" && st.fase === "espiando" && st.tempoPausa < st.duracaoPausa) ||
       (inst.caca && inst.caca.fase !== "levando" && (inst.caca.tempoTotal || 0) < 28) ||
+      (st.pausaRestante > 0) ||
+      (inst.camuflagemRestante > 0) ||
       Boolean(inst.acaoEspecial) ||
       Boolean(inst.interacao);
+
+    if (desloc < 0.12 && !pausaIntencional && !flags.noAr) {
+      inst.tempoImovelGlobal = (inst.tempoImovelGlobal || 0) + dt;
+      if (inst.tempoImovelGlobal >= 2.8) {
+        inst.tempoImovelGlobal = 0;
+        inst._exitingHotZone = null;
+        inst._uiTarget = null;
+        inst._edgeWalk = null;
+        inst._wallSlideTimer = 0.65;
+        if (inst._burst) {
+          inst._burst.fase = "andando";
+          inst._burst.tempo = 0;
+        }
+        if (inst.brain && inst.brain.decidePause) {
+          inst.brain.decidePause.active = false;
+        }
+        st.anguloAlvo = (st.angulo + (Math.random() < 0.5 ? 110 : -110) + 360) % 360;
+        st.angulo = st.anguloAlvo;
+        st.velEscalar = Math.max(st.velEscalar || 0, 0.75);
+      }
+    } else {
+      inst.tempoImovelGlobal = 0;
+    }
+
+    const pausaIntencionalBorda = pausaIntencional;
     if (pertoDaBorda && desloc < 0.14 && !pausaIntencionalBorda) {
       inst.tempoImovelBorda = (inst.tempoImovelBorda || 0) + dt;
       if (inst.tempoImovelBorda >= 2.1) {
@@ -8707,18 +8805,22 @@ const AranhasAtelie = (() => {
     }
 
     // Suspensão biomecânica real vinda do apoio tetrapode do IK (peso vertical + oscilação lateral/sway!)
+    const angSeg = Number.isFinite(st.angulo) ? st.angulo : 0;
     const bobCorpo = Number.isFinite(inst._bodyBobY)
       ? inst._bodyBobY
       : (flags.andando && desloc > 0.05 ? Math.sin(inst.fasePassada * 2) * (inst.especie.id === "tarantula_golias" ? 1.1 : 0.55) : 0);
     const swayLat = Number.isFinite(inst._bodySwayX) ? inst._bodySwayX : 0;
-    const radCorpo = ((st.angulo || 0) * Math.PI) / 180;
+    const radCorpo = (angSeg * Math.PI) / 180;
     const swayOffX = Math.cos(radCorpo) * swayLat;
     const swayOffY = Math.sin(radCorpo) * swayLat;
     const rollCorpo = Number.isFinite(inst._bodyRollDeg) ? inst._bodyRollDeg : 0;
     // Relevo visual: escala sutilmente maior quando apoiada em cards (1.035) ou botões (1.06)
-    const elevScale = 1 + (inst._currentElevation || 0) * 0.03;
+    const elevVal = Number.isFinite(inst._currentElevation) ? inst._currentElevation : 0;
+    const elevScale = 1 + elevVal * 0.03;
+    const escX = Number.isFinite(flags.escalaX) ? flags.escalaX : 1;
+    const escY = Number.isFinite(flags.escalaY) ? flags.escalaY : 1;
     const meia = inst.tamPx / 2;
-    const txWrap = `translate3d(${(st.x - meia + swayOffX).toFixed(1)}px, ${(st.y - meia + bobCorpo + swayOffY).toFixed(1)}px, 0) rotate(${(st.angulo + rollCorpo).toFixed(1)}deg) scale(${(flags.escalaX * elevScale).toFixed(3)}, ${(flags.escalaY * elevScale).toFixed(3)})`;
+    const txWrap = `translate3d(${(st.x - meia + swayOffX).toFixed(1)}px, ${(st.y - meia + bobCorpo + swayOffY).toFixed(1)}px, 0) rotate(${(angSeg + rollCorpo).toFixed(1)}deg) scale(${(escX * elevScale).toFixed(3)}, ${(escY * elevScale).toFixed(3)})`;
     if (txWrap !== inst._lastWrapTx) {
       inst._lastWrapTx = txWrap;
       inst.wrap.style.transform = txWrap;
@@ -8777,7 +8879,11 @@ const AranhasAtelie = (() => {
       verificarOportunidadesDeCaca();
       atualizarTeiasPersistentes(dt);
       for (let i = ativas.length - 1; i >= 0; i--) {
-        atualizarInstancia(ativas[i], dt);
+        try {
+          atualizarInstancia(ativas[i], dt);
+        } catch (err) {
+          if (ativas[i]) removerInstancia(ativas[i]);
+        }
       }
       for (let i = presasAtivas.length - 1; i >= 0; i--) {
         atualizarPresa(presasAtivas[i], dt);
@@ -9014,6 +9120,20 @@ const AranhasAtelie = (() => {
     }
   }
 
+  let aranhaSegurada = null;
+
+  function soltarAranhaSegurada() {
+    if (!aranhaSegurada) return;
+    const inst = aranhaSegurada.inst;
+    aranhaSegurada = null;
+    if (document.body) document.body.style.cursor = "";
+    if (!inst) return;
+    inst._segurada = false;
+    inst._soltaNoChao = 0.35;
+    inst.estado.pausaRestante = 0;
+    if (inst._burst) inst._burst.fase = "andando";
+  }
+
   function init() {
     if (jaInicializado) return;
     jaInicializado = true;
@@ -9022,6 +9142,11 @@ const AranhasAtelie = (() => {
     garantirCamada();
 
     window.addEventListener("pointermove", (e) => {
+      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse")) {
+        aranhaSegurada.alvoX = Math.max(20, Math.min(vpW - 20, e.clientX + aranhaSegurada.offsetX));
+        aranhaSegurada.alvoY = Math.max(20, Math.min(vpH - 20, e.clientY + aranhaSegurada.offsetY));
+        return;
+      }
       if (e.pointerType !== "touch") processarPonteiro(e.clientX, e.clientY);
     }, { passive: true });
 
@@ -9074,10 +9199,62 @@ const AranhasAtelie = (() => {
 
     window.addEventListener("pointerdown", (e) => {
       if (e.target && e.target.closest && e.target.closest("#aranhas-debug-hud")) return;
+
+      // Permite clicar e segurar diretamente em qualquer aranha para erguê-la do chão e movê-la!
+      if ((e.button === 0 || e.pointerType === "touch") && ativas.length > 0 && !aranhaSegurada) {
+        let maisProxima = null;
+        let menorD = Infinity;
+        for (let i = ativas.length - 1; i >= 0; i--) {
+          const a = ativas[i];
+          if (!a || !a.estado) continue;
+          const raioPega = Math.max(24, a.tamPx * 0.42);
+          const d = Math.hypot(e.clientX - a.estado.x, e.clientY - a.estado.y);
+          if (d <= raioPega && d < menorD) {
+            menorD = d;
+            maisProxima = a;
+          }
+        }
+        if (maisProxima) {
+          maisProxima.camuflagemRestante = 0;
+          maisProxima.defesaRestante = 0;
+          maisProxima.estado.pausaRestante = 0;
+          if (maisProxima.estado.tipo === "repouso_teia_canto" || maisProxima.estado.tipo === "rapel_fio") {
+            maisProxima.estado.tipo = "livre";
+            maisProxima.estado.temTeiaCanto = false;
+            maisProxima.estado.temFio = false;
+            if (maisProxima.fioPath) maisProxima.fioPath.setAttribute("d", "");
+          }
+          limparAcaoEspecial(maisProxima);
+          maisProxima._segurada = true;
+          maisProxima._soltaNoChao = 0;
+          aranhaSegurada = {
+            inst: maisProxima,
+            pointerId: e.pointerId,
+            offsetX: maisProxima.estado.x - e.clientX,
+            offsetY: maisProxima.estado.y - e.clientY,
+            alvoX: maisProxima.estado.x,
+            alvoY: maisProxima.estado.y
+          };
+          if (document.body) document.body.style.cursor = "grabbing";
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+
       ultimoCliqueBancada = { x: e.clientX, y: e.clientY, ts: performance.now() };
       if (domPhysics) domPhysics.notifyUserClick(e.clientX, e.clientY, e.target);
       liberarAreaDeFoco(e.target, e.clientX, e.clientY);
+    }, { passive: false, capture: true });
+
+    window.addEventListener("pointerup", (e) => {
+      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse")) {
+        soltarAranhaSegurada();
+      }
     }, { passive: true });
+
+    window.addEventListener("pointercancel", soltarAranhaSegurada, { passive: true });
+    window.addEventListener("blur", soltarAranhaSegurada, { passive: true });
 
     window.addEventListener("focusin", (e) => {
       if (e.target && e.target.closest && e.target.closest("#aranhas-debug-hud")) return;

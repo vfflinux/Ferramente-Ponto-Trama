@@ -56,6 +56,8 @@ const Lousa = (() => {
     penWidth: 4,
     penOpacity: 1,
     penHighlighter: false,
+    penPressure: true,
+    penRightAction: "pan", // pan | eraser | eyedropper
     shapeType: "rect",
     shapeFill: "rgba(122, 162, 247, 0.22)",
     shapeStroke: "#7aa2f7",
@@ -83,6 +85,8 @@ const Lousa = (() => {
   // Interação de ponteiro / gestos
   const activePointers = new Map();
   let stylusActiveUntil = 0;
+  let hoverPenScreen = null;
+  let tabletDetected = false;
   let interaction = null; // { mode, startWorld, startScreen, ... }
   let smartGuides = [];   // [{ type: 'v'|'h', pos: number }]
   let spacePressed = false;
@@ -1223,22 +1227,50 @@ const Lousa = (() => {
     if (n.type === "pen") {
       const pts = n.points || [];
       if (pts.length > 0) {
+        const baseW = n.styles?.strokeWidth || 4;
         c.globalAlpha = n.styles?.opacity ?? 1;
         c.strokeStyle = n.styles?.color || "#f7f4eb";
-        c.lineWidth = n.styles?.strokeWidth || 4;
+        c.fillStyle = n.styles?.color || "#f7f4eb";
         c.lineCap = "round";
         c.lineJoin = "round";
-        c.beginPath();
-        c.moveTo(pts[0].x, pts[0].y);
-        for (let i = 1; i < pts.length - 1; i++) {
-          const midX = (pts[i].x + pts[i + 1].x) / 2;
-          const midY = (pts[i].y + pts[i + 1].y) / 2;
-          c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+
+        if (pts.length === 1) {
+          const p0 = pts[0];
+          const r = Math.max(0.8, (n.styles?.pressureSensitive && typeof p0.p === "number" ? baseW * (0.25 + 1.15 * p0.p) : baseW) / 2);
+          c.beginPath();
+          c.arc(p0.x, p0.y, r, 0, Math.PI * 2);
+          c.fill();
+        } else if (n.styles?.pressureSensitive && pts.some((p) => typeof p.p === "number")) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i];
+            const b = pts[i + 1];
+            const pAvg = ((a.p ?? 0.5) + (b.p ?? 0.5)) * 0.5;
+            c.lineWidth = Math.max(0.8, baseW * (0.22 + 1.25 * pAvg));
+            c.beginPath();
+            c.moveTo(a.x, a.y);
+            if (i < pts.length - 2) {
+              const midX = (b.x + pts[i + 2].x) / 2;
+              const midY = (b.y + pts[i + 2].y) / 2;
+              c.quadraticCurveTo(b.x, b.y, (a.x + b.x) / 2 + (midX - a.x) * 0.15, (a.y + b.y) / 2 + (midY - a.y) * 0.15);
+            } else {
+              c.lineTo(b.x, b.y);
+            }
+            c.stroke();
+          }
+        } else {
+          c.lineWidth = baseW;
+          c.beginPath();
+          c.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const midX = (pts[i].x + pts[i + 1].x) / 2;
+            const midY = (pts[i].y + pts[i + 1].y) / 2;
+            c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+          }
+          if (pts.length > 1) {
+            c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+          }
+          c.stroke();
         }
-        if (pts.length > 1) {
-          c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        }
-        c.stroke();
       }
     } else if (n.type === "rect" || n.type === "ellipse" || n.type === "polygon") {
       c.fillStyle = n.styles?.fill || "rgba(122, 162, 247, 0.2)";
@@ -1490,6 +1522,25 @@ const Lousa = (() => {
       ctx.strokeRect(x, y, w, h);
       ctx.restore();
     }
+
+    // 6. Cursor de precisão da caneta (Mesa Digitalizadora 5080 LPI)
+    if (hoverPenScreen && (activeTool === "pen" || activeTool === "matrix" || interaction?.mode === "erase")) {
+      const baseDiam = interaction?.mode === "erase"
+        ? 18
+        : (toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth);
+      const r = Math.max(3, (baseDiam * state.camera.zoom) / 2);
+      ctx.save();
+      ctx.strokeStyle = interaction?.mode === "erase" ? "#ff7a7a" : "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = interaction?.mode === "erase" ? "#ff7a7a" : toolOpts.penColor;
+      ctx.beginPath();
+      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   function desenharCaixaSelecao(c, n, mostrarAlcas) {
@@ -1628,10 +1679,67 @@ const Lousa = (() => {
     return { x: outX, y: outY };
   }
 
+  function apagarNaPosicaoLousa(wx, wy, raioMundo = 12) {
+    let apagou = false;
+    const restantes = [];
+    for (const n of state.nodes) {
+      if (!n.locked && n.type === "pen" && Array.isArray(n.points)) {
+        const tol = raioMundo + ((n.styles?.strokeWidth || 4) / 2);
+        const tocou = n.points.some((p) => Math.hypot((n.x + p.x) - wx, (n.y + p.y) - wy) <= tol);
+        if (tocou) {
+          selectedIds.delete(n.id);
+          apagou = true;
+          continue;
+        }
+      }
+      if (!n.locked && n.type === "matrix" && wx >= n.x && wx <= n.x + n.width && wy >= n.y && wy <= n.y + n.height) {
+        const col = Math.floor(((wx - n.x) / Math.max(1, n.width)) * n.cols);
+        const row = Math.floor(((wy - n.y) / Math.max(1, n.height)) * n.rows);
+        const key = `${col},${row}`;
+        if (n.cells && n.cells[key]) {
+          delete n.cells[key];
+          apagou = true;
+        }
+      }
+      restantes.push(n);
+    }
+    if (apagou) {
+      state.nodes = restantes;
+      solicitarRender();
+    }
+    return apagou;
+  }
+
+  function capturarCorNaPosicaoLousa(wx, wy) {
+    const hit = encontrarNodeEm(wx, wy);
+    if (!hit) return false;
+    let cor = null;
+    if (hit.type === "matrix") {
+      const col = Math.floor(((wx - hit.x) / Math.max(1, hit.width)) * hit.cols);
+      const row = Math.floor(((wy - hit.y) / Math.max(1, hit.height)) * hit.rows);
+      cor = hit.cells?.[`${col},${row}`] || null;
+    } else if (hit.type === "swatch") {
+      cor = hit.meta?.hex || hit.styles?.color || null;
+    } else if (hit.type === "pen") {
+      cor = hit.styles?.color || null;
+    } else if (hit.type === "rect" || hit.type === "ellipse" || hit.type === "polygon" || hit.type === "line" || hit.type === "arrow") {
+      cor = hit.styles?.stroke || null;
+    }
+    if (!cor) return false;
+    toolOpts.penColor = cor;
+    toolOpts.matrixColor = cor;
+    atualizarInspetor();
+    mostrarToast(`💧 Cor capturada: ${cor}`);
+    return true;
+  }
+
   function onPointerDown(e) {
     if (!canvas) return;
     // RNF05: Rejeição de palma — ignora touch enquanto stylus está ativo ou contato largo
-    if (e.pointerType === "pen") stylusActiveUntil = Date.now() + 800;
+    if (e.pointerType === "pen") {
+      stylusActiveUntil = Date.now() + 1000;
+      tabletDetected = true;
+    }
     if (e.pointerType === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
       return;
     }
@@ -1655,8 +1763,28 @@ const Lousa = (() => {
       return;
     }
 
-    // Botão do meio ou Espaço ou Ferramenta Pan
-    if (e.button === 1 || spacePressed || activeTool === "pan") {
+    // Ponta borracha da caneta (button 5 / buttons 32) ou botão lateral configurado como borracha
+    const ehPontaBorracha = e.button === 5 || (e.buttons & 32) !== 0;
+    const ehBotaoDireito = e.button === 2;
+    if (ehPontaBorracha || (ehBotaoDireito && toolOpts.penRightAction === "eraser")) {
+      const worldErase = screenToWorld(pos.x, pos.y);
+      const raio = 12 / Math.max(0.25, state.camera.zoom);
+      interaction = { mode: "erase", recordedUndo: false };
+      if (apagarNaPosicaoLousa(worldErase.x, worldErase.y, raio)) {
+        registrarHistorico();
+        interaction.recordedUndo = true;
+      }
+      return;
+    }
+
+    if (ehBotaoDireito && toolOpts.penRightAction === "eyedropper") {
+      const worldPick = screenToWorld(pos.x, pos.y);
+      capturarCorNaPosicaoLousa(worldPick.x, worldPick.y);
+      return;
+    }
+
+    // Botão do meio, botão direito (Pan), Espaço ou Ferramenta Pan
+    if (e.button === 1 || (ehBotaoDireito && toolOpts.penRightAction === "pan") || spacePressed || activeTool === "pan") {
       interaction = { mode: "pan", lastScreen: pos };
       return;
     }
@@ -1682,6 +1810,8 @@ const Lousa = (() => {
     // Ferramenta Pincel / Marca-texto (RF06)
     if (activeTool === "pen") {
       registrarHistorico();
+      const pressaoIni = e.pointerType === "pen" ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5;
+      const usarPressao = Boolean(toolOpts.penPressure && e.pointerType === "pen" && !toolOpts.penHighlighter);
       const node = {
         id: gerarId("pen"),
         type: "pen",
@@ -1689,14 +1819,15 @@ const Lousa = (() => {
         y: world.y,
         width: 10,
         height: 10,
-        points: [{ x: 0, y: 0 }],
-        rawPoints: [{ x: world.x, y: world.y }],
+        points: [{ x: 0, y: 0, p: pressaoIni }],
+        rawPoints: [{ x: world.x, y: world.y, p: pressaoIni }],
         rotation: 0,
         zIndex: state.nodes.length + 1,
         styles: {
           color: toolOpts.penColor,
           strokeWidth: toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth,
-          opacity: toolOpts.penHighlighter ? 0.38 : toolOpts.penOpacity
+          opacity: toolOpts.penHighlighter ? 0.38 : toolOpts.penOpacity,
+          pressureSensitive: usarPressao
         }
       };
       state.nodes.push(node);
@@ -1804,6 +1935,16 @@ const Lousa = (() => {
   function onPointerMove(e) {
     if (!canvas) return;
     const pos = getCanvasPos(e);
+    if (e.pointerType === "pen") {
+      stylusActiveUntil = Date.now() + 1000;
+      tabletDetected = true;
+      hoverPenScreen = { x: pos.x, y: pos.y, pressure: e.pressure || 0 };
+      if (!interaction && (activeTool === "pen" || activeTool === "matrix")) {
+        solicitarRender();
+      }
+    } else if (hoverPenScreen && e.pointerType === "mouse") {
+      hoverPenScreen = null;
+    }
     if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, pos);
     if (!interaction) return;
 
@@ -1839,11 +1980,34 @@ const Lousa = (() => {
       return;
     }
 
+    if (interaction.mode === "erase") {
+      const raio = 12 / Math.max(0.25, state.camera.zoom);
+      if (apagarNaPosicaoLousa(world.x, world.y, raio) && !interaction.recordedUndo) {
+        registrarHistorico();
+        interaction.recordedUndo = true;
+      }
+      return;
+    }
+
     if (interaction.mode === "drawPen") {
       const n = interaction.node;
-      const last = n.rawPoints[n.rawPoints.length - 1];
-      if (Math.hypot(world.x - last.x, world.y - last.y) >= 2.5) {
-        n.rawPoints.push({ x: world.x, y: world.y });
+      const evs = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+      const listaEv = evs && evs.length > 0 ? evs : [e];
+      const minDist = e.pointerType === "pen" ? 1.3 / Math.max(0.25, state.camera.zoom) : 2.5;
+      let adicionou = false;
+
+      for (const ev of listaEv) {
+        const pScreen = getCanvasPos(ev);
+        const wpt = screenToWorld(pScreen.x, pScreen.y);
+        const last = n.rawPoints[n.rawPoints.length - 1];
+        if (Math.hypot(wpt.x - last.x, wpt.y - last.y) >= minDist) {
+          const pr = ev.pointerType === "pen" ? clamp(ev.pressure || 0.5, 0.05, 1) : 0.5;
+          n.rawPoints.push({ x: wpt.x, y: wpt.y, p: pr });
+          adicionou = true;
+        }
+      }
+
+      if (adicionou) {
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (const p of n.rawPoints) {
           minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
@@ -1852,7 +2016,7 @@ const Lousa = (() => {
         n.x = minX; n.y = minY;
         n.width = Math.max(8, maxX - minX);
         n.height = Math.max(8, maxY - minY);
-        n.points = n.rawPoints.map((p) => ({ x: p.x - minX, y: p.y - minY }));
+        n.points = n.rawPoints.map((p) => ({ x: p.x - minX, y: p.y - minY, p: p.p }));
         solicitarRender();
       }
       return;
@@ -1974,9 +2138,12 @@ const Lousa = (() => {
 
   function onPointerUp(e) {
     activePointers.delete(e.pointerId);
+    try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
     if (!interaction) return;
 
-    if (interaction.mode === "drawPen" && interaction.node) {
+    if (interaction.mode === "erase") {
+      if (interaction.recordedUndo) agendarSalvamento();
+    } else if (interaction.mode === "drawPen" && interaction.node) {
       delete interaction.node.rawPoints;
       agendarSalvamento();
     } else if (interaction.mode === "marquee") {
@@ -2112,6 +2279,23 @@ const Lousa = (() => {
           <div class="lousa-prop-linha">
             <button type="button" class="lousa-pill-btn ${!toolOpts.penHighlighter ? "ativo" : ""}" id="lousa-opt-pen-normal">${SVG_ICONS.pen} Caneta</button>
             <button type="button" class="lousa-pill-btn ${toolOpts.penHighlighter ? "ativo" : ""}" id="lousa-opt-pen-mark">${SVG_ICONS.highlighter} Marca-texto</button>
+          </div>
+          <span class="lousa-prop-titulo" style="margin-top:6px;">Mesa Digitalizadora (5080 LPI)</span>
+          <label class="lousa-prop-linha" style="gap:6px;cursor:pointer;">
+            <input type="checkbox" id="lousa-opt-pen-pressure" ${toolOpts.penPressure ? "checked" : ""}>
+            <span>Sensibilidade à pressão</span>
+          </label>
+          <div class="lousa-prop-linha">
+            <label style="width:100%;">Botão lateral da caneta
+              <select id="lousa-opt-pen-right" style="width:100%;margin-top:3px;">
+                <option value="pan" ${toolOpts.penRightAction === "pan" ? "selected" : ""}>Mover tela (Pan)</option>
+                <option value="eraser" ${toolOpts.penRightAction === "eraser" ? "selected" : ""}>Borracha rápida</option>
+                <option value="eyedropper" ${toolOpts.penRightAction === "eyedropper" ? "selected" : ""}>Conta-gotas</option>
+              </select>
+            </label>
+          </div>
+          <div class="lousa-prop-linha" style="font-size:11px;opacity:0.78;">
+            ${tabletDetected ? "✓ Caneta / Mesa detectada" : "Dica: atalhos B/P, [ e ] espessura"}
           </div>
         </div>
       `;
@@ -2344,6 +2528,8 @@ const Lousa = (() => {
     corpo.querySelector("#lousa-opt-pen-w")?.addEventListener("change", (e) => { toolOpts.penWidth = clamp(Number(e.target.value), 1, 40); });
     corpo.querySelector("#lousa-opt-pen-normal")?.addEventListener("click", () => { toolOpts.penHighlighter = false; atualizarInspetor(); });
     corpo.querySelector("#lousa-opt-pen-mark")?.addEventListener("click", () => { toolOpts.penHighlighter = true; atualizarInspetor(); });
+    corpo.querySelector("#lousa-opt-pen-pressure")?.addEventListener("change", (e) => { toolOpts.penPressure = Boolean(e.target.checked); });
+    corpo.querySelector("#lousa-opt-pen-right")?.addEventListener("change", (e) => { toolOpts.penRightAction = e.target.value; });
 
     corpo.querySelectorAll("[data-shape]").forEach((b) => {
       b.addEventListener("click", () => { toolOpts.shapeType = b.dataset.shape; atualizarInspetor(); });
@@ -2683,6 +2869,13 @@ const Lousa = (() => {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("pointerleave", () => {
+      if (hoverPenScreen) {
+        hoverPenScreen = null;
+        solicitarRender();
+      }
+    });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener("dblclick", onDoubleClick);
 
     canvas.addEventListener(
@@ -2978,12 +3171,27 @@ const Lousa = (() => {
         const k = e.key.toLowerCase();
         if (k === "v") definirFerramenta("select");
         else if (k === "h") definirFerramenta("pan");
-        else if (k === "p") definirFerramenta("pen");
+        else if (k === "p" || k === "b") definirFerramenta("pen");
         else if (k === "s") definirFerramenta("shape");
         else if (k === "c") definirFerramenta("crochet");
         else if (k === "g") definirFerramenta("matrix");
         else if (k === "t") definirFerramenta("text");
         else if (k === "i") definirFerramenta("image");
+        else if (e.key === "[") {
+          toolOpts.penWidth = clamp(toolOpts.penWidth - 1, 1, 40);
+          atualizarInspetor();
+          solicitarRender();
+          mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
+        } else if (e.key === "]") {
+          toolOpts.penWidth = clamp(toolOpts.penWidth + 1, 1, 40);
+          atualizarInspetor();
+          solicitarRender();
+          mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
+        } else if (e.key === "+" || e.key === "=") {
+          aplicarZoom(state.camera.zoom * 1.18);
+        } else if (e.key === "-") {
+          aplicarZoom(state.camera.zoom / 1.18);
+        }
       }
     });
 

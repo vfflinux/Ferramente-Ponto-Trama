@@ -37,12 +37,12 @@
     <script src="src/core/historico-acoes.js?v=1" defer></script>
     <script src="src/core/sidebar.js?v=10" defer></script>
     <script src="src/core/busca-global.js?v=12" defer></script>
-    <script src="src/core/aranhas-cinematica-ik.js?v=18" defer></script>
+    <script src="src/core/aranhas-cinematica-ik.js?v=19" defer></script>
     <script src="src/world/UIScanner.js?v=2" defer></script>
     <script src="src/world/DOMPhysicsBridge.js?v=2" defer></script>
     <script src="src/ai/MicroActionController.js?v=1" defer></script>
     <script src="src/ai/SpiderBrain.js?v=1" defer></script>
-    <script src="src/core/aranhas-atelie.js?v=37" defer></script>
+    <script src="src/core/aranhas-atelie.js?v=38" defer></script>
     <script src="src/core/aranhas-debug-hud.js?v=2" defer></script>
 
     <!-- Módulos de ferramentas -->
@@ -446,6 +446,18 @@
       </div>
     </header>
     <main id="conteudo-principal">
+      <!-- BARRA GLOBAL DE SINCRONIZAÇÃO EM TEMPO REAL -->
+      <div id="barra-sync-ao-vivo" class="barra-sync-ao-vivo" style="display: none" role="status" aria-live="polite">
+        <div class="barra-sync-ao-vivo-info">
+          <span class="barra-sync-ao-vivo-dot" aria-hidden="true"></span>
+          <strong id="barra-sync-ao-vivo-titulo">🔄 Sincronizado em tempo real</strong>
+          <span id="barra-sync-ao-vivo-estado" class="barra-sync-ao-vivo-estado">Alterações aparecem nos dois aparelhos automaticamente</span>
+        </div>
+        <button type="button" class="btn-barra-ativo secundario" id="btn-barra-parar-sync-ao-vivo" title="Parar sincronização em tempo real (os dados salvos permanecem nos dois aparelhos)">
+          ⏹ Parar Sincronização
+        </button>
+      </div>
+
       <!-- BARRA GLOBAL DE PROJETO ATIVO ("NA BANCADA") -->
       <div id="barra-projeto-ativo-global" class="barra-projeto-ativo" style="display: none" role="status" aria-live="polite">
         <div class="barra-ativo-info">
@@ -524,27 +536,27 @@
               </div>
               <div class="home-atalhos-grid">
                 <button type="button" class="home-atalho-btn primario" id="btn-home-novo-projeto">
-                  <span class="home-atalho-ico" aria-hidden="true">＋</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
                   <span>Novo projeto</span>
                 </button>
                 <button type="button" class="home-atalho-btn" id="btn-home-ver-projetos">
-                  <span class="home-atalho-ico" aria-hidden="true">📂</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span>
                   <span>Meus projetos</span>
                 </button>
                 <button type="button" class="home-atalho-btn" id="btn-home-tela-toda">
-                  <span class="home-atalho-ico" aria-hidden="true">⛶</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg></span>
                   <span>Tela Toda</span>
                 </button>
                 <button type="button" class="home-atalho-btn" id="btn-home-tabelas">
-                  <span class="home-atalho-ico" aria-hidden="true">📏</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg></span>
                   <span>Tabelas</span>
                 </button>
                 <button type="button" class="home-atalho-btn" id="btn-home-graficos">
-                  <span class="home-atalho-ico" aria-hidden="true">🎨</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></span>
                   <span>Gráficos</span>
                 </button>
                 <button type="button" class="home-atalho-btn" id="btn-home-sync-qr" title="Escanear ou exibir QR Code para sincronizar projetos e bibliotecas">
-                  <span class="home-atalho-ico" aria-hidden="true">📷</span>
+                  <span class="home-atalho-ico" aria-hidden="true"><svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zm3 3h4v4h-4zm-3 4h2"/></svg></span>
                   <span>Sync QR</span>
                 </button>
               </div>
@@ -4658,19 +4670,34 @@
             <div class="cabecalho-acoes-graficos">
               <div class="switch-modo-graf" role="tablist" aria-label="Modo do Editor de Gráficos">
                 <button type="button" class="btn-modo-graf ativo" id="btn-graf-modo-edicao" data-graf-modo="edicao" role="tab" aria-selected="true">
-                  ✏️ Pixel Art
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                  <span>Pixel Art</span>
                 </button>
                 <button type="button" class="btn-modo-graf" id="btn-graf-modo-execucao" data-graf-modo="execucao" role="tab" aria-selected="false">
-                  🧶 Execução
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  <span>Execução</span>
                 </button>
                 <button type="button" class="btn-modo-graf" id="btn-graf-modo-simbolos" data-graf-modo="simbolos" role="tab" aria-selected="false" title="Editor vetorial com símbolos internacionais de crochê (Fileiras & Circular)">
-                  ✿ Símbolos
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48 2.83-2.83"/></svg>
+                  <span>Símbolos</span>
                 </button>
               </div>
-              <button type="button" class="btn-graf-topo" id="btn-graf-nova-grade" title="Configurar ou redimensionar grade">⊞ Grade</button>
-              <button type="button" class="btn-graf-topo" id="btn-graf-importar-img" title="Importar foto ou pixel art quadriculada">🖼️ Importar</button>
-              <button type="button" class="btn-graf-topo" id="btn-graf-salvar-proj" title="Vincular e salvar gráfico em um projeto">💾 Projeto</button>
-              <button type="button" class="btn-graf-topo primario" id="btn-graf-exportar" title="Exportar gráfico em PNG ou PDF">📤 Exportar</button>
+              <button type="button" class="btn-graf-topo" id="btn-graf-nova-grade" title="Configurar ou redimensionar grade">
+                <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18M12 3v18"/></svg>
+                <span>Grade</span>
+              </button>
+              <button type="button" class="btn-graf-topo" id="btn-graf-importar-img" title="Importar foto ou pixel art quadriculada">
+                <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                <span>Importar</span>
+              </button>
+              <button type="button" class="btn-graf-topo" id="btn-graf-salvar-proj" title="Vincular e salvar gráfico em um projeto">
+                <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+                <span>Projeto</span>
+              </button>
+              <button type="button" class="btn-graf-topo primario" id="btn-graf-exportar" title="Exportar gráfico em PNG ou PDF">
+                <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Exportar</span>
+              </button>
             </div>
           </div>
         </div>
@@ -4683,15 +4710,42 @@
               <div class="graf-grupo-tools">
                 <span class="graf-mini-titulo">DESENHO</span>
                 <div class="graf-grid-tools">
-                  <button type="button" class="btn-graf-tool ativo" data-graf-tool="pincel" title="Pincel / Lápis (B)">✏️<span>Pincel</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="borracha" title="Borracha (E)">🧽<span>Borracha</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="balde" title="Balde de Tinta / Flood Fill (G)">🪣<span>Balde</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="contagotas" title="Conta-gotas (I)">💧<span>Pegar cor</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="linha" title="Linha reta (L)">╱<span>Linha</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="retangulo" title="Retângulo (R)">▭<span>Retâng.</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="elipse" title="Elipse / Círculo (O)">◯<span>Elipse</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="selecao" title="Selecionar / Mover / Copiar (S)">⬚<span>Seleção</span></button>
-                  <button type="button" class="btn-graf-tool" data-graf-tool="pan" title="Arrastar tela / Pan (Espaço)">✋<span>Mover</span></button>
+                  <button type="button" class="btn-graf-tool ativo" data-graf-tool="pincel" title="Pincel / Lápis (B)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                    <span>Pincel</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="borracha" title="Borracha (E)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                    <span>Borracha</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="balde" title="Balde de Tinta / Flood Fill (G)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+                    <span>Balde</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="contagotas" title="Conta-gotas (I)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>
+                    <span>Pegar cor</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="linha" title="Linha reta (L)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="19" x2="19" y2="5"/><circle cx="5" cy="19" r="1.5" fill="currentColor"/><circle cx="19" cy="5" r="1.5" fill="currentColor"/></svg>
+                    <span>Linha</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="retangulo" title="Retângulo (R)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/></svg>
+                    <span>Retâng.</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="elipse" title="Elipse / Círculo (O)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>
+                    <span>Elipse</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="selecao" title="Selecionar / Mover / Copiar (S)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2m16-2a2 2 0 0 1 2 2m0 14a2 2 0 0 1-2 2M5 21a2 2 0 0 1-2-2M9 3h1m4 0h1M9 21h1m4 0h1M3 9v1m0 4v1M21 9v1m0 4v1"/></svg>
+                    <span>Seleção</span>
+                  </button>
+                  <button type="button" class="btn-graf-tool" data-graf-tool="pan" title="Arrastar tela / Pan (Espaço)">
+                    <svg class="graf-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                    <span>Mover</span>
+                  </button>
                 </div>
                 <label class="graf-check-inline" title="Preencher interior de retângulos e elipses">
                   <input type="checkbox" id="chk-graf-forma-cheia" />
@@ -4714,13 +4768,36 @@
               <div class="graf-grupo-tools" id="graf-acoes-selecao">
                 <span class="graf-mini-titulo">REGIÃO &amp; HISTÓRICO</span>
                 <div class="graf-row-2">
-                  <button type="button" class="btn-graf-acao-tool" id="btn-graf-copiar-sel" title="Copiar região selecionada">📋 Copiar</button>
-                  <button type="button" class="btn-graf-acao-tool" id="btn-graf-colar-sel" title="Colar região copiada">📌 Colar</button>
+                  <button type="button" class="btn-graf-acao-tool" id="btn-graf-copiar-sel" title="Copiar região selecionada">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Copiar</span>
+                  </button>
+                  <button type="button" class="btn-graf-acao-tool" id="btn-graf-colar-sel" title="Colar região copiada">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                    <span>Colar</span>
+                  </button>
                 </div>
                 <div class="graf-row-2">
                   <button type="button" class="btn-graf-acao-tool" id="btn-graf-undo" title="Desfazer (Ctrl+Z)">↶ Desfazer</button>
                   <button type="button" class="btn-graf-acao-tool" id="btn-graf-redo" title="Refazer (Ctrl+Y)">↷ Refazer</button>
                 </div>
+              </div>
+
+              <div class="graf-grupo-tools" id="graf-grupo-mesa">
+                <span class="graf-mini-titulo">MESA DIGITALIZADORA</span>
+                <label class="graf-label-mini" style="display:flex;flex-direction:column;gap:4px;font-size:11px;">
+                  <span>Botão lateral da caneta</span>
+                  <select id="select-graf-mesa-dir" class="graf-select-mini" title="Ação do botão lateral direito da caneta">
+                    <option value="borracha" selected>Borracha rápida</option>
+                    <option value="pan">Mover tela (Pan)</option>
+                    <option value="contagotas">Conta-gotas</option>
+                  </select>
+                </label>
+                <label class="graf-check-inline" title="Ao pressionar forte (>72%) com a caneta, pinta bloco 3×3">
+                  <input type="checkbox" id="chk-graf-mesa-pressao" />
+                  <span>Pressão 3×3 (&gt;72%)</span>
+                </label>
+                <span id="graf-mesa-status" style="font-size:10.5px;opacity:0.75;">5080 LPI: aguardando caneta</span>
               </div>
             </aside>
 
@@ -4846,9 +4923,18 @@
                 <div class="simb-grupo-inline">
                   <button type="button" class="btn-pro-sec" id="btn-simb-undo" title="Desfazer">↶</button>
                   <button type="button" class="btn-pro-sec" id="btn-simb-redo" title="Refazer">↷</button>
-                  <button type="button" class="btn-pro-sec" id="btn-simb-limpar" title="Limpar pontos do gráfico">🧹 Limpar</button>
-                  <button type="button" class="btn-pro-sec" id="btn-simb-exportar-svg" title="Baixar gráfico vetorial SVG">📐 SVG</button>
-                  <button type="button" class="btn-pro-primario" id="btn-simb-exportar-png" title="Baixar imagem PNG de alta resolução">🖼️ PNG</button>
+                  <button type="button" class="btn-pro-sec" id="btn-simb-limpar" title="Limpar pontos do gráfico">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-1 0v14a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2V6"/></svg>
+                    <span>Limpar</span>
+                  </button>
+                  <button type="button" class="btn-pro-sec" id="btn-simb-exportar-svg" title="Baixar gráfico vetorial SVG">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9L12 3Z"/><path d="M12 12l9-4.5M12 12v9M12 12L3 7.5"/></svg>
+                    <span>SVG</span>
+                  </button>
+                  <button type="button" class="btn-pro-primario" id="btn-simb-exportar-png" title="Baixar imagem PNG de alta resolução">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    <span>PNG</span>
+                  </button>
                 </div>
               </div>
 
@@ -6435,7 +6521,7 @@
                     <div class="sync-direcao-grid" id="sync-scan-direcao-grid" role="radiogroup" aria-label="Modo de sincronização no celular">
                       <button type="button" class="btn-sync-dir ativo" data-scan-dir="mesclar" aria-checked="true">
                         <strong>🔄 Sincronizar Tudo (Recomendado)</strong>
-                        <span>Adiciona projetos/itens novos e atualiza os mais recentes nos dois lados</span>
+                        <span>Salva nos dois aparelhos e mantém alterações sincronizadas em tempo real</span>
                       </button>
                       <button type="button" class="btn-sync-dir" data-scan-dir="pc_para_celular" aria-checked="false">
                         <strong>💻 → 📱 Receber do PC / Site</strong>
@@ -6515,8 +6601,8 @@
                     <span class="sync-rotulo">1. Modo padrão sugerido ao celular</span>
                     <div class="sync-direcao-grid" id="sync-direcao-grid" role="radiogroup" aria-label="Direção da sincronização">
                       <button type="button" class="btn-sync-dir ativo" data-sync-dir="mesclar" aria-checked="true">
-                        <strong>🔄 Mesclar Tudo (Merge)</strong>
-                        <span>Atualiza projetos e bibliotecas mantendo o mais recente</span>
+                        <strong>🔄 Sincronizar Tudo (Tempo Real)</strong>
+                        <span>Salva nos dois aparelhos e sincroniza alterações ao vivo até parar</span>
                       </button>
                       <button type="button" class="btn-sync-dir" data-sync-dir="pc_para_celular" aria-checked="false">
                         <strong>💻 → 📱 Este Aparelho → Celular</strong>
@@ -6589,6 +6675,7 @@
               </div>
 
               <div class="modal-cfg-rodape">
+                <button type="button" class="btn-cfg-aviso" id="btn-sync-parar-ao-vivo" style="display: none">⏹ Parar Sincronização</button>
                 <button type="button" class="btn-cfg-suave" id="btn-sync-renovar" style="display: none">🔄 Novo QR Code</button>
                 <button type="button" class="btn-cfg-primario" id="btn-sync-encerrar">Fechar</button>
               </div>
@@ -6681,7 +6768,9 @@
         </button>
         <button type="button" class="nav-mob-btn" data-mob-ferramenta="projetos">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"></path>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <rect x="8" y="2" width="8" height="4" rx="1"></rect>
+            <path d="m9 14 2 2 4-4"></path>
           </svg>
           <span>Projetos</span>
         </button>
@@ -6696,8 +6785,14 @@
         </button>
         <button type="button" class="nav-mob-btn" data-mob-ferramenta="precificacao">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="12" y1="2" x2="12" y2="22"></line>
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            <rect x="4" y="2" width="16" height="20" rx="3"></rect>
+            <line x1="8" y1="6" x2="16" y2="6"></line>
+            <line x1="8" y1="11" x2="8.01" y2="11"></line>
+            <line x1="12" y1="11" x2="12.01" y2="11"></line>
+            <line x1="16" y1="11" x2="16.01" y2="11"></line>
+            <line x1="8" y1="15" x2="8.01" y2="15"></line>
+            <line x1="12" y1="15" x2="12.01" y2="15"></line>
+            <line x1="16" y1="15" x2="16.01" y2="15"></line>
           </svg>
           <span>Preço</span>
         </button>
@@ -6727,8 +6822,14 @@
             <!-- Coluna Esquerda: Configurações + Diagrama SVG -->
             <div class="modal-pro-painel">
               <div class="pro-segmento" role="group" aria-label="Formato da peça">
-                <button type="button" class="btn-seg-pro ativo" data-ec-forma="esfera">⚪ Esfera Amigurumi</button>
-                <button type="button" class="btn-seg-pro" data-ec-forma="circulo">🟣 Círculo / Sousplat</button>
+                <button type="button" class="btn-seg-pro ativo" data-ec-forma="esfera">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/></svg>
+                  <span>Esfera Amigurumi</span>
+                </button>
+                <button type="button" class="btn-seg-pro" data-ec-forma="circulo">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+                  <span>Círculo / Sousplat</span>
+                </button>
               </div>
 
               <div class="pro-campo">
@@ -6805,9 +6906,18 @@
               <div class="pro-lista-receita" id="ec-lista-receita"></div>
 
               <div class="pro-acoes-barra">
-                <button type="button" class="btn-pro-primario" id="btn-ec-enviar-receitas">📝 Abrir em Receitas</button>
-                <button type="button" class="btn-pro-sec" id="btn-ec-enviar-projeto">📂 Anexar ao Projeto Ativo</button>
-                <button type="button" class="btn-pro-sec" id="btn-ec-copiar">📋 Copiar Texto</button>
+                <button type="button" class="btn-pro-primario" id="btn-ec-enviar-receitas">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+                  <span>Abrir em Receitas</span>
+                </button>
+                <button type="button" class="btn-pro-sec" id="btn-ec-enviar-projeto">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+                  <span>Anexar ao Projeto Ativo</span>
+                </button>
+                <button type="button" class="btn-pro-sec" id="btn-ec-copiar">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copiar Texto</span>
+                </button>
               </div>
             </div>
           </div>
@@ -6866,10 +6976,22 @@
               <div class="pro-campo">
                 <label>Estilo das Listras</label>
                 <div class="pro-segmento quatro" role="group" aria-label="Estilo da manta">
-                  <button type="button" class="btn-seg-pro ativo" data-manta-estilo="harmonicas">🎲 Harmônicas</button>
-                  <button type="button" class="btn-seg-pro" data-manta-estilo="degrade">🌅 Degradê</button>
-                  <button type="button" class="btn-seg-pro" data-manta-estilo="escoces">🏴 Escocês</button>
-                  <button type="button" class="btn-seg-pro" data-manta-estilo="temperatura">🌡️ Temperatura</button>
+                  <button type="button" class="btn-seg-pro ativo" data-manta-estilo="harmonicas">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+                    <span>Harmônicas</span>
+                  </button>
+                  <button type="button" class="btn-seg-pro" data-manta-estilo="degrade">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18"/></svg>
+                    <span>Degradê</span>
+                  </button>
+                  <button type="button" class="btn-seg-pro" data-manta-estilo="escoces">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+                    <span>Escocês</span>
+                  </button>
+                  <button type="button" class="btn-seg-pro" data-manta-estilo="temperatura">
+                    <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0Z"/></svg>
+                    <span>Temperatura</span>
+                  </button>
                 </div>
               </div>
 
@@ -6885,7 +7007,10 @@
                 <div class="manta-temp-faixas" id="manta-faixas-temp-lista"></div>
               </div>
 
-              <button type="button" class="btn-pro-sec" id="btn-manta-sortear">🎲 Sortear Listras</button>
+              <button type="button" class="btn-pro-sec" id="btn-manta-sortear">
+                <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                <span>Sortear Listras</span>
+              </button>
             </div>
 
             <!-- Direita: Preview Visual + Consumo + Ordem das Carreiras -->
@@ -6901,9 +7026,18 @@
               <div class="pro-lista-receita" id="manta-lista-sequencia" style="max-height: 210px"></div>
 
               <div class="pro-acoes-barra">
-                <button type="button" class="btn-pro-primario" id="btn-manta-enviar-receitas">📝 Enviar para Receitas</button>
-                <button type="button" class="btn-pro-sec" id="btn-manta-exportar-png">🖼️ Exportar PNG</button>
-                <button type="button" class="btn-pro-sec" id="btn-manta-copiar">📋 Copiar Sequência</button>
+                <button type="button" class="btn-pro-primario" id="btn-manta-enviar-receitas">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+                  <span>Enviar para Receitas</span>
+                </button>
+                <button type="button" class="btn-pro-sec" id="btn-manta-exportar-png">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  <span>Exportar PNG</span>
+                </button>
+                <button type="button" class="btn-pro-sec" id="btn-manta-copiar">
+                  <svg class="pt-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <span>Copiar Sequência</span>
+                </button>
               </div>
             </div>
           </div>

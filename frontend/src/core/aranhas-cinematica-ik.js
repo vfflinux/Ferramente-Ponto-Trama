@@ -364,10 +364,10 @@ const AranhasCinematicaIK = (() => {
       id: "aranha_joro",
       nome: "Aranha-Joro (Trichonephila clavata)",
       viewBoxSize: 120,
-      baseMaxSpeed: 45,
+      baseMaxSpeed: 56,
       sprintSpeed: 165,
-      baseMaxForce: 195,
-      turnRateBase: 5.0,
+      baseMaxForce: 205,
+      turnRateBase: 6.8,
       abdomenFollowRate: 4.4,
       abdomenSwayAmp: 0.025,
       stepThresholdSvg: 16.5,
@@ -1359,6 +1359,21 @@ const AranhasCinematicaIK = (() => {
     const p = leg.pairIndex;
     const ideal = leg.idealSvgBase;
 
+    if (flags.segurada) {
+      // Aranha pega no ar: todas as 8 patas se debatem rapidamente e fora de fase tentando alcançar apoio
+      const freq = 26 + (p % 2) * 5;
+      const fase = t * freq + p * 1.75 + (s === 1 ? 0 : Math.PI * 0.85);
+      const chuteX = Math.sin(fase) * 14 + Math.cos(fase * 0.63) * 6;
+      const chuteY = Math.cos(fase * 1.15) * 13 + Math.sin(fase * 0.5) * 5;
+      const biasY = p <= 1 ? -5 : 5;
+      return {
+        fx: ideal.x + s * (6 + chuteX * 0.55),
+        fy: ideal.y + biasY + chuteY,
+        lift: 0.7 + 0.3 * Math.abs(Math.sin(fase)),
+        snappy: true
+      };
+    }
+
     if (flags.camuflagemGalhinho) {
       // Postura Tetragnatha: patas alinhadas junto ao eixo longitudinal do corpo
       const fx = centroSvg + s * (p <= 1 ? 8 + p * 3 : 9 + (3 - p) * 3);
@@ -1832,6 +1847,7 @@ const AranhasCinematicaIK = (() => {
 
     // 0. Modo de Steering Interativo (Seek Mouse, Flee Mouse ou Ponto de Interesse POI clicado)
     const livreParaSteering =
+      !inst._segurada &&
       !inst.caca &&
       !inst.acaoEspecial &&
       !inst.interacao &&
@@ -1991,7 +2007,8 @@ const AranhasCinematicaIK = (() => {
     }
 
     // 3.2 Ordena patas não-ativas pela distância ao alvo ideal (prioriza a pata mais esticada)
-    const maxSteps = cfg.maxSimultaneousSteps || 4;
+    if (!(flags && flags.segurada)) {
+      const maxSteps = cfg.maxSimultaneousSteps || 4;
     const estaGirando = Math.abs(velAng) > 26;
     const quaseParada = velEsc < 9 && Math.abs(velAng) < 16;
     const cadenceMult = (inst.personalidade && inst.personalidade.ritmo) || 1.0;
@@ -2030,12 +2047,13 @@ const AranhasCinematicaIK = (() => {
       const overStretched = anchorFootDist > maxReachWorld * 0.86 || Boolean(leg._corridorClamped);
       const legThreshold = leg.pairIndex === 3 ? effectiveThreshold * 0.85 : effectiveThreshold;
 
-      if (distReal > emergencyThresholdWorld || (overStretched && canLegStep(inst.ikPatas, leg))) {
-        leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult * 1.15);
-        activeStepsCount++;
-      } else if (distReal > legThreshold && canLegStep(inst.ikPatas, leg)) {
-        leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult);
-        activeStepsCount++;
+        if (distReal > emergencyThresholdWorld || (overStretched && canLegStep(inst.ikPatas, leg))) {
+          leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult * 1.15);
+          activeStepsCount++;
+        } else if (distReal > legThreshold && canLegStep(inst.ikPatas, leg)) {
+          leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult);
+          activeStepsCount++;
+        }
       }
     }
 
@@ -2052,14 +2070,21 @@ const AranhasCinematicaIK = (() => {
     }
 
     // 3.3b Suspensão biomecânica sutil e estável (normalizada em [-1, +1] para nunca balançar a aranha inteira!)
-    const totalLift = Math.min(1, (liftGroupA + liftGroupB) * 0.25);
-    const diffGrupoNorm = Math.max(-1, Math.min(1, (liftGroupA - liftGroupB) * 0.25));
-    const alvoBobY = -totalLift * Math.min(0.95, (cfg.weightBobAmp || 0.55) * 0.52);
-    const alvoSwayX = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.75 : 0.35);
-    const alvoRoll = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.85 : 0.45);
-    inst._bodyBobY = (inst._bodyBobY || 0) + (alvoBobY - (inst._bodyBobY || 0)) * Math.min(1, dt * 10);
-    inst._bodySwayX = (inst._bodySwayX || 0) + (alvoSwayX - (inst._bodySwayX || 0)) * Math.min(1, dt * 10);
-    inst._bodyRollDeg = (inst._bodyRollDeg || 0) + (alvoRoll - (inst._bodyRollDeg || 0)) * Math.min(1, dt * 10);
+    if (flags && flags.segurada) {
+      inst._bodyBobY = Math.cos(t * 18) * 2.0;
+      inst._bodySwayX = Math.sin(t * 21) * 1.6;
+      inst._bodyRollDeg = Math.sin(t * 22) * 5.5;
+      inst._inerciaAbd = Math.sin(t * 19) * 10;
+    } else {
+      const totalLift = Math.min(1, (liftGroupA + liftGroupB) * 0.25);
+      const diffGrupoNorm = Math.max(-1, Math.min(1, (liftGroupA - liftGroupB) * 0.25));
+      const alvoBobY = -totalLift * Math.min(0.95, (cfg.weightBobAmp || 0.55) * 0.52);
+      const alvoSwayX = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.75 : 0.35);
+      const alvoRoll = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.85 : 0.45);
+      inst._bodyBobY = (inst._bodyBobY || 0) + (alvoBobY - (inst._bodyBobY || 0)) * Math.min(1, dt * 10);
+      inst._bodySwayX = (inst._bodySwayX || 0) + (alvoSwayX - (inst._bodySwayX || 0)) * Math.min(1, dt * 10);
+      inst._bodyRollDeg = (inst._bodyRollDeg || 0) + (alvoRoll - (inst._bodyRollDeg || 0)) * Math.min(1, dt * 10);
+    }
 
     // 3.4 Garante corredores angulares exclusivos por par (matematicamente impossível cruzar patas em X!)
     aplicarSeparacaoRadialPatas(inst, st, centroSvg, flags || {});
@@ -2336,7 +2361,16 @@ const AranhasCinematicaIK = (() => {
         for (let k = 0; k < inst.ikPatas.length; k++) {
           const leg = inst.ikPatas[k];
           const footW = leg.renderFootWorld || leg.footPos;
-          const liftShadow = leg.liftHeight * (ehGolias ? 9.5 : 6.8) + Math.max(0, alturaAranha) * 0.55;
+          if (
+            !leg.anchorWorld || !leg.kneePos || !leg.anklePos || !footW ||
+            !isFinite(leg.anchorWorld.x) || !isFinite(leg.anchorWorld.y) ||
+            !isFinite(leg.kneePos.x) || !isFinite(leg.kneePos.y) ||
+            !isFinite(leg.anklePos.x) || !isFinite(leg.anklePos.y) ||
+            !isFinite(footW.x) || !isFinite(footW.y)
+          ) {
+            continue;
+          }
+          const liftShadow = (Number.isFinite(leg.liftHeight) ? leg.liftHeight : 0) * (ehGolias ? 9.5 : 6.8) + Math.max(0, alturaAranha) * 0.55;
           ctx.beginPath();
           ctx.moveTo(leg.anchorWorld.x + baseOffX, leg.anchorWorld.y + baseOffY);
           ctx.lineTo(leg.kneePos.x + baseOffX + 1.4 + liftShadow * 0.5, leg.kneePos.y + baseOffY + 2.0 + liftShadow * 0.62);

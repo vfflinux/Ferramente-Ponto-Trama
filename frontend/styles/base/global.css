@@ -279,3 +279,18 @@ body {
   font-family: var(--fonte-editorial);
   letter-spacing: -0.01em;
 }
+
+/* Ícones vetoriais próprios padronizados para botões e ferramentas */
+.pt-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.home-atalho-ico .pt-ico {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+}

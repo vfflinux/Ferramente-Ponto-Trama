@@ -568,7 +568,13 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         path_limpo = parsed.path.rstrip("/")
         try:
             if path_limpo == "/api/sync/status":
-                self.enviar_json(SYNC_MANAGER.obter_status())
+                qs = parse_qs(parsed.query)
+                rev_param = qs.get("rev", [None])[0]
+                try:
+                    rev_conhecida = int(rev_param) if rev_param is not None else None
+                except (TypeError, ValueError):
+                    rev_conhecida = None
+                self.enviar_json(SYNC_MANAGER.obter_status(rev_conhecida=rev_conhecida))
                 return
 
             if path_limpo == "/api/sync/rollback-info":
@@ -663,6 +669,14 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
 
             if path_limpo == "/api/sync/encerrar":
                 self.enviar_json(SYNC_MANAGER.encerrar())
+                return
+
+            if path_limpo == "/api/sync/live/push":
+                ok_push, msg_push, extra_push = SYNC_MANAGER.push_host_live(corpo if isinstance(corpo, dict) else None)
+                if not ok_push:
+                    self.enviar_json({"ok": False, "erro": msg_push}, HTTPStatus.BAD_REQUEST)
+                    return
+                self.enviar_json({"ok": True, "mensagem": msg_push, **(extra_push or {})})
                 return
 
             if path_limpo == "/api/sync/rollback":
