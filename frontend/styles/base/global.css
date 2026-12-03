@@ -236,10 +236,12 @@ input[type="number"] {
 }
 
 /* ==========================================================================
-   OTIMIZAÇÃO DE RENDERIZAÇÃO E ROLAGEM (ISOLAMENTO DE LAYOUT & PAINT)
+   OTIMIZAÇÃO DE RENDERIZAÇÃO E ROLAGEM (ISOLAMENTO DE ESTILO)
+   Nota: não usar `contain: layout` aqui pois cria containing block para
+   modais/drawers `position: fixed` internos, deslocando-os com a sidebar aberta.
    ========================================================================== */
 .secao-ferramenta {
-  contain: layout style;
+  contain: style;
 }
 
 .card-fio,

@@ -634,10 +634,7 @@
    ========================================================================== */
 .modal-overlay-fio {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
+  inset: 0;
   background-color: rgba(1, 7, 54, 0.78);
   z-index: var(--z-index-modal);
   display: flex;
@@ -1035,7 +1032,7 @@
 .detalhes-corpo {
   flex: 1;
   display: grid;
-  grid-template-columns: 38% 62%;
+  grid-template-columns: minmax(0, 38fr) minmax(0, 62fr);
   gap: 22px;
   padding: 22px 24px;
   overflow-y: auto;
