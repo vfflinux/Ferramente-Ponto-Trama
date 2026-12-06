@@ -1084,10 +1084,10 @@ const InventarioAgulhas = (() => {
 
     const idVal = document.getElementById("bib-item-id").value;
     const categoria = document.getElementById("bib-categoria").value || "agulha";
-    const nome = document.getElementById("bib-nome").value.trim();
+    let nome = document.getElementById("bib-nome").value.trim();
     const observacoes = document.getElementById("bib-observacoes").value.trim();
 
-    if (!nome) {
+    if (!nome && categoria !== "agulha") {
       alert("Por favor, informe o nome do item.");
       document.getElementById("bib-nome")?.focus();
       return;
@@ -1107,6 +1107,21 @@ const InventarioAgulhas = (() => {
       const caboVal = parseFloat(document.getElementById("bib-agulha-cabo").value);
       const emUso = Boolean(document.getElementById("bib-agulha-em-uso").checked);
       const projNome = document.getElementById("bib-agulha-projeto-nome").value.trim();
+
+      if (!nome) {
+        const tipoRotulo = ROTULOS_SUBTIPO[tipo] || tipo;
+        nome = [
+          "Agulha",
+          tipoRotulo,
+          material,
+          espessura && `${espessura}mm`,
+          !isNaN(caboVal) && caboVal > 0 && `${caboVal}cm`
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+      }
 
       atributos = {
         tipo,

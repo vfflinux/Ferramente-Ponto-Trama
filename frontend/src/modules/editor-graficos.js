@@ -2170,10 +2170,10 @@ const EditorGraficos = (() => {
     cancelarLongPressCanvas();
 
     const ehPontaBorracha = button === 5 || (buttons & 32) !== 0;
-    const ehBotaoDireito = button === 2;
+    const ehBotaoDireito = button === 2 || (pointerType === "pen" && buttons === 2);
 
-    // Pan com ferramenta Mão, botão do meio, Espaço ou botão direito configurado como Pan
-    if (estado.ferramenta === "pan" || button === 1 || espacoPressionado || (ehBotaoDireito && botaoDireitoAcao === "pan")) {
+    // Pan com ferramenta Mão, botão do meio (buttons === 4), Espaço ou botão direito configurado como Pan
+    if (estado.ferramenta === "pan" || button === 1 || buttons === 4 || espacoPressionado || (ehBotaoDireito && botaoDireitoAcao === "pan")) {
       botaoMeioOuEspaco = true;
       panInicio = { x: clientX, y: clientY, panX: estado.panX, panY: estado.panY };
       return;
@@ -2628,23 +2628,23 @@ const EditorGraficos = (() => {
     canvas?.addEventListener("pointerup", aoSoltarPonteiro);
     canvas?.addEventListener("pointercancel", aoSoltarPonteiro);
 
-    // Swipe horizontal na barra de execução para avançar / voltar carreira no toque
+    // Swipe horizontal na barra de execução via Pointer Events
     const barraExec = document.getElementById("graf-barra-execucao");
     let swipeExec = null;
     barraExec?.addEventListener(
-      "touchstart",
+      "pointerdown",
       (e) => {
-        if (e.touches.length !== 1) return;
-        swipeExec = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        if (!e.isPrimary) return;
+        swipeExec = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
       },
       { passive: true }
     );
     barraExec?.addEventListener(
-      "touchend",
+      "pointerup",
       (e) => {
-        if (!swipeExec || e.changedTouches.length !== 1) return;
-        const dx = e.changedTouches[0].clientX - swipeExec.x;
-        const dy = e.changedTouches[0].clientY - swipeExec.y;
+        if (!swipeExec || swipeExec.pointerId !== e.pointerId) return;
+        const dx = e.clientX - swipeExec.x;
+        const dy = e.clientY - swipeExec.y;
         swipeExec = null;
         if (Math.abs(dx) >= 60 && Math.abs(dy) < 42) {
           if (dx < 0 && estado.carreiraAtual < estado.altura) {
@@ -2658,6 +2658,9 @@ const EditorGraficos = (() => {
       },
       { passive: true }
     );
+    barraExec?.addEventListener("pointercancel", () => {
+      swipeExec = null;
+    });
 
     // Zoom com roda do mouse centrado no cursor (RF04)
     wrap?.addEventListener(

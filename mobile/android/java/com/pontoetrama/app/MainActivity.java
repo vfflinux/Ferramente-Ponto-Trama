@@ -203,6 +203,12 @@ public class MainActivity extends Activity {
                 if (uri != null && HOST_LOCAL.equalsIgnoreCase(uri.getHost())) {
                     return false;
                 }
+                if (uri != null && request.isForMainFrame()) {
+                    String scheme = uri.getScheme();
+                    if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                        abrirUriExternaNativa(uri);
+                    }
+                }
                 return true;
             }
         });
@@ -285,6 +291,19 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void abrirUriExternaNativa(final Uri uri) {
+        if (uri == null) return;
+        runOnUiThread(() -> {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(intent);
+            } catch (Exception e) {
+                Toast.makeText(MainActivity.this, "Não foi possível abrir o link externo.", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     private void emitirEventoJs(final String nomeFnGlobal, final String payloadJson) {
         runOnUiThread(() -> {
             if (webView == null) return;
@@ -346,6 +365,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void definirCapturaVolumeContador(final boolean ativo) {
             interceptarBotoesVolume = ativo;
+        }
+
+        @JavascriptInterface
+        public void abrirUrlExterna(final String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            try {
+                Uri uri = Uri.parse(url.trim());
+                String scheme = uri.getScheme();
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                    abrirUriExternaNativa(uri);
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         @JavascriptInterface
@@ -604,6 +636,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         if (webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('pt:app-pause'));", null);
             webView.onPause();
             webView.pauseTimers();
         }
@@ -615,6 +648,7 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.resumeTimers();
             webView.onResume();
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('pt:app-resume'));", null);
         }
     }
 

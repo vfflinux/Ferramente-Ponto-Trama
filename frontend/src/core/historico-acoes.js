@@ -204,12 +204,15 @@ const HistoricoAcoes = (() => {
 
     try {
       const d = alvo.dados;
-      await Promise.all([
-        BancoDadosPT.substituirColecao("fios", d.fios || []),
-        BancoDadosPT.substituirColecao("itens_biblioteca", d.itens_biblioteca || []),
-        BancoDadosPT.substituirColecao("banco_amostras", d.banco_amostras || []),
-        BancoDadosPT.substituirColecao("projetos", d.projetos || [])
-      ]);
+      await BancoDadosPT.importarTudo(
+        {
+          fios: d.fios || [],
+          itens_biblioteca: d.itens_biblioteca || [],
+          banco_amostras: d.banco_amostras || [],
+          projetos: d.projetos || []
+        },
+        "substituir"
+      );
       if (Array.isArray(d.contadores)) {
         localStorage.setItem("ponto_trama_contadores", JSON.stringify(d.contadores));
       }
@@ -217,9 +220,12 @@ const HistoricoAcoes = (() => {
         localStorage.setItem("ponto_trama_receita_avulsa", d.receita_avulsa);
       }
 
-      if (typeof Home !== "undefined" && Home.atualizar) Home.atualizar();
-      if (typeof GerenciadorProjetos !== "undefined" && GerenciadorProjetos.recarregar) GerenciadorProjetos.recarregar();
-      if (typeof InventarioFios !== "undefined" && InventarioFios.recarregar) InventarioFios.recarregar();
+      if (typeof Home !== "undefined" && Home.atualizarPainel) await Home.atualizarPainel();
+      if (typeof GerenciadorProjetos !== "undefined" && GerenciadorProjetos.recarregar) await GerenciadorProjetos.recarregar();
+      if (typeof InventarioFios !== "undefined" && InventarioFios.recarregar) await InventarioFios.recarregar();
+      if (typeof ProjetoContexto !== "undefined" && ProjetoContexto.restaurarProjetoAtivoInicial) {
+        await ProjetoContexto.restaurarProjetoAtivoInicial();
+      }
       window.dispatchEvent(new CustomEvent("ponto-trama:dados-restaurados"));
       mostrarToastAcao(`✅ Ponto de restauração aplicado (${alvo.motivo})!`, false);
       return true;
@@ -383,14 +389,20 @@ const HistoricoAcoes = (() => {
           const d = json.dados || json;
           if (d && (Array.isArray(d.projetos) || Array.isArray(d.fios))) {
             await salvarSnapshotAutomatico("Antes de importar JSON arrastado", true);
-            await Promise.all([
-              BancoDadosPT.substituirColecao("fios", d.fios || []),
-              BancoDadosPT.substituirColecao("itens_biblioteca", d.itens_biblioteca || []),
-              BancoDadosPT.substituirColecao("banco_amostras", d.banco_amostras || []),
-              BancoDadosPT.substituirColecao("projetos", d.projetos || [])
-            ]);
-            if (typeof Home !== "undefined" && Home.atualizar) Home.atualizar();
-            if (typeof GerenciadorProjetos !== "undefined" && GerenciadorProjetos.recarregar) GerenciadorProjetos.recarregar();
+            await BancoDadosPT.importarTudo(
+              {
+                fios: d.fios || [],
+                itens_biblioteca: d.itens_biblioteca || [],
+                banco_amostras: d.banco_amostras || [],
+                projetos: d.projetos || []
+              },
+              "substituir"
+            );
+            if (typeof Home !== "undefined" && Home.atualizarPainel) await Home.atualizarPainel();
+            if (typeof GerenciadorProjetos !== "undefined" && GerenciadorProjetos.recarregar) await GerenciadorProjetos.recarregar();
+            if (typeof ProjetoContexto !== "undefined" && ProjetoContexto.restaurarProjetoAtivoInicial) {
+              await ProjetoContexto.restaurarProjetoAtivoInicial();
+            }
             mostrarToastAcao(`💾 Backup "${arq.name}" importado com sucesso!`, false);
           }
         } catch {

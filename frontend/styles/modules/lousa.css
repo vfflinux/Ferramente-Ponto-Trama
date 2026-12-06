@@ -40,6 +40,11 @@
   touch-action: none;
 }
 
+/* Borracha: o círculo desenhado no canvas substitui o cursor do sistema */
+.lousa-canvas.modo-borracha {
+  cursor: none;
+}
+
 /* Ícones SVG padronizados */
 .lousa-ico {
   width: 17px;

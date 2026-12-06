@@ -1621,7 +1621,14 @@ const InventarioFios = (() => {
 
     if (idVal) {
       fio.id = Number(idVal);
+      const existente = fiosCache.find((f) => Number(f.id) === fio.id);
+      fio.uuid = existente?.uuid || (typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.gerarUuid === "function" ? BancoDadosPT.gerarUuid() : undefined);
+      if (existente?.lamport_ts !== undefined) {
+        fio.lamport_ts = Number(existente.lamport_ts) + 1;
+      }
     } else {
+      fio.uuid = typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.gerarUuid === "function" ? BancoDadosPT.gerarUuid() : undefined;
+      fio.lamport_ts = 1;
       fio.criado_em = new Date().toISOString();
     }
 

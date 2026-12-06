@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
@@ -109,6 +109,7 @@ def inicializar_banco() -> None:
             colunas_migracao = [
                 ("categoria", "TEXT NOT NULL DEFAULT 'amigurumi'"),
                 ("foto_capa", "TEXT DEFAULT ''"),
+                ("link_tutorial", "TEXT DEFAULT ''"),
                 ("data_inicio", "TEXT DEFAULT ''"),
                 ("prazo_estimado", "TEXT DEFAULT ''"),
                 ("progresso_modo", "TEXT NOT NULL DEFAULT 'auto'"),
@@ -124,8 +125,13 @@ def inicializar_banco() -> None:
         cols_fios = {
             row["name"] for row in conn.execute("PRAGMA table_info(fios)").fetchall()
         }
-        if cols_fios and "cor_hex" not in cols_fios:
-            conn.execute("ALTER TABLE fios ADD COLUMN cor_hex TEXT DEFAULT ''")
+        if cols_fios:
+            if "cor_hex" not in cols_fios:
+                conn.execute("ALTER TABLE fios ADD COLUMN cor_hex TEXT DEFAULT ''")
+            if "uuid" not in cols_fios:
+                conn.execute("ALTER TABLE fios ADD COLUMN uuid TEXT")
+            if "lamport_ts" not in cols_fios:
+                conn.execute("ALTER TABLE fios ADD COLUMN lamport_ts INTEGER NOT NULL DEFAULT 0")
             conn.commit()
         conn.executescript(schema_sql)
         conn.commit()
@@ -156,6 +162,7 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
         except json.JSONDecodeError:
             extras = {}
         d["tecnica"] = extras.get("tecnica") if extras.get("tecnica") in ("croche", "trico") else "croche"
+        d["link_tutorial"] = str(d.get("link_tutorial") or extras.get("link_tutorial") or "").strip()
         d["etapas"] = extras.get("etapas") if isinstance(extras.get("etapas"), list) else []
         d["materiais"] = extras.get("materiais") if isinstance(extras.get("materiais"), dict) else {"fios": [], "agulha_id": d.get("agulha_id"), "agulha_mm": "", "agulha_nome": ""}
         d["contadores"] = extras.get("contadores") if isinstance(extras.get("contadores"), list) else []
@@ -184,27 +191,23 @@ def exportar_todas_colecoes() -> dict:
 
 
 def substituir_todas_colecoes(dados: dict) -> dict:
-    """Substitui atomicamente todas as coleções no SQLite remapeando IDs de FKs (agulha/amostra/fios)."""
+    """Substitui ou atualiza atomicamente todas as coleções no SQLite preservando IDs existentes e remapeando FKs."""
     resumo = {"fios": 0, "itens_biblioteca": 0, "banco_amostras": 0, "projetos": 0}
     mapa_fios: dict[int, int] = {}
     mapa_bib: dict[int, int] = {}
     mapa_amostras: dict[int, int] = {}
 
     with conectar_banco() as conn:
-        conn.execute("DELETE FROM projetos")
-        conn.execute("DELETE FROM banco_amostras")
-        conn.execute("DELETE FROM itens_biblioteca")
-        conn.execute("DELETE FROM fios")
-
         for col in ("fios", "itens_biblioteca", "banco_amostras"):
             itens = dados.get(col) if isinstance(dados.get(col), list) else []
+            ids_mantidos: set[int] = set()
             for item in itens:
                 if isinstance(item, dict):
                     old_id = item.get("id")
-                    copia = dict(item)
-                    copia.pop("id", None)
-                    salvo = inserir_ou_atualizar(conn, col, copia, None)
+                    salvo = inserir_ou_atualizar(conn, col, dict(item), None)
                     novo_id = salvo.get("id")
+                    if novo_id not in ("", None):
+                        ids_mantidos.add(int(novo_id))
                     if old_id not in ("", None) and novo_id not in ("", None):
                         try:
                             oid = int(old_id)
@@ -218,13 +221,18 @@ def substituir_todas_colecoes(dados: dict) -> dict:
                         except (TypeError, ValueError):
                             pass
                     resumo[col] += 1
+            if ids_mantidos:
+                ph = ", ".join("?" for _ in ids_mantidos)
+                conn.execute(f"DELETE FROM {col} WHERE id NOT IN ({ph})", tuple(ids_mantidos))
+            else:
+                conn.execute(f"DELETE FROM {col}")
 
         projetos = dados.get("projetos") if isinstance(dados.get("projetos"), list) else []
+        ids_proj_mantidos: set[int] = set()
         for item in projetos:
             if not isinstance(item, dict):
                 continue
             copia = dict(item)
-            copia.pop("id", None)
             if copia.get("agulha_id") not in ("", None):
                 try:
                     aid = int(copia["agulha_id"])
@@ -264,8 +272,16 @@ def substituir_todas_colecoes(dados: dict) -> dict:
                     mat_copia["fios"] = novos_fios
                 copia["materiais"] = mat_copia
 
-            inserir_ou_atualizar(conn, "projetos", copia, None)
+            salvo_p = inserir_ou_atualizar(conn, "projetos", copia, None)
+            if salvo_p.get("id") not in ("", None):
+                ids_proj_mantidos.add(int(salvo_p["id"]))
             resumo["projetos"] += 1
+
+        if ids_proj_mantidos:
+            ph_p = ", ".join("?" for _ in ids_proj_mantidos)
+            conn.execute(f"DELETE FROM projetos WHERE id NOT IN ({ph_p})", tuple(ids_proj_mantidos))
+        else:
+            conn.execute("DELETE FROM projetos")
 
         conn.commit()
     return resumo
@@ -287,13 +303,29 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         item_id = int(item_id)
 
     if colecao == "fios":
+        import uuid as _uuid_mod
+        fio_uuid = str(dados.get("uuid") or "").strip() or None
+        if not fio_uuid and item_id is not None:
+            row_u = conn.execute("SELECT uuid FROM fios WHERE id = ?", (item_id,)).fetchone()
+            if row_u and row_u["uuid"]:
+                fio_uuid = row_u["uuid"]
+        if not fio_uuid:
+            fio_uuid = str(_uuid_mod.uuid4())
+        lamport_ts = int(dados.get("lamport_ts") or 0)
+        if item_id is None and fio_uuid:
+            row_by_uuid = conn.execute("SELECT id FROM fios WHERE uuid = ?", (fio_uuid,)).fetchone()
+            if row_by_uuid:
+                item_id = int(row_by_uuid["id"])
         colunas = [
+            "uuid", "lamport_ts",
             "nome", "marca", "cor_nome", "cor_codigo", "cor_hex", "lote", "imagem_url",
             "tex", "composicao", "peso_novelo_g", "metragem_novelo_m", "agulha",
             "quantidade", "peso_restante_g", "preco_pago", "localizacao", "observacoes",
             "atualizado_em",
         ]
         valores = [
+            fio_uuid,
+            lamport_ts,
             str(dados.get("nome") or "").strip(),
             str(dados.get("marca") or "").strip(),
             str(dados.get("cor_nome") or "").strip(),
@@ -391,8 +423,10 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             except (TypeError, ValueError):
                 amostra_id = None
 
+        link_tutorial = str(dados.get("link_tutorial") or "").strip()
         extras_obj = {
             "tecnica": "trico" if str(dados.get("tecnica") or "").strip() == "trico" else "croche",
+            "link_tutorial": link_tutorial,
             "etapas": dados.get("etapas") if isinstance(dados.get("etapas"), list) else [],
             "materiais": dados.get("materiais") if isinstance(dados.get("materiais"), dict) else {"fios": [], "agulha_id": agulha_id, "agulha_mm": "", "agulha_nome": ""},
             "contadores": dados.get("contadores") if isinstance(dados.get("contadores"), list) else [],
@@ -406,7 +440,7 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
 
         prazo = str(dados.get("prazo_estimado") or dados.get("data_entrega") or "").strip()
         colunas = [
-            "nome", "categoria", "cliente", "status", "foto_capa",
+            "nome", "categoria", "cliente", "status", "foto_capa", "link_tutorial",
             "data_inicio", "prazo_estimado", "data_entrega",
             "progresso_modo", "progresso_manual", "tempo_gasto_seg", "arquivado",
             "agulha_id", "amostra_id", "observacoes", "dados_json", "atualizado_em",
@@ -417,6 +451,7 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             str(dados.get("cliente") or "").strip(),
             status_val,
             dados.get("foto_capa") or "",
+            link_tutorial,
             str(dados.get("data_inicio") or "").strip(),
             prazo,
             prazo,
@@ -435,10 +470,56 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
 
     if item_id is not None:
         existe = conn.execute(f"SELECT id FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
+        if not existe:
+            # Se o ID veio de uma referência antiga pré-sincronização/substituição,
+            # localiza o registro correspondente pela chave natural para não clonar!
+            if colecao == "projetos":
+                nome_alvo = str(dados.get("nome") or "").strip()
+                cat_alvo = str(dados.get("categoria") or "").strip()
+                criado_alvo = str(dados.get("criado_em") or "").strip()[:19]
+                if nome_alvo and criado_alvo:
+                    existe = conn.execute(
+                        "SELECT id FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND substr(criado_em, 1, 19) = ? ORDER BY id DESC LIMIT 1",
+                        (nome_alvo, criado_alvo),
+                    ).fetchone()
+                if not existe and nome_alvo and cat_alvo:
+                    existe = conn.execute(
+                        "SELECT id FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        (nome_alvo, cat_alvo),
+                    ).fetchone()
+            elif colecao == "fios":
+                nome_alvo = str(dados.get("nome") or "").strip()
+                marca_alvo = str(dados.get("marca") or "").strip()
+                cor_alvo = str(dados.get("cor_nome") or "").strip()
+                lote_alvo = str(dados.get("lote") or "").strip()
+                if nome_alvo:
+                    existe = conn.execute(
+                        "SELECT id FROM fios WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(marca)) = lower(trim(?)) AND lower(trim(cor_nome)) = lower(trim(?)) AND lower(trim(lote)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        (nome_alvo, marca_alvo, cor_alvo, lote_alvo),
+                    ).fetchone()
+            elif colecao == "itens_biblioteca":
+                nome_alvo = str(dados.get("nome") or "").strip()
+                cat_alvo = str(dados.get("categoria") or "agulha").strip()
+                if nome_alvo:
+                    existe = conn.execute(
+                        "SELECT id FROM itens_biblioteca WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        (nome_alvo, cat_alvo),
+                    ).fetchone()
+            elif colecao == "banco_amostras":
+                nome_alvo = str(dados.get("nome") or "").strip()
+                tec_alvo = str(dados.get("tecnica") or "croche").strip()
+                fio_alvo = str(dados.get("fio") or "").strip()
+                if nome_alvo:
+                    existe = conn.execute(
+                        "SELECT id FROM banco_amostras WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(tecnica)) = lower(trim(?)) AND lower(trim(fio)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        (nome_alvo, tec_alvo, fio_alvo),
+                    ).fetchone()
+
         if existe:
+            alvo_id = int(existe["id"])
             sets = ", ".join(f"{c} = ?" for c in colunas)
-            conn.execute(f"UPDATE {colecao} SET {sets} WHERE id = ?", (*valores, item_id))
-            row = conn.execute(f"SELECT * FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
+            conn.execute(f"UPDATE {colecao} SET {sets} WHERE id = ?", (*valores, alvo_id))
+            row = conn.execute(f"SELECT * FROM {colecao} WHERE id = ?", (alvo_id,)).fetchone()
             return linha_para_dict(colecao, row)
 
     criado_em = dados.get("criado_em") or agora
@@ -567,6 +648,19 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         rota, item_id = self.parsear_rota_api()
         path_limpo = parsed.path.rstrip("/")
         try:
+            if path_limpo == "/api/sync/stream":
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                try:
+                    self.wfile.write(b": connected\n\n")
+                    self.wfile.flush()
+                except Exception:
+                    pass
+                return
+
             if path_limpo == "/api/sync/status":
                 qs = parse_qs(parsed.query)
                 rev_param = qs.get("rev", [None])[0]
@@ -669,6 +763,11 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
 
             if path_limpo == "/api/sync/encerrar":
                 self.enviar_json(SYNC_MANAGER.encerrar())
+                return
+
+            if path_limpo == "/api/sync/delta":
+                corpo = self.ler_json_corpo()
+                self.enviar_json({"ok": True, "delta": corpo if isinstance(corpo, dict) else {}})
                 return
 
             if path_limpo == "/api/sync/live/push":

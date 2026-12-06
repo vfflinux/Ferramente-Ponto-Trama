@@ -58,6 +58,8 @@ const Lousa = (() => {
     penHighlighter: false,
     penPressure: true,
     penRightAction: "pan", // pan | eraser | eyedropper
+    eraserSize: 20, // diâmetro em px de tela
+    eraserMode: "partial", // partial | stroke | object
     shapeType: "rect",
     shapeFill: "rgba(122, 162, 247, 0.22)",
     shapeStroke: "#7aa2f7",
@@ -86,6 +88,7 @@ const Lousa = (() => {
   const activePointers = new Map();
   let stylusActiveUntil = 0;
   let hoverPenScreen = null;
+  let hoverEraserScreen = null;
   let tabletDetected = false;
   let interaction = null; // { mode, startWorld, startScreen, ... }
   let smartGuides = [];   // [{ type: 'v'|'h', pos: number }]
@@ -313,16 +316,56 @@ const Lousa = (() => {
   }
 
   function flushParaProjeto() {
+    const tinhaSavePendente = Boolean(saveTimer);
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
     const proj = obterProjetoAtivoSafe();
-    if (proj && typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.atualizarSecaoAtiva === "function") {
+    const temConteudoLousa =
+      (Array.isArray(state.nodes) && state.nodes.length > 0) ||
+      Boolean(proj && proj.lousa && Object.keys(proj.lousa).length > 0);
+    if (
+      proj &&
+      (tinhaSavePendente || temConteudoLousa) &&
+      typeof ProjetoContexto !== "undefined" &&
+      typeof ProjetoContexto.atualizarSecaoAtiva === "function"
+    ) {
       ProjetoContexto.atualizarSecaoAtiva("lousa", cloneJson(state), { origem: "lousa", imediato: true });
     }
   }
 
+  function executarLimpezaTotalLousa() {
+    // Limpa canvas diretamente sem desmontar o nó pai/DOM
+    if (ctx && canvas) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+    // Esvazia buffers vetoriais e reseta histórico undo/redo
+    if (Array.isArray(state.nodes)) state.nodes.length = 0;
+    else state.nodes = [];
+    selectedIds.clear();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    atualizarBotoesHistorico();
+    atualizarInspetor();
+    agendarSalvar();
+    solicitarRender();
+    mostrarToast("Lousa limpa completamente");
+  }
+
+  function abrirModalLimparLousa() {
+    const dlg = document.getElementById("lousa-modal-limpar");
+    if (dlg && typeof dlg.showModal === "function") {
+      if (!dlg.open) dlg.showModal();
+      return;
+    }
+    if (confirm("Limpar todos os elementos desta lousa?")) {
+      executarLimpezaTotalLousa();
+    }
+  }
   function limparDoProjeto() {
     if (saveTimer) {
       clearTimeout(saveTimer);
@@ -446,7 +489,33 @@ const Lousa = (() => {
       const maxY = Math.max(n.y, n.y2);
       return { x: minX, y: minY, w: Math.max(8, maxX - minX), h: Math.max(8, maxY - minY) };
     }
-    return { x: n.x, y: n.y, w: n.width || 40, h: n.height || 40 };
+    const w = n.width || 40;
+    const h = n.height || 40;
+    const rot = n.rotation || 0;
+    if (!rot) {
+      return { x: n.x, y: n.y, w, h };
+    }
+    const cx = n.x + w / 2;
+    const cy = n.y + h / 2;
+    const cos = Math.abs(Math.cos(rot));
+    const sin = Math.abs(Math.sin(rot));
+    const bw = w * cos + h * sin;
+    const bh = w * sin + h * cos;
+    return { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh };
+  }
+
+  function calcularBoundsLista(lista) {
+    if (!lista || lista.length === 0) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const n of lista) {
+      const b = obterBoundsNode(n);
+      minX = Math.min(minX, b.x);
+      minY = Math.min(minY, b.y);
+      maxX = Math.max(maxX, b.x + b.w);
+      maxY = Math.max(maxY, b.y + b.h);
+    }
+    if (!isFinite(minX)) return null;
+    return { x: minX, y: minY, w: Math.max(12, maxX - minX), h: Math.max(12, maxY - minY), minX, minY, maxX, maxY };
   }
 
   function calcularBoundsTodos() {
@@ -501,12 +570,113 @@ const Lousa = (() => {
     if (!additive) selectedIds.clear();
     if (!node) return;
     if (node.groupId) {
-      for (const n of state.nodes) {
-        if (n.groupId === node.groupId) selectedIds.add(n.id);
+      const idsGrupo = state.nodes.filter((n) => n.groupId === node.groupId).map((n) => n.id);
+      if (additive && idsGrupo.every((id) => selectedIds.has(id))) {
+        idsGrupo.forEach((id) => selectedIds.delete(id));
+      } else {
+        idsGrupo.forEach((id) => selectedIds.add(id));
       }
+    } else if (additive && selectedIds.has(node.id)) {
+      selectedIds.delete(node.id);
     } else {
       selectedIds.add(node.id);
     }
+  }
+
+  function selecionarTodos() {
+    if (state.nodes.length === 0) return;
+    selectedIds.clear();
+    for (const n of state.nodes) {
+      selectedIds.add(n.id);
+    }
+    atualizarInspetor();
+    solicitarRender();
+    mostrarToast(`${selectedIds.size} ${selectedIds.size === 1 ? "item selecionado" : "itens selecionados"}`);
+  }
+
+  function alinharSelecionados(modo) {
+    const sel = obterSelecionados().filter((n) => !n.locked);
+    if (sel.length < 2) return;
+    const gb = calcularBoundsLista(sel);
+    if (!gb) return;
+    registrarHistorico();
+
+    if (modo === "dist-h" || modo === "dist-v") {
+      if (sel.length < 3) {
+        mostrarToast("Selecione pelo menos 3 itens para distribuir");
+        return;
+      }
+      const itens = sel.map((n) => ({ n, b: obterBoundsNode(n) }));
+      if (modo === "dist-h") {
+        itens.sort((a, b) => (a.b.x + a.b.w / 2) - (b.b.x + b.b.w / 2));
+        const somaLarg = itens.reduce((acc, it) => acc + it.b.w, 0);
+        const vaoTotal = (gb.maxX - gb.minX) - somaLarg;
+        const gap = vaoTotal / (itens.length - 1);
+        let cursor = gb.minX;
+        for (const it of itens) {
+          const dx = cursor - it.b.x;
+          it.n.x += dx;
+          if (it.n.x2 !== undefined) it.n.x2 += dx;
+          atualizarAncorasConectadas(it.n.id);
+          cursor += it.b.w + gap;
+        }
+      } else {
+        itens.sort((a, b) => (a.b.y + a.b.h / 2) - (b.b.y + b.b.h / 2));
+        const somaAlt = itens.reduce((acc, it) => acc + it.b.h, 0);
+        const vaoTotal = (gb.maxY - gb.minY) - somaAlt;
+        const gap = vaoTotal / (itens.length - 1);
+        let cursor = gb.minY;
+        for (const it of itens) {
+          const dy = cursor - it.b.y;
+          it.n.y += dy;
+          if (it.n.y2 !== undefined) it.n.y2 += dy;
+          atualizarAncorasConectadas(it.n.id);
+          cursor += it.b.h + gap;
+        }
+      }
+    } else {
+      for (const n of sel) {
+        const b = obterBoundsNode(n);
+        let dx = 0;
+        let dy = 0;
+        if (modo === "left") dx = gb.minX - b.x;
+        else if (modo === "center-h") dx = (gb.minX + gb.w / 2) - (b.x + b.w / 2);
+        else if (modo === "right") dx = gb.maxX - (b.x + b.w);
+        else if (modo === "top") dy = gb.minY - b.y;
+        else if (modo === "center-v") dy = (gb.minY + gb.h / 2) - (b.y + b.h / 2);
+        else if (modo === "bottom") dy = gb.maxY - (b.y + b.h);
+
+        if (dx !== 0 || dy !== 0) {
+          n.x += dx;
+          n.y += dy;
+          if (n.x2 !== undefined) {
+            n.x2 += dx;
+            n.y2 += dy;
+          }
+          atualizarAncorasConectadas(n.id);
+        }
+      }
+    }
+
+    agendarSalvamento();
+    solicitarRender();
+  }
+
+  function moverSelecionadosPorDelta(dx, dy) {
+    const moviveis = obterSelecionados().filter((n) => !n.locked);
+    if (moviveis.length === 0) return;
+    registrarHistorico();
+    for (const n of moviveis) {
+      n.x += dx;
+      n.y += dy;
+      if (n.x2 !== undefined) {
+        n.x2 += dx;
+        n.y2 += dy;
+      }
+      atualizarAncorasConectadas(n.id);
+    }
+    agendarSalvamento();
+    solicitarRender();
   }
 
   function obterSelecionados() {
@@ -700,9 +870,44 @@ const Lousa = (() => {
       { id: "sw", x: -sw / 2, y: sh / 2 }
     ];
     for (const c of corners) {
-      if (Math.hypot(lx - c.x, ly - c.y) <= 9) return c.id;
+      if (Math.hypot(lx - c.x, ly - c.y) <= 10) return c.id;
     }
     return null;
+  }
+
+  function obterAlcaGrupoEm(sx, sy, selNodes) {
+    if (!selNodes || selNodes.length < 2) return null;
+    if (selNodes.every((n) => n.locked)) return null;
+    const gb = calcularBoundsLista(selNodes);
+    if (!gb) return null;
+    const p1 = worldToScreen(gb.minX, gb.minY);
+    const p2 = worldToScreen(gb.maxX, gb.maxY);
+    const pad = 6;
+    const left = p1.x - pad;
+    const top = p1.y - pad;
+    const right = p2.x + pad;
+    const bottom = p2.y + pad;
+    const midX = (left + right) / 2;
+
+    if (Math.hypot(sx - midX, sy - (top - 22)) <= 11) return "rotate";
+    const corners = [
+      { id: "nw", x: left, y: top },
+      { id: "ne", x: right, y: top },
+      { id: "se", x: right, y: bottom },
+      { id: "sw", x: left, y: bottom }
+    ];
+    for (const c of corners) {
+      if (Math.hypot(sx - c.x, sy - c.y) <= 10) return c.id;
+    }
+    return null;
+  }
+
+  function pontoNaCaixaGrupo(wx, wy, selNodes) {
+    if (!selNodes || selNodes.length < 2) return false;
+    const gb = calcularBoundsLista(selNodes);
+    if (!gb) return false;
+    const pad = 6 / Math.max(0.15, state.camera.zoom);
+    return wx >= gb.minX - pad && wx <= gb.maxX + pad && wy >= gb.minY - pad && wy <= gb.maxY + pad;
   }
 
   // --------------------------------------------------------------------------
@@ -1507,8 +1712,11 @@ const Lousa = (() => {
     for (const n of sel) {
       desenharCaixaSelecao(ctx, n, sel.length === 1);
     }
+    if (sel.length > 1) {
+      desenharCaixaSelecaoGrupo(ctx, sel);
+    }
 
-    // 5. Caixa de seleção por arraste (Marquee)
+    // 5. Caixa de seleção por arraste (Marquee) — com pré-visualização em tempo real
     if (interaction && interaction.mode === "marquee") {
       const x = Math.min(interaction.startScreen.x, interaction.currScreen.x);
       const y = Math.min(interaction.startScreen.y, interaction.currScreen.y);
@@ -1517,28 +1725,62 @@ const Lousa = (() => {
       ctx.save();
       ctx.fillStyle = "rgba(122, 162, 247, 0.16)";
       ctx.strokeStyle = "#7aa2f7";
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.4;
       ctx.fillRect(x, y, w, h);
       ctx.strokeRect(x, y, w, h);
+      if (w > 28 && h > 20 && selectedIds.size > 0) {
+        const txt = `${selectedIds.size}`;
+        ctx.font = "700 11px sans-serif";
+        const tw = Math.max(20, ctx.measureText(txt).width + 10);
+        ctx.fillStyle = "#7aa2f7";
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(x + w - tw - 4, y + 4, tw, 18, 9) : ctx.rect(x + w - tw - 4, y + 4, tw, 18);
+        ctx.fill();
+        ctx.fillStyle = "#010736";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(txt, x + w - tw / 2 - 4, y + 13);
+      }
       ctx.restore();
     }
 
     // 6. Cursor de precisão da caneta (Mesa Digitalizadora 5080 LPI)
-    if (hoverPenScreen && (activeTool === "pen" || activeTool === "matrix" || interaction?.mode === "erase")) {
-      const baseDiam = interaction?.mode === "erase"
-        ? 18
-        : (toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth);
+    if (hoverPenScreen && interaction?.mode !== "erase" && (activeTool === "pen" || activeTool === "matrix")) {
+      const baseDiam = toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth;
       const r = Math.max(3, (baseDiam * state.camera.zoom) / 2);
       ctx.save();
-      ctx.strokeStyle = interaction?.mode === "erase" ? "#ff7a7a" : "rgba(255, 255, 255, 0.85)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = interaction?.mode === "erase" ? "#ff7a7a" : toolOpts.penColor;
+      ctx.fillStyle = toolOpts.penColor;
       ctx.beginPath();
       ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. Cursor da Borracha (círculo do tamanho real da área apagada)
+    const posBorracha = hoverEraserScreen || (interaction?.mode === "erase" ? hoverPenScreen : null);
+    if (posBorracha && (activeTool === "eraser" || interaction?.mode === "erase")) {
+      const r = Math.max(2, toolOpts.eraserSize / 2);
+      const apagando = interaction?.mode === "erase";
+      ctx.save();
+      ctx.fillStyle = apagando ? "rgba(255, 122, 122, 0.22)" : "rgba(255, 255, 255, 0.10)";
+      ctx.strokeStyle = apagando ? "#ff7a7a" : "rgba(255, 255, 255, 0.9)";
+      ctx.lineWidth = 1.4;
+      if (toolOpts.eraserMode === "object") ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(posBorracha.x, posBorracha.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(posBorracha.x, posBorracha.y, r + 1.2, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -1576,8 +1818,8 @@ const Lousa = (() => {
     c.translate(sc.x, sc.y);
     if (n.rotation) c.rotate(n.rotation);
 
-    c.strokeStyle = n.locked ? "#f6c945" : "#7aa2f7";
-    c.lineWidth = 1.6;
+    c.strokeStyle = n.locked ? "#f6c945" : mostrarAlcas ? "#7aa2f7" : "rgba(122, 162, 247, 0.48)";
+    c.lineWidth = mostrarAlcas ? 1.6 : 1.1;
     c.strokeRect(-w / 2, -h / 2, w, h);
 
     if (mostrarAlcas && !n.locked) {
@@ -1600,6 +1842,77 @@ const Lousa = (() => {
         c.strokeRect(px - 4.5, py - 4.5, 9, 9);
       }
     }
+    c.restore();
+  }
+
+  function desenharCaixaSelecaoGrupo(c, selNodes) {
+    const gb = calcularBoundsLista(selNodes);
+    if (!gb) return;
+    const p1 = worldToScreen(gb.minX, gb.minY);
+    const p2 = worldToScreen(gb.maxX, gb.maxY);
+    const pad = 6;
+    const left = p1.x - pad;
+    const top = p1.y - pad;
+    const w = (p2.x - p1.x) + pad * 2;
+    const h = (p2.y - p1.y) + pad * 2;
+    const midX = left + w / 2;
+    const todosTravados = selNodes.every((n) => n.locked);
+
+    c.save();
+    c.fillStyle = "rgba(122, 162, 247, 0.04)";
+    c.fillRect(left, top, w, h);
+    c.strokeStyle = todosTravados ? "#f6c945" : "#7aa2f7";
+    c.lineWidth = 1.8;
+    c.setLineDash([6, 4]);
+    c.strokeRect(left, top, w, h);
+    c.setLineDash([]);
+
+    if (!todosTravados) {
+      // Alça de rotação coletiva
+      c.strokeStyle = "#7aa2f7";
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(midX, top);
+      c.lineTo(midX, top - 22);
+      c.stroke();
+      c.fillStyle = "#3dd68c";
+      c.beginPath();
+      c.arc(midX, top - 22, 5.8, 0, Math.PI * 2);
+      c.fill();
+
+      // 4 alças de redimensionamento proporcional do grupo
+      const pts = [
+        [left, top],
+        [left + w, top],
+        [left + w, top + h],
+        [left, top + h]
+      ];
+      c.fillStyle = "#ffffff";
+      c.strokeStyle = "#7aa2f7";
+      c.lineWidth = 1.6;
+      for (const [px, py] of pts) {
+        c.fillRect(px - 5, py - 5, 10, 10);
+        c.strokeRect(px - 5, py - 5, 10, 10);
+      }
+    }
+
+    // Etiqueta discreta com contagem de itens (estilo Figma / Miro)
+    const label = `${selNodes.length} itens`;
+    c.font = "700 11px sans-serif";
+    const lw = Math.ceil(c.measureText(label).width) + 14;
+    const lx = clamp(midX - lw / 2, 6, Math.max(6, (canvas?.clientWidth || 800) - lw - 6));
+    const ly = top + h + 8;
+    c.fillStyle = "rgba(11, 22, 68, 0.92)";
+    c.strokeStyle = "rgba(122, 162, 247, 0.65)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect ? c.roundRect(lx, ly, lw, 20, 10) : c.rect(lx, ly, lw, 20);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#dbeafe";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(label, lx + lw / 2, ly + 10);
     c.restore();
   }
 
@@ -1655,59 +1968,245 @@ const Lousa = (() => {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  function calcularGuiasMagneticas(dragNode, newX, newY) {
+  function calcularGuiasMagneticasBounds(bounds, newX, newY) {
     smartGuides = [];
-    if (!state.grid.snap) return { x: newX, y: newY };
-    const w = dragNode.width || 40;
-    const h = dragNode.height || 40;
+    if (!state.grid.snap || !bounds) return { x: newX, y: newY };
+    const w = bounds.w || 40;
+    const h = bounds.h || 40;
     const cx = newX + w / 2;
     const cy = newY + h / 2;
+    const right = newX + w;
+    const bottom = newY + h;
     const thresh = 7 / state.camera.zoom;
     let outX = newX;
     let outY = newY;
+    let snappedX = false;
+    let snappedY = false;
 
     for (const other of state.nodes) {
-      if (other.id === dragNode.id || selectedIds.has(other.id)) continue;
+      if (selectedIds.has(other.id)) continue;
       const ob = obterBoundsNode(other);
       const ocx = ob.x + ob.w / 2;
       const ocy = ob.y + ob.h / 2;
-      if (Math.abs(cx - ocx) < thresh) { outX = ocx - w / 2; smartGuides.push({ type: "v", pos: ocx }); }
-      else if (Math.abs(newX - ob.x) < thresh) { outX = ob.x; smartGuides.push({ type: "v", pos: ob.x }); }
-      if (Math.abs(cy - ocy) < thresh) { outY = ocy - h / 2; smartGuides.push({ type: "h", pos: ocy }); }
-      else if (Math.abs(newY - ob.y) < thresh) { outY = ob.y; smartGuides.push({ type: "h", pos: ob.y }); }
+      const oright = ob.x + ob.w;
+      const obottom = ob.y + ob.h;
+
+      if (!snappedX) {
+        if (Math.abs(cx - ocx) < thresh) { outX = ocx - w / 2; smartGuides.push({ type: "v", pos: ocx }); snappedX = true; }
+        else if (Math.abs(newX - ob.x) < thresh) { outX = ob.x; smartGuides.push({ type: "v", pos: ob.x }); snappedX = true; }
+        else if (Math.abs(right - oright) < thresh) { outX = oright - w; smartGuides.push({ type: "v", pos: oright }); snappedX = true; }
+        else if (Math.abs(newX - oright) < thresh) { outX = oright; smartGuides.push({ type: "v", pos: oright }); snappedX = true; }
+        else if (Math.abs(right - ob.x) < thresh) { outX = ob.x - w; smartGuides.push({ type: "v", pos: ob.x }); snappedX = true; }
+      }
+
+      if (!snappedY) {
+        if (Math.abs(cy - ocy) < thresh) { outY = ocy - h / 2; smartGuides.push({ type: "h", pos: ocy }); snappedY = true; }
+        else if (Math.abs(newY - ob.y) < thresh) { outY = ob.y; smartGuides.push({ type: "h", pos: ob.y }); snappedY = true; }
+        else if (Math.abs(bottom - obottom) < thresh) { outY = obottom - h; smartGuides.push({ type: "h", pos: obottom }); snappedY = true; }
+        else if (Math.abs(newY - obottom) < thresh) { outY = obottom; smartGuides.push({ type: "h", pos: obottom }); snappedY = true; }
+        else if (Math.abs(bottom - ob.y) < thresh) { outY = ob.y - h; smartGuides.push({ type: "h", pos: ob.y }); snappedY = true; }
+      }
     }
     return { x: outX, y: outY };
   }
 
-  function apagarNaPosicaoLousa(wx, wy, raioMundo = 12) {
+  function calcularGuiasMagneticas(dragNode, newX, newY) {
+    return calcularGuiasMagneticasBounds(
+      { w: dragNode.width || 40, h: dragNode.height || 40 },
+      newX,
+      newY
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // BORRACHA (ferramenta dedicada — tecla E)
+  // modos: "partial" (apaga só o trecho tocado, dividindo o traço),
+  //        "stroke"  (apaga o traço inteiro tocado),
+  //        "object"  (apaga qualquer elemento destravado tocado)
+  // --------------------------------------------------------------------------
+  function obterRaioBorrachaMundo() {
+    return (toolOpts.eraserSize / 2) / Math.max(0.1, state.camera.zoom);
+  }
+
+  function mundoParaLocalNode(n, wx, wy) {
+    const w = n.width || 40;
+    const h = n.height || 40;
+    const ang = -(n.rotation || 0);
+    const dx = wx - (n.x + w / 2);
+    const dy = wy - (n.y + h / 2);
+    return {
+      x: dx * Math.cos(ang) - dy * Math.sin(ang) + w / 2,
+      y: dx * Math.sin(ang) + dy * Math.cos(ang) + h / 2
+    };
+  }
+
+  function localParaMundoNode(n, lx, ly) {
+    const w = n.width || 40;
+    const h = n.height || 40;
+    const ang = n.rotation || 0;
+    const dx = lx - w / 2;
+    const dy = ly - h / 2;
+    return {
+      x: dx * Math.cos(ang) - dy * Math.sin(ang) + n.x + w / 2,
+      y: dx * Math.sin(ang) + dy * Math.cos(ang) + n.y + h / 2
+    };
+  }
+
+  function tracoTocaCirculo(n, wx, wy, raio) {
+    const pts = n.points || [];
+    if (pts.length === 0) return false;
+    const loc = mundoParaLocalNode(n, wx, wy);
+    const tol = raio + (n.styles?.strokeWidth || 4) / 2;
+    if (pts.length === 1) return Math.hypot(pts[0].x - loc.x, pts[0].y - loc.y) <= tol;
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (distPontoSegmento(loc.x, loc.y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= tol) return true;
+    }
+    return false;
+  }
+
+  // Remove o trecho do traço dentro do círculo, devolvendo os pedaços restantes como novos nós
+  function dividirTracoPelaBorracha(n, wx, wy, raio) {
+    const loc = mundoParaLocalNode(n, wx, wy);
+    const tol = raio + (n.styles?.strokeWidth || 4) / 2;
+    const passo = Math.max(1, raio / 2);
+    // Densifica os segmentos para que o corte seja preciso mesmo em traços rápidos
+    const densos = [];
+    const pts = n.points || [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      densos.push(a);
+      const b = pts[i + 1];
+      if (!b) break;
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      const passos = Math.floor(d / passo);
+      for (let k = 1; k < passos; k++) {
+        const t = k / passos;
+        densos.push({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          p: typeof a.p === "number" && typeof b.p === "number" ? a.p + (b.p - a.p) * t : a.p
+        });
+      }
+    }
+
+    const pedacos = [];
+    let atual = [];
+    let cortou = false;
+    for (const p of densos) {
+      if (Math.hypot(p.x - loc.x, p.y - loc.y) <= tol) {
+        cortou = true;
+        if (atual.length) pedacos.push(atual);
+        atual = [];
+      } else {
+        atual.push(p);
+      }
+    }
+    if (atual.length) pedacos.push(atual);
+    if (!cortou) return null;
+
+    const novos = [];
+    pedacos
+      .filter((seg) => seg.length >= 2)
+      .forEach((seg, idx) => {
+        const mundo = seg.map((p) => ({ ...localParaMundoNode(n, p.x, p.y), p: p.p }));
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of mundo) {
+          minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+          maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
+        }
+        const c = cloneJson(n);
+        c.id = idx === 0 ? n.id : gerarId("pen");
+        c.x = minX;
+        c.y = minY;
+        c.width = Math.max(8, maxX - minX);
+        c.height = Math.max(8, maxY - minY);
+        c.rotation = 0;
+        c.points = mundo.map((p) => ({ x: p.x - minX, y: p.y - minY, p: p.p }));
+        delete c.rawPoints;
+        novos.push(c);
+      });
+    return novos;
+  }
+
+  function apagarCelulasMatriz(n, wx, wy, raio) {
+    if (!n.cells || wx < n.x - raio || wx > n.x + n.width + raio || wy < n.y - raio || wy > n.y + n.height + raio) return false;
+    const cw = n.width / Math.max(1, n.cols);
+    const ch = n.height / Math.max(1, n.rows);
     let apagou = false;
-    const restantes = [];
+    const col0 = Math.max(0, Math.floor((wx - raio - n.x) / cw));
+    const col1 = Math.min(n.cols - 1, Math.floor((wx + raio - n.x) / cw));
+    const row0 = Math.max(0, Math.floor((wy - raio - n.y) / ch));
+    const row1 = Math.min(n.rows - 1, Math.floor((wy + raio - n.y) / ch));
+    for (let col = col0; col <= col1; col++) {
+      for (let row = row0; row <= row1; row++) {
+        const ccx = n.x + (col + 0.5) * cw;
+        const ccy = n.y + (row + 0.5) * ch;
+        const dentro = (wx >= n.x + col * cw && wx < n.x + (col + 1) * cw && wy >= n.y + row * ch && wy < n.y + (row + 1) * ch);
+        if (dentro || Math.hypot(ccx - wx, ccy - wy) <= raio) {
+          const key = `${col},${row}`;
+          if (n.cells[key]) {
+            delete n.cells[key];
+            apagou = true;
+          }
+        }
+      }
+    }
+    return apagou;
+  }
+
+  function apagarComBorracha(wx, wy, raio, modo = toolOpts.eraserMode) {
+    let alterou = false;
+    const resultado = [];
     for (const n of state.nodes) {
-      if (!n.locked && n.type === "pen" && Array.isArray(n.points)) {
-        const tol = raioMundo + ((n.styles?.strokeWidth || 4) / 2);
-        const tocou = n.points.some((p) => Math.hypot((n.x + p.x) - wx, (n.y + p.y) - wy) <= tol);
-        if (tocou) {
+      if (n.locked) { resultado.push(n); continue; }
+
+      if (n.type === "pen" && Array.isArray(n.points)) {
+        if (!tracoTocaCirculo(n, wx, wy, raio)) { resultado.push(n); continue; }
+        if (modo === "partial") {
+          const pedacos = dividirTracoPelaBorracha(n, wx, wy, raio);
+          if (!pedacos) { resultado.push(n); continue; }
+          if (!pedacos.some((p) => p.id === n.id)) selectedIds.delete(n.id);
+          resultado.push(...pedacos);
+        } else {
           selectedIds.delete(n.id);
-          apagou = true;
+        }
+        alterou = true;
+        continue;
+      }
+
+      if (n.type === "matrix" && modo !== "object") {
+        if (apagarCelulasMatriz(n, wx, wy, raio)) alterou = true;
+        resultado.push(n);
+        continue;
+      }
+
+      if (modo === "object") {
+        const toca = (n.type === "line" || n.type === "arrow")
+          ? distPontoSegmento(wx, wy, n.x, n.y, n.x2, n.y2) <= raio + (n.styles?.strokeWidth || 2.5) / 2
+          : pontoNoNode(wx, wy, n);
+        if (toca) {
+          selectedIds.delete(n.id);
+          alterou = true;
           continue;
         }
       }
-      if (!n.locked && n.type === "matrix" && wx >= n.x && wx <= n.x + n.width && wy >= n.y && wy <= n.y + n.height) {
-        const col = Math.floor(((wx - n.x) / Math.max(1, n.width)) * n.cols);
-        const row = Math.floor(((wy - n.y) / Math.max(1, n.height)) * n.rows);
-        const key = `${col},${row}`;
-        if (n.cells && n.cells[key]) {
-          delete n.cells[key];
-          apagou = true;
-        }
-      }
-      restantes.push(n);
+      resultado.push(n);
     }
-    if (apagou) {
-      state.nodes = restantes;
+    if (alterou) {
+      state.nodes = resultado;
       solicitarRender();
     }
-    return apagou;
+    return alterou;
+  }
+
+  // Registra no histórico o estado ANTERIOR à primeira alteração da borracha
+  function registrarHistoricoBorracha() {
+    if (!interaction || interaction.recordedUndo || !interaction.snapshot) return;
+    undoStack.push(interaction.snapshot);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+    interaction.recordedUndo = true;
+    atualizarBotoesHistorico();
   }
 
   function capturarCorNaPosicaoLousa(wx, wy) {
@@ -1763,29 +2262,31 @@ const Lousa = (() => {
       return;
     }
 
-    // Ponta borracha da caneta (button 5 / buttons 32) ou botão lateral configurado como borracha
     const ehPontaBorracha = e.button === 5 || (e.buttons & 32) !== 0;
-    const ehBotaoDireito = e.button === 2;
-    if (ehPontaBorracha || (ehBotaoDireito && toolOpts.penRightAction === "eraser")) {
+    const ehBotaoDireito = e.button === 2 || (e.pointerType === "pen" && e.buttons === 2);
+
+    // Botão 4 (e.buttons === 4 / middle / botão 3) => Pan/Drag de viewport
+    if (e.buttons === 4 || e.button === 1 || (ehBotaoDireito && toolOpts.penRightAction === "pan") || spacePressed || activeTool === "pan") {
+      interaction = { mode: "pan", lastScreen: pos };
+      return;
+    }
+
+    // Ponta borracha da caneta (button 5 / buttons 32) ou botão lateral (e.buttons === 2) para switch transitório de borracha
+    if (ehPontaBorracha || (ehBotaoDireito && (toolOpts.penRightAction === "eraser" || e.pointerType === "pen")) || (activeTool === "eraser" && e.button === 0 && !spacePressed)) {
       const worldErase = screenToWorld(pos.x, pos.y);
-      const raio = 12 / Math.max(0.25, state.camera.zoom);
-      interaction = { mode: "erase", recordedUndo: false };
-      if (apagarNaPosicaoLousa(worldErase.x, worldErase.y, raio)) {
-        registrarHistorico();
-        interaction.recordedUndo = true;
+      const snapshot = JSON.stringify({ nodes: state.nodes, grid: state.grid, guides: state.guides });
+      interaction = { mode: "erase", recordedUndo: false, snapshot, lastWorld: worldErase };
+      hoverEraserScreen = { x: pos.x, y: pos.y };
+      if (apagarComBorracha(worldErase.x, worldErase.y, obterRaioBorrachaMundo())) {
+        registrarHistoricoBorracha();
       }
+      solicitarRender();
       return;
     }
 
     if (ehBotaoDireito && toolOpts.penRightAction === "eyedropper") {
       const worldPick = screenToWorld(pos.x, pos.y);
       capturarCorNaPosicaoLousa(worldPick.x, worldPick.y);
-      return;
-    }
-
-    // Botão do meio, botão direito (Pan), Espaço ou Ferramenta Pan
-    if (e.button === 1 || (ehBotaoDireito && toolOpts.penRightAction === "pan") || spacePressed || activeTool === "pan") {
-      interaction = { mode: "pan", lastScreen: pos };
       return;
     }
 
@@ -1819,8 +2320,8 @@ const Lousa = (() => {
         y: world.y,
         width: 10,
         height: 10,
-        points: [{ x: 0, y: 0, p: pressaoIni }],
-        rawPoints: [{ x: world.x, y: world.y, p: pressaoIni }],
+        points: [{ x: 0, y: 0, p: pressaoIni, tiltX: e.tiltX || 0, tiltY: e.tiltY || 0 }],
+        rawPoints: [{ x: world.x, y: world.y, p: pressaoIni, tiltX: e.tiltX || 0, tiltY: e.tiltY || 0 }],
         rotation: 0,
         zIndex: state.nodes.length + 1,
         styles: {
@@ -1890,7 +2391,7 @@ const Lousa = (() => {
     }
 
     // Ferramenta Seleção (V)
-    const sel = obterSelecionados();
+    let sel = obterSelecionados();
     if (sel.length === 1) {
       const alca = obterAlcaEm(pos.x, pos.y, sel[0]);
       if (alca) {
@@ -1904,31 +2405,106 @@ const Lousa = (() => {
         };
         return;
       }
+    } else if (sel.length > 1) {
+      const alcaGrp = obterAlcaGrupoEm(pos.x, pos.y, sel);
+      if (alcaGrp) {
+        const moviveisGrp = sel.filter((n) => !n.locked);
+        const gb = calcularBoundsLista(moviveisGrp);
+        if (gb && moviveisGrp.length > 0) {
+          registrarHistorico();
+          interaction = {
+            mode: alcaGrp === "rotate" ? "rotateGroup" : "resizeGroup",
+            handle: alcaGrp,
+            origBounds: gb,
+            center: { x: gb.minX + gb.w / 2, y: gb.minY + gb.h / 2 },
+            startAngle: Math.atan2(world.y - (gb.minY + gb.h / 2), world.x - (gb.minX + gb.w / 2)),
+            startWorld: world,
+            origNodes: moviveisGrp.map((n) => cloneJson(n))
+          };
+          return;
+        }
+      }
     }
 
     const hit = encontrarNodeEm(world.x, world.y);
-    if (hit) {
-      if (!selectedIds.has(hit.id)) {
-        selecionarNode(hit, e.shiftKey);
+    const clicouDentroCaixaGrupo = !hit && sel.length > 1 && !e.shiftKey && pontoNaCaixaGrupo(world.x, world.y, sel);
+
+    if (hit || clicouDentroCaixaGrupo) {
+      let toggleNoUp = false;
+      if (hit) {
+        if (e.shiftKey) {
+          if (selectedIds.has(hit.id)) {
+            // Permite ou arrastar a seleção com Shift ou remover no clique curto
+            toggleNoUp = true;
+          } else {
+            selecionarNode(hit, true);
+            atualizarInspetor();
+          }
+        } else if (!selectedIds.has(hit.id)) {
+          selecionarNode(hit, false);
+          atualizarInspetor();
+        }
+      }
+
+      sel = obterSelecionados();
+      let moviveis = sel.filter((n) => !n.locked);
+
+      // Alt + Arrastar duplica os itens selecionados na hora (padrão Figma / Illustrator / Miro)
+      let altDuplicou = false;
+      if (e.altKey && moviveis.length > 0) {
+        registrarHistorico();
+        const novos = [];
+        const mapGrupos = new Map();
+        selectedIds.clear();
+        for (const n of moviveis) {
+          const c = cloneJson(n);
+          c.id = gerarId(c.type);
+          c.locked = false;
+          if (c.groupId) {
+            if (!mapGrupos.has(c.groupId)) mapGrupos.set(c.groupId, gerarId("grp"));
+            c.groupId = mapGrupos.get(c.groupId);
+          }
+          c.zIndex = state.nodes.length + novos.length + 1;
+          novos.push(c);
+          selectedIds.add(c.id);
+        }
+        state.nodes.push(...novos);
+        moviveis = novos;
+        altDuplicou = true;
+        toggleNoUp = false;
         atualizarInspetor();
       }
-      const moviveis = obterSelecionados().filter((n) => !n.locked);
+
       if (moviveis.length > 0) {
-        registrarHistorico();
+        if (!altDuplicou) registrarHistorico();
+        const gbDrag = calcularBoundsLista(moviveis);
         interaction = {
           mode: "drag",
           startWorld: world,
+          startScreen: pos,
+          moved: false,
+          altDuplicou,
+          toggleHitOnClick: toggleNoUp ? hit : null,
+          origBounds: gbDrag,
           origPositions: moviveis.map((n) => ({ id: n.id, x: n.x, y: n.y, x2: n.x2, y2: n.y2 }))
         };
+        if (canvas) canvas.style.cursor = "grabbing";
       }
       solicitarRender();
       return;
     }
 
-    // Clique no vazio -> seleção por área (Marquee)
+    // Clique no vazio -> seleção por área (Marquee) em tempo real
+    const baseSelection = e.shiftKey ? new Set(selectedIds) : new Set();
     if (!e.shiftKey) selectedIds.clear();
     atualizarInspetor();
-    interaction = { mode: "marquee", startScreen: pos, currScreen: pos, startWorld: world };
+    interaction = {
+      mode: "marquee",
+      startScreen: pos,
+      currScreen: pos,
+      startWorld: world,
+      baseSelection
+    };
     solicitarRender();
   }
 
@@ -1946,7 +2522,18 @@ const Lousa = (() => {
       hoverPenScreen = null;
     }
     if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, pos);
-    if (!interaction) return;
+    if (activeTool === "eraser" || interaction?.mode === "erase") {
+      hoverEraserScreen = { x: pos.x, y: pos.y };
+      solicitarRender();
+    } else if (hoverEraserScreen) {
+      hoverEraserScreen = null;
+    }
+    if (!interaction) {
+      if (!spacePressed && activeTool === "select") {
+        atualizarCursorSelecaoHover(pos.x, pos.y);
+      }
+      return;
+    }
 
     if (interaction.mode === "pinch" && activePointers.size === 2) {
       const pts = [...activePointers.values()];
@@ -1981,11 +2568,18 @@ const Lousa = (() => {
     }
 
     if (interaction.mode === "erase") {
-      const raio = 12 / Math.max(0.25, state.camera.zoom);
-      if (apagarNaPosicaoLousa(world.x, world.y, raio) && !interaction.recordedUndo) {
-        registrarHistorico();
-        interaction.recordedUndo = true;
+      const raio = obterRaioBorrachaMundo();
+      // Interpola entre a última posição e a atual para não deixar "buracos" em movimentos rápidos
+      const ultimo = interaction.lastWorld || world;
+      const dist = Math.hypot(world.x - ultimo.x, world.y - ultimo.y);
+      const passos = Math.max(1, Math.ceil(dist / Math.max(1, raio * 0.6)));
+      let apagou = false;
+      for (let i = 1; i <= passos; i++) {
+        const t = i / passos;
+        if (apagarComBorracha(ultimo.x + (world.x - ultimo.x) * t, ultimo.y + (world.y - ultimo.y) * t, raio)) apagou = true;
       }
+      interaction.lastWorld = world;
+      if (apagou) registrarHistoricoBorracha();
       return;
     }
 
@@ -2047,31 +2641,163 @@ const Lousa = (() => {
     }
 
     if (interaction.mode === "drag") {
-      const dx = world.x - interaction.startWorld.x;
-      const dy = world.y - interaction.startWorld.y;
+      let dx = world.x - interaction.startWorld.x;
+      let dy = world.y - interaction.startWorld.y;
+      if (!interaction.moved && Math.hypot(pos.x - (interaction.startScreen?.x ?? pos.x), pos.y - (interaction.startScreen?.y ?? pos.y)) > 3) {
+        interaction.moved = true;
+      }
+
+      // Shift durante o arraste restringe ao eixo dominante (horizontal ou vertical — padrão Figma/Photoshop)
+      if (e.shiftKey && interaction.moved) {
+        if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
+        else dx = 0;
+      }
+
       const { cw, ch } = obterDimensoesCelulaGrade();
-      for (const orig of interaction.origPositions) {
+      smartGuides = [];
+
+      if (interaction.origPositions.length > 1 && interaction.origBounds) {
+        // Move todos os itens selecionados como um bloco rígido preservando o espaçamento relativo exato!
+        const lockX = Boolean(e.shiftKey && interaction.moved && Math.abs(world.x - interaction.startWorld.x) < Math.abs(world.y - interaction.startWorld.y));
+        const lockY = Boolean(e.shiftKey && interaction.moved && !lockX);
+        let boxX = interaction.origBounds.minX + (lockX ? 0 : dx);
+        let boxY = interaction.origBounds.minY + (lockY ? 0 : dy);
+        const snappedBox = calcularGuiasMagneticasBounds(interaction.origBounds, boxX, boxY);
+        if (!lockX) boxX = snappedBox.x;
+        if (!lockY) boxY = snappedBox.y;
+        if (lockX) smartGuides = smartGuides.filter((g) => g.type !== "v");
+        if (lockY) smartGuides = smartGuides.filter((g) => g.type !== "h");
+        if (state.grid.snap && smartGuides.length === 0) {
+          if (!lockX) boxX = snapValor(boxX, cw);
+          if (!lockY) boxY = snapValor(boxY, ch);
+        }
+        const finalDx = lockX ? 0 : boxX - interaction.origBounds.minX;
+        const finalDy = lockY ? 0 : boxY - interaction.origBounds.minY;
+
+        for (const orig of interaction.origPositions) {
+          const n = state.nodes.find((item) => item.id === orig.id);
+          if (!n) continue;
+          const nx = orig.x + finalDx;
+          const ny = orig.y + finalDy;
+          const changed = nx !== n.x || ny !== n.y;
+          n.x = nx;
+          n.y = ny;
+          if (orig.x2 !== undefined) {
+            n.x2 = orig.x2 + finalDx;
+            n.y2 = orig.y2 + finalDy;
+          }
+          if (changed) atualizarAncorasConectadas(n.id);
+        }
+      } else {
+        for (const orig of interaction.origPositions) {
+          const n = state.nodes.find((item) => item.id === orig.id);
+          if (!n) continue;
+          let nx = orig.x + dx;
+          let ny = orig.y + dy;
+          if (n.type !== "line" && n.type !== "arrow") {
+            const snapped = calcularGuiasMagneticas(n, nx, ny);
+            if (!e.shiftKey || dy === 0) nx = snapped.x;
+            if (!e.shiftKey || dx === 0) ny = snapped.y;
+          }
+          if (state.grid.snap && smartGuides.length === 0) {
+            if (!e.shiftKey || dy === 0) nx = snapValor(nx, cw);
+            if (!e.shiftKey || dx === 0) ny = snapValor(ny, ch);
+          }
+          const deltaX = nx - n.x;
+          const deltaY = ny - n.y;
+          n.x = nx;
+          n.y = ny;
+          if (orig.x2 !== undefined) {
+            n.x2 = orig.x2 + (nx - orig.x);
+            n.y2 = orig.y2 + (ny - orig.y);
+          }
+          if (deltaX !== 0 || deltaY !== 0) atualizarAncorasConectadas(n.id);
+        }
+      }
+      solicitarRender();
+      return;
+    }
+
+    if (interaction.mode === "rotateGroup") {
+      const cx = interaction.center.x;
+      const cy = interaction.center.y;
+      let deltaAng = Math.atan2(world.y - cy, world.x - cx) - interaction.startAngle;
+      if (e.shiftKey) {
+        const snapRad = Math.PI / 12; // 15° com Shift
+        deltaAng = Math.round(deltaAng / snapRad) * snapRad;
+      }
+      const cos = Math.cos(deltaAng);
+      const sin = Math.sin(deltaAng);
+      for (const orig of interaction.origNodes) {
         const n = state.nodes.find((item) => item.id === orig.id);
         if (!n) continue;
-        let nx = orig.x + dx;
-        let ny = orig.y + dy;
-        if (interaction.origPositions.length === 1 && n.type !== "line" && n.type !== "arrow") {
-          const snapped = calcularGuiasMagneticas(n, nx, ny);
-          nx = snapped.x; ny = snapped.y;
+        if (n.type === "line" || n.type === "arrow") {
+          const dx1 = orig.x - cx, dy1 = orig.y - cy;
+          const dx2 = orig.x2 - cx, dy2 = orig.y2 - cy;
+          n.x = cx + dx1 * cos - dy1 * sin;
+          n.y = cy + dx1 * sin + dy1 * cos;
+          n.x2 = cx + dx2 * cos - dy2 * sin;
+          n.y2 = cy + dx2 * sin + dy2 * cos;
+        } else {
+          const ow = orig.width || 40;
+          const oh = orig.height || 40;
+          const ocx = orig.x + ow / 2;
+          const ocy = orig.y + oh / 2;
+          const rx = ocx - cx;
+          const ry = ocy - cy;
+          const ncx = cx + rx * cos - ry * sin;
+          const ncy = cy + rx * sin + ry * cos;
+          n.x = ncx - ow / 2;
+          n.y = ncy - oh / 2;
+          n.rotation = (orig.rotation || 0) + deltaAng;
+          atualizarAncorasConectadas(n.id);
         }
-        if (state.grid.snap && smartGuides.length === 0) {
-          nx = snapValor(nx, cw);
-          ny = snapValor(ny, ch);
+      }
+      solicitarRender();
+      return;
+    }
+
+    if (interaction.mode === "resizeGroup") {
+      const gb = interaction.origBounds;
+      const handle = interaction.handle;
+      const anchorX = handle.includes("w") ? gb.maxX : gb.minX;
+      const anchorY = handle.includes("n") ? gb.maxY : gb.minY;
+      const rawW = handle.includes("w") ? anchorX - world.x : world.x - anchorX;
+      const rawH = handle.includes("n") ? anchorY - world.y : world.y - anchorY;
+      let sx = Math.max(24, rawW) / Math.max(1, gb.w);
+      let sy = Math.max(24, rawH) / Math.max(1, gb.h);
+      // Proporcional por padrão (estilo Miro / FigJam); Shift permite escala livre X/Y
+      if (!e.shiftKey) {
+        const uni = Math.max(sx, sy);
+        sx = uni;
+        sy = uni;
+      }
+      for (const orig of interaction.origNodes) {
+        const n = state.nodes.find((item) => item.id === orig.id);
+        if (!n) continue;
+        if (n.type === "line" || n.type === "arrow") {
+          n.x = anchorX + (orig.x - anchorX) * sx;
+          n.y = anchorY + (orig.y - anchorY) * sy;
+          n.x2 = anchorX + (orig.x2 - anchorX) * sx;
+          n.y2 = anchorY + (orig.y2 - anchorY) * sy;
+        } else {
+          const ow = orig.width || 40;
+          const oh = orig.height || 40;
+          const nx = anchorX + (orig.x - anchorX) * sx;
+          const ny = anchorY + (orig.y - anchorY) * sy;
+          const nw = Math.max(10, ow * sx);
+          const nh = Math.max(10, oh * sy);
+          n.x = handle.includes("w") ? anchorX + (orig.x + ow - anchorX) * sx - nw : nx;
+          n.y = handle.includes("n") ? anchorY + (orig.y + oh - anchorY) * sy - nh : ny;
+          n.width = nw;
+          n.height = nh;
+          if (n.type === "pen" && Array.isArray(orig.points)) {
+            const pScaleX = nw / Math.max(1, ow);
+            const pScaleY = nh / Math.max(1, oh);
+            n.points = orig.points.map((pt) => ({ x: pt.x * pScaleX, y: pt.y * pScaleY, p: pt.p }));
+          }
+          atualizarAncorasConectadas(n.id);
         }
-        const deltaX = nx - n.x;
-        const deltaY = ny - n.y;
-        n.x = nx;
-        n.y = ny;
-        if (orig.x2 !== undefined) {
-          n.x2 = orig.x2 + dx;
-          n.y2 = orig.y2 + dy;
-        }
-        if (deltaX !== 0 || deltaY !== 0) atualizarAncorasConectadas(n.id);
       }
       solicitarRender();
       return;
@@ -2130,19 +2856,84 @@ const Lousa = (() => {
       return;
     }
 
-    if (interaction.mode === "marquee" || interaction.mode === "marqueeMatrix") {
+    if (interaction.mode === "marquee") {
+      interaction.currScreen = pos;
+      const p1 = screenToWorld(interaction.startScreen.x, interaction.startScreen.y);
+      const p2 = screenToWorld(interaction.currScreen.x, interaction.currScreen.y);
+      const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x);
+      const minY = Math.min(p1.y, p2.y), maxY = Math.max(p1.y, p2.y);
+      selectedIds = new Set(interaction.baseSelection || []);
+      if (maxX - minX > 3 || maxY - minY > 3) {
+        const gruposAdicionados = new Set();
+        for (const n of state.nodes) {
+          const b = obterBoundsNode(n);
+          if (b.x <= maxX && b.x + b.w >= minX && b.y <= maxY && b.y + b.h >= minY) {
+            selectedIds.add(n.id);
+            if (n.groupId) gruposAdicionados.add(n.groupId);
+          }
+        }
+        if (gruposAdicionados.size > 0) {
+          for (const n of state.nodes) {
+            if (n.groupId && gruposAdicionados.has(n.groupId)) selectedIds.add(n.id);
+          }
+        }
+      }
+      solicitarRender();
+      return;
+    }
+
+    if (interaction.mode === "marqueeMatrix") {
       interaction.currScreen = pos;
       solicitarRender();
+    }
+  }
+
+  function atualizarCursorSelecaoHover(sx, sy) {
+    if (!canvas) return;
+    const sel = obterSelecionados();
+    let alca = null;
+    if (sel.length === 1) alca = obterAlcaEm(sx, sy, sel[0]);
+    else if (sel.length > 1) alca = obterAlcaGrupoEm(sx, sy, sel);
+
+    if (alca === "rotate") {
+      canvas.style.cursor = "crosshair";
+      return;
+    }
+    if (alca === "nw" || alca === "se") {
+      canvas.style.cursor = "nwse-resize";
+      return;
+    }
+    if (alca === "ne" || alca === "sw") {
+      canvas.style.cursor = "nesw-resize";
+      return;
+    }
+    if (alca === "p1" || alca === "p2") {
+      canvas.style.cursor = "pointer";
+      return;
+    }
+    const world = screenToWorld(sx, sy);
+    const hit = encontrarNodeEm(world.x, world.y);
+    if (hit || (sel.length > 1 && pontoNaCaixaGrupo(world.x, world.y, sel))) {
+      canvas.style.cursor = "move";
+    } else {
+      canvas.style.cursor = "default";
     }
   }
 
   function onPointerUp(e) {
     activePointers.delete(e.pointerId);
     try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
-    if (!interaction) return;
+    if (!interaction) {
+      if (!spacePressed && activeTool === "select") {
+        atualizarCursorSelecaoHover(pos.x, pos.y);
+      }
+      return;
+    }
 
     if (interaction.mode === "erase") {
       if (interaction.recordedUndo) agendarSalvamento();
+      if (activeTool !== "eraser") hoverEraserScreen = null;
+      solicitarRender();
     } else if (interaction.mode === "drawPen" && interaction.node) {
       delete interaction.node.rawPoints;
       agendarSalvamento();
@@ -2151,11 +2942,19 @@ const Lousa = (() => {
       const p2 = screenToWorld(interaction.currScreen.x, interaction.currScreen.y);
       const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x);
       const minY = Math.min(p1.y, p2.y), maxY = Math.max(p1.y, p2.y);
-      if (maxX - minX > 6 && maxY - minY > 6) {
+      selectedIds = new Set(interaction.baseSelection || []);
+      if (maxX - minX > 4 || maxY - minY > 4) {
+        const gruposAdicionados = new Set();
         for (const n of state.nodes) {
           const b = obterBoundsNode(n);
-          if (b.x < maxX && b.x + b.w > minX && b.y < maxY && b.y + b.h > minY) {
+          if (b.x <= maxX && b.x + b.w >= minX && b.y <= maxY && b.y + b.h >= minY) {
             selectedIds.add(n.id);
+            if (n.groupId) gruposAdicionados.add(n.groupId);
+          }
+        }
+        if (gruposAdicionados.size > 0) {
+          for (const n of state.nodes) {
+            if (n.groupId && gruposAdicionados.has(n.groupId)) selectedIds.add(n.id);
           }
         }
       }
@@ -2172,7 +2971,28 @@ const Lousa = (() => {
       } else {
         inserirMatrizJacquard(20, 20, p1.x, p1.y);
       }
-    } else if (interaction.mode === "drag" || interaction.mode === "resize" || interaction.mode === "rotate" || interaction.mode === "paintMatrix") {
+    } else if (interaction.mode === "drag") {
+      if (!interaction.moved) {
+        // Se foi apenas um clique sem arrastar, remove o snapshot vazio do undo
+        if (!interaction.altDuplicou && undoStack.length > 0) {
+          undoStack.pop();
+          atualizarBotoesHistorico();
+        }
+        if (interaction.toggleHitOnClick) {
+          selecionarNode(interaction.toggleHitOnClick, true);
+          atualizarInspetor();
+        }
+      } else {
+        agendarSalvamento();
+      }
+      if (canvas && !spacePressed) canvas.style.cursor = "default";
+    } else if (
+      interaction.mode === "resize" ||
+      interaction.mode === "rotate" ||
+      interaction.mode === "resizeGroup" ||
+      interaction.mode === "rotateGroup" ||
+      interaction.mode === "paintMatrix"
+    ) {
       agendarSalvamento();
     }
 
@@ -2218,7 +3038,15 @@ const Lousa = (() => {
     symH: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 2"/><polyline points="7 8 3 12 7 16"/><polyline points="17 8 21 12 17 16"/></svg>`,
     symV: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 2"/><polyline points="8 7 12 3 16 7"/><polyline points="8 17 12 21 16 17"/></svg>`,
     sticky: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg>`,
-    ext: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`
+    ext: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>`,
+    alignL: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="3" x2="4" y2="21"/><rect x="8" y="6" width="12" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/></svg>`,
+    alignCH: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><rect x="5" y="6" width="14" height="4" rx="1"/><rect x="7" y="14" width="10" height="4" rx="1"/></svg>`,
+    alignR: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="20" y1="3" x2="20" y2="21"/><rect x="4" y="6" width="12" height="4" rx="1"/><rect x="8" y="14" width="8" height="4" rx="1"/></svg>`,
+    alignT: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="4" x2="21" y2="4"/><rect x="6" y="8" width="4" height="12" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/></svg>`,
+    alignCV: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"/><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="7" width="4" height="10" rx="1"/></svg>`,
+    alignB: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="20" x2="21" y2="20"/><rect x="6" y="4" width="4" height="12" rx="1"/><rect x="14" y="8" width="4" height="8" rx="1"/></svg>`,
+    distH: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="3" x2="4" y2="21"/><line x1="20" y1="3" x2="20" y2="21"/><rect x="9" y="7" width="6" height="10" rx="1"/></svg>`,
+    distV: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="4" x2="21" y2="4"/><line x1="3" y1="20" x2="21" y2="20"/><rect x="7" y="9" width="10" height="6" rx="1"/></svg>`
   };
 
   function atualizarInspetor() {
@@ -2246,10 +3074,33 @@ const Lousa = (() => {
             ${sel.length > 1 ? `<button type="button" class="lousa-pill-btn" data-act="group">${SVG_ICONS.group} Agrupar</button>` : ""}
             ${sel.some((n) => n.groupId) ? `<button type="button" class="lousa-pill-btn" data-act="ungroup">Desagrupar</button>` : ""}
             <button type="button" class="lousa-pill-btn ${sel.every((n) => n.locked) ? "ativo" : ""}" data-act="lock">${SVG_ICONS.lock} ${sel.every((n) => n.locked) ? "Destravar" : "Travar"}</button>
-            <button type="button" class="lousa-pill-btn" data-act="dup" title="Duplicar (Ctrl+D)">${SVG_ICONS.dup} Duplicar</button>
+            <button type="button" class="lousa-pill-btn" data-act="dup" title="Duplicar (Ctrl+D ou Alt+Arrastar)">${SVG_ICONS.dup} Duplicar</button>
             <button type="button" class="lousa-pill-btn perigo" data-act="del" title="Excluir (Del)">${SVG_ICONS.trash}</button>
           </div>
         </div>
+        ${
+          sel.length > 1
+            ? `
+        <div class="lousa-prop-grupo">
+          <span class="lousa-prop-titulo">Alinhar &amp; Distribuir (${sel.length})</span>
+          <div class="lousa-prop-linha">
+            <button type="button" class="lousa-pill-btn" data-align="left" title="Alinhar à esquerda">${SVG_ICONS.alignL}</button>
+            <button type="button" class="lousa-pill-btn" data-align="center-h" title="Centralizar na horizontal">${SVG_ICONS.alignCH}</button>
+            <button type="button" class="lousa-pill-btn" data-align="right" title="Alinhar à direita">${SVG_ICONS.alignR}</button>
+            <button type="button" class="lousa-pill-btn" data-align="top" title="Alinhar ao topo">${SVG_ICONS.alignT}</button>
+            <button type="button" class="lousa-pill-btn" data-align="center-v" title="Centralizar na vertical">${SVG_ICONS.alignCV}</button>
+            <button type="button" class="lousa-pill-btn" data-align="bottom" title="Alinhar à base">${SVG_ICONS.alignB}</button>
+          </div>
+          <div class="lousa-prop-linha">
+            <button type="button" class="lousa-pill-btn" data-align="dist-h" title="Distribuir espaçamento horizontalmente (mín. 3 itens)">${SVG_ICONS.distH} Dist. H</button>
+            <button type="button" class="lousa-pill-btn" data-align="dist-v" title="Distribuir espaçamento verticalmente (mín. 3 itens)">${SVG_ICONS.distV} Dist. V</button>
+          </div>
+          <div class="lousa-prop-linha" style="font-size:11px;opacity:.75;">
+            Dica: <b>Alt+Arrastar</b> duplica • <b>Shift+Arrastar</b> trava eixo • Alças do grupo redimensionam/giram juntos.
+          </div>
+        </div>`
+            : ""
+        }
       `;
 
       if (sel.length === 1 && sel[0].type === "image") {
@@ -2394,6 +3245,27 @@ const Lousa = (() => {
           <button type="button" class="lousa-pill-btn" data-lousa-goto="receitas">${SVG_ICONS.ext} Abrir Receitas</button>
         </div>
       `;
+    } else if (activeTool === "eraser") {
+      if (sel.length === 0) titulo.textContent = "Borracha";
+      html += `
+        <div class="lousa-prop-grupo">
+          <span class="lousa-prop-titulo">Modo da Borracha</span>
+          <div class="lousa-prop-linha">
+            <button type="button" class="lousa-pill-btn ${toolOpts.eraserMode === "partial" ? "ativo" : ""}" data-eraser-mode="partial" title="Apaga apenas o trecho tocado do traço">${SVG_ICONS.eraser} Parcial</button>
+            <button type="button" class="lousa-pill-btn ${toolOpts.eraserMode === "stroke" ? "ativo" : ""}" data-eraser-mode="stroke" title="Apaga o traço inteiro ao tocá-lo">${SVG_ICONS.pen} Traço</button>
+            <button type="button" class="lousa-pill-btn ${toolOpts.eraserMode === "object" ? "ativo" : ""}" data-eraser-mode="object" title="Apaga qualquer elemento destravado (formas, notas, imagens, símbolos...)">${SVG_ICONS.trash} Objeto</button>
+          </div>
+          <div class="lousa-prop-linha">
+            <label style="width:100%;">Tamanho: <b id="lousa-opt-eraser-size-lbl">${toolOpts.eraserSize}px</b>
+              <input type="range" id="lousa-opt-eraser-size" min="4" max="120" step="2" value="${toolOpts.eraserSize}" style="width:100%;margin-top:3px;">
+            </label>
+          </div>
+          <div class="lousa-prop-linha" style="font-size:11px;opacity:0.78;line-height:1.45;">
+            ${toolOpts.eraserMode === "partial" ? "Apaga só a parte do pincel que você passar por cima e limpa células do Jacquard." : toolOpts.eraserMode === "stroke" ? "Remove o traço de pincel inteiro ao tocá-lo e limpa células do Jacquard." : "Remove qualquer elemento tocado. Itens travados ficam protegidos."}
+            <br>Atalhos: <b>E</b> borracha, <b>[</b> e <b>]</b> tamanho, <b>Ctrl+Z</b> desfaz.
+          </div>
+        </div>
+      `;
     } else if (activeTool === "palette") {
       if (sel.length === 0) titulo.textContent = "Paleta & Fios";
       const resumo = calcularResumoCores();
@@ -2524,12 +3396,29 @@ const Lousa = (() => {
       });
     });
 
+    corpo.querySelectorAll("[data-align]").forEach((btn) => {
+      btn.addEventListener("click", () => alinharSelecionados(btn.dataset.align));
+    });
+
     corpo.querySelector("#lousa-opt-pen-cor")?.addEventListener("input", (e) => { toolOpts.penColor = e.target.value; });
     corpo.querySelector("#lousa-opt-pen-w")?.addEventListener("change", (e) => { toolOpts.penWidth = clamp(Number(e.target.value), 1, 40); });
     corpo.querySelector("#lousa-opt-pen-normal")?.addEventListener("click", () => { toolOpts.penHighlighter = false; atualizarInspetor(); });
     corpo.querySelector("#lousa-opt-pen-mark")?.addEventListener("click", () => { toolOpts.penHighlighter = true; atualizarInspetor(); });
     corpo.querySelector("#lousa-opt-pen-pressure")?.addEventListener("change", (e) => { toolOpts.penPressure = Boolean(e.target.checked); });
     corpo.querySelector("#lousa-opt-pen-right")?.addEventListener("change", (e) => { toolOpts.penRightAction = e.target.value; });
+    corpo.querySelectorAll("[data-eraser-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toolOpts.eraserMode = btn.dataset.eraserMode;
+        atualizarInspetor();
+        solicitarRender();
+      });
+    });
+    corpo.querySelector("#lousa-opt-eraser-size")?.addEventListener("input", (e) => {
+      toolOpts.eraserSize = clamp(Number(e.target.value) || 20, 4, 120);
+      const lbl = corpo.querySelector("#lousa-opt-eraser-size-lbl");
+      if (lbl) lbl.textContent = `${toolOpts.eraserSize}px`;
+      solicitarRender();
+    });
 
     corpo.querySelectorAll("[data-shape]").forEach((b) => {
       b.addEventListener("click", () => { toolOpts.shapeType = b.dataset.shape; atualizarInspetor(); });
@@ -2831,6 +3720,11 @@ const Lousa = (() => {
     document.querySelectorAll(".lousa-dock-btn").forEach((b) => {
       b.classList.toggle("ativo", b.dataset.lousaTool === tool);
     });
+    if (canvas) canvas.classList.toggle("modo-borracha", tool === "eraser");
+    if (tool !== "eraser" && hoverEraserScreen) {
+      hoverEraserScreen = null;
+      solicitarRender();
+    }
     if (tool === "image") {
       document.getElementById("lousa-input-imagem")?.click();
     }
@@ -2870,8 +3764,9 @@ const Lousa = (() => {
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("pointerleave", () => {
-      if (hoverPenScreen) {
+      if (hoverPenScreen || hoverEraserScreen) {
         hoverPenScreen = null;
+        if (interaction?.mode !== "erase") hoverEraserScreen = null;
         solicitarRender();
       }
     });
@@ -3015,13 +3910,20 @@ const Lousa = (() => {
       document.getElementById("lousa-input-json")?.click();
     });
     document.getElementById("lousa-btn-limpar")?.addEventListener("click", () => {
-      if (confirm("Limpar todos os elementos desta lousa?")) {
-        registrarHistorico();
-        state.nodes = [];
-        selectedIds.clear();
-        atualizarInspetor();
-        solicitarRender();
-      }
+      document.getElementById("lousa-menu-export")?.setAttribute("hidden", "");
+      abrirModalLimparLousa();
+    });
+    document.getElementById("lousa-btn-limpar-tudo")?.addEventListener("click", () => {
+      abrirModalLimparLousa();
+    });
+    document.getElementById("lousa-modal-limpar-cancelar")?.addEventListener("click", () => {
+      const dlg = document.getElementById("lousa-modal-limpar");
+      if (dlg?.open) dlg.close();
+    });
+    document.getElementById("lousa-modal-limpar-confirmar")?.addEventListener("click", () => {
+      const dlg = document.getElementById("lousa-modal-limpar");
+      if (dlg?.open) dlg.close();
+      executarLimpezaTotalLousa();
     });
 
     // Uploads
@@ -3134,7 +4036,18 @@ const Lousa = (() => {
       }
 
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === "z") {
+      if (e.key === "Escape") {
+        if (selectedIds.size > 0) {
+          selectedIds.clear();
+          atualizarInspetor();
+          solicitarRender();
+        }
+        return;
+      }
+      if (mod && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        selecionarTodos();
+      } else if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) refazer();
         else desfazer();
@@ -3155,29 +4068,52 @@ const Lousa = (() => {
         clipboardNodes = cloneJson(obterSelecionados());
       } else if (mod && e.key.toLowerCase() === "v" && clipboardNodes.length > 0) {
         registrarHistorico();
+        const mapGrupos = new Map();
         selectedIds.clear();
         for (const orig of clipboardNodes) {
           const c = cloneJson(orig);
           c.id = gerarId(c.type);
           c.x += 28; c.y += 28;
           if (c.x2 !== undefined) { c.x2 += 28; c.y2 += 28; }
+          if (c.groupId) {
+            if (!mapGrupos.has(c.groupId)) mapGrupos.set(c.groupId, gerarId("grp"));
+            c.groupId = mapGrupos.get(c.groupId);
+          }
           state.nodes.push(c);
           selectedIds.add(c.id);
         }
+        atualizarInspetor();
         solicitarRender();
       } else if (e.key === "Delete" || e.key === "Backspace") {
         excluirSelecionados();
+      } else if (!mod && selectedIds.size > 0 && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        moverSelecionadosPorDelta(dx, dy);
       } else if (!mod) {
         const k = e.key.toLowerCase();
         if (k === "v") definirFerramenta("select");
         else if (k === "h") definirFerramenta("pan");
         else if (k === "p" || k === "b") definirFerramenta("pen");
+        else if (k === "e") definirFerramenta("eraser");
         else if (k === "s") definirFerramenta("shape");
         else if (k === "c") definirFerramenta("crochet");
         else if (k === "g") definirFerramenta("matrix");
         else if (k === "t") definirFerramenta("text");
         else if (k === "i") definirFerramenta("image");
-        else if (e.key === "[") {
+        else if (e.key === "[" && activeTool === "eraser") {
+          toolOpts.eraserSize = clamp(toolOpts.eraserSize - 4, 4, 120);
+          atualizarInspetor();
+          solicitarRender();
+          mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
+        } else if (e.key === "]" && activeTool === "eraser") {
+          toolOpts.eraserSize = clamp(toolOpts.eraserSize + 4, 4, 120);
+          atualizarInspetor();
+          solicitarRender();
+          mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
+        } else if (e.key === "[") {
           toolOpts.penWidth = clamp(toolOpts.penWidth - 1, 1, 40);
           atualizarInspetor();
           solicitarRender();

@@ -9270,23 +9270,31 @@ const AranhasAtelie = (() => {
       }
     }, { passive: true });
 
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        cancelarAgendamento();
-        cancelarAgendamentoTeia();
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-      } else {
-        ultimoFrameTs = 0;
-        if (ativas.length > 0 || presasAtivas.length > 0) {
-          iniciarLoop();
-        }
-        agendarProxima(false);
-        agendarProximaTeia(true);
+    const pausarCicloRender = () => {
+      cancelarAgendamento();
+      cancelarAgendamentoTeia();
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
       }
+    };
+
+    const retomarCicloRender = () => {
+      ultimoFrameTs = 0;
+      if (ativas.length > 0 || presasAtivas.length > 0) {
+        iniciarLoop();
+      }
+      agendarProxima(false);
+      agendarProximaTeia(true);
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) pausarCicloRender();
+      else retomarCicloRender();
     });
+    window.addEventListener("pt:app-pause", pausarCicloRender);
+    window.addEventListener("pagehide", pausarCicloRender);
+    window.addEventListener("pt:app-resume", retomarCicloRender);
 
     window.addEventListener("ponto-trama:configuracoes-atualizadas", () => {
       aplicarConfiguracao();

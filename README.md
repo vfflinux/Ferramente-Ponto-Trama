@@ -10,8 +10,8 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.4`) | `988 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `451 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.4`) | `1004 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `462 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
 | **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
 
@@ -46,7 +46,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Abertura Animada + Botões `Retirar` e `Guardar Pasta`:**
   - Ao abrir uma pasta, as **7 fichas** (*Contadores*, *Receita & Notas*, *Fios & Agulha*, *Etapas*, *Amostra*, *Tempo & Preço* e *Gráfico Visual*) deslizam para formar o dossiê completo.
   - **`Retirar`** distribui todas as informações do projeto para cada ferramenta aberta (e para as demais sob demanda) e exibe a barra global **"📂 Na bancada"** no topo — qualquer alteração feita em qualquer aba é salva automaticamente na pasta ativa.
-  - **`Guardar Pasta`** (na barra global, no Workspace ou no menu da pasta) força o salvamento imediato de todas as edições pendentes nas ferramentas de volta para o projeto, libera a agulha marcada como *Em uso* e limpa todas as ferramentas para a bancada livre.
+  - **`Guardar Pasta`** (na barra global, no Workspace ou no menu da pasta) consolida um **snapshot atômico** de todas as ferramentas (contadores, Lousa, Editor Gráfico, precificação, receita, amostra e UUIDs dos fios), grava no banco, libera a agulha marcada como *Em uso*, limpa as ferramentas para a bancada livre e despacha o evento `WORKSPACE_RESET`.
 - **Workspace do Projeto (2 Colunas no Desktop / 3 Abas fixas no Mobile):**
   - **Execução:** múltiplos contadores integrados (`+1` / `-1`, atalhos `Espaço`, `↑`, `↓`, vibração e alarme sonoro ao atingir a meta), cronômetro de trabalho (**Play / Pause** + envio direto das horas para a Precificação), leitor/editor de receitas e botão **`📄 Ficha PDF`** no topo.
   - **Metadados:** checklist de etapas com progresso automático ou manual (`0–100%`), celebração discreta (*confetes* + badge **`🎉 Peça Finalizada!`**), ficha técnica vinculada aos inventários de fios/agulhas e galeria de progresso com lightbox.
@@ -73,11 +73,12 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 ### 6. Inventário de Fios — Prateleira de Cores / Pantone & Planejador de Manta *(inicia vazio)*
 - **Visualização em Amostras de Cor (Swatches Pantone & Cinta de Meada):** cards com faixa ampla da cor real (`cor_hex`, inferida pelo nome ou extraída da foto), acabamento estilo **cinta de meada (*yarn band*)**, alternador **`🎨 Prateleira`** / **`▦ Compacto`** e indicador visual de saldo (*Cheio*, *Médio*, *Acabando*, *Zerado*).
+- **Upsert Estrito por UUID & Sincronização Reativa (`sync-reativo.js`):** cada fio possui `uuid TEXT UNIQUE` imutável e `lamport_ts` no SQLite/IndexedDB (evitando clonagem em edições), com propagação de deltas via SSE/BroadcastChannel, `PNCounter` (CRDT) para contadores de carreiras e resolução `LWW` (Lamport) para escalares de estoque sem reload visual.
 - **Simulador de Combinação de Cores (2 a 5 fios):** teste harmonias ao vivo em **Listras**, **Granny Square (SVG concêntrico)** ou **Colunas Pantone**, com sugestão **`✨ Harmonia`**, aviso de TEX e exportação em **PNG**.
 - **Gerador de Listras & Planejador de Manta (`🧣 Manta & Listras`):** escolha 2 a 6 fios, nº de carreiras e estilo (**Listras Harmônicas**, **Degradê**, **Padrão Escocês** ou **Manta da Temperatura** em `°C`), visualize em Canvas, confira o consumo estimado em gramas/novelos e envie a sequência de carreiras direto para **Receitas**.
 
 ### 7. Agulhas e Acessórios *(inicia vazio)*
-- Organização em **3 zonas** (*Todas*, *Agulhas*, *Ferramentas* e *Aviamentos* + subfiltros *Crochê*, *Tricô Reto*, *Tricô Circular*, *Tapeçaria*), calculadora de custo unitário a partir do pacote e toggle **`Em Uso / Livre`** sincronizado com o projeto ativo.
+- Organização em **3 zonas** (*Todas*, *Agulhas*, *Ferramentas* e *Aviamentos* + subfiltros *Crochê*, *Tricô Reto*, *Tricô Circular*, *Tapeçaria*), calculadora de custo unitário a partir do pacote, toggle **`Em Uso / Livre`** sincronizado com o projeto ativo e **auto-naming sanitizado** para agulhas quando o nome é omitido (ex.: `Agulha Crochê Alumínio 3.5mm`).
 
 ### 8. Calculadora de Amostra + Esfera & Círculo Perfeito + Aumentos/Dim.
 - Modos *Por Medida Desejada* e *Adaptar Receita*, conversão **`cm ↔ pol`**, visualização proporcional da trama, fita métrica elástica, **Modo Avançado (`⚡ On/Off`)** e salvamento no Banco de Amostras.
@@ -95,13 +96,14 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Área de trabalho visual infinita em Canvas 2D:** reúna referências, imagens, notas adesivas, formas, setas e paletas de fios em uma mesma lousa, com zoom, navegação e mini-mapa.
 - **Ferramentas de criação:** pincel e marca-texto, formas, símbolos gráficos de crochê, matriz para Jacquard/tapeçaria, texto e notas, importação de imagens e paleta integrada ao inventário.
 - **Grade e desenho técnico:** grade pontilhada, quadriculada ou sem grade; modo proporcional baseado no gauge da amostra; encaixe magnético, guias horizontal/vertical e desfazer/refazer.
-- **Salvamento e integração:** salvamento automático na lousa avulsa ou no projeto ativo, com atalhos para Projetos, Inventário de Fios e Editor de Gráficos. No navegador e no Ubuntu, exporte em **PNG**, PNG transparente, **JPG**, **SVG**, **PDF** ou projeto **JSON**; também é possível importar projetos JSON.
+- **Salvamento, Limpeza e Mesa Digitalizadora:** salvamento automático na lousa avulsa ou no projeto ativo, botão **"Limpar Tudo"** no cabeçalho com modal de confirmação síncrono (`ctx.clearRect()` + reset de vetores e histórico sem desmontar o DOM), motor unificado em **Pointer Events** com suporte a pressão (`pressure`), inclinação (`tiltX`/`tiltY`) e botões da caneta (`buttons === 2` para borracha transitória e `buttons === 4` para pan). No navegador e no Ubuntu, exporte em **PNG**, PNG transparente, **JPG**, **SVG**, **PDF** ou projeto **JSON**; também é possível importar projetos JSON.
 
 ### 12. Tabelas de Conversão e Medidas (`frontend/data/tabelas-conversao.json`)
 - **3 Abas com Indicador Deslizante:** *Agulhas* (`mm`, `US`, `UK`, `Letra`), *Espessura de Fios* (`CYC 0–7`, `TEX`, exemplos brasileiros) e *Medidas Padrão* (8 subcategorias de peças com dicas técnicas), conversor rápido com badge de estoque e toggle global `cm ↔ pol`.
 
 ### 13. Configurações, 8 Temas e Ecossistema Biomecânico de Aranhas (`<canvas>` 2D IK)
 - **8 temas visuais harmonizados** com contraste WCAG AA/AAA: **Azul Marinho Clássico**, **Noite Profunda**, **Ateliê Claro**, **Linho & Terracota**, **Sálvia & Algodão**, **Ameixa & Veludo**, **Mel & Cacau** e **Floresta & Âmbar**.
+- **Atalhos Remapeáveis (`frontend/src/modules/settings/shortcuts/shortcuts.js`):** submódulo `AtalhosConfig` para remapeamento global e contextual de teclas com detecção de conflitos, persistência JSON local e reset de fábrica.
 - **Ecossistema Vivo de Aranhas do Ateliê (`frontend/src/core/aranhas-atelie.js`):**
   - **Motor Biomecânico Híbrido `<canvas>` 2D HiDPI + Cinemática Inversa (IK) de 2 Juntas:** cada uma das 8 patas realiza *foot-planting* tetrapodal real no pixel exato da tela (fêmur + tíbia/tarso articulados), com **sombra de contato física 3D** que desloca e encolhe conforme a altura real `z`, micro-física de inércia (*follow-through* elástico no abdômen), *head-tracking* em micro-trancos (*saccades*) na Papa-Moscas e oclusão de fresta nas bordas dos cards.
   - **7 Espécies & 5 Presas com Locomoção Biológica Real:** *Ñanduobyeté*, *Papa-Moscas*, *Tecelã-de-Renda*, *Aranha-Caranguejo*, *Filhote Tecelão*, *Aranha Tecelã de Canto* e a lendária *Tarântula Golias (146 px)*; moscas com *saccades* de voo e caminhada após o pouso, mosquitos com voo senoidal duplo e *hovering*, baratas com rajadas curvas, lagartinhos com corrida *stop-and-go* e lagartas com ondas peristálticas.
@@ -148,11 +150,11 @@ Ponto&Trama/
 │   ├── instalador-gui.py                    # Instalador gráfico GTK para Ubuntu
 │   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.0.0_all.deb e lançadores .desktop
 ├── dist/
-│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 442 KB)
+│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 462 KB)
 │   ├── Ponto & Trama.desktop                # Lançador clicável do app
 │   └── Instalar Ponto & Trama.desktop       # Lançador clicável do instalador gráfico
 ├── mobile/
-│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.0.4 (.apk — 980 KB)
+│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.0.4 (.apk — 1004 KB)
 │   ├── build-apk.sh                         # Compila (aapt2/javac/d8), alinha e assina o APK
 │   ├── README.md
 │   └── android/
@@ -175,9 +177,9 @@ Ponto&Trama/
     └── src/
         ├── main.js                          # Bootstrap com lazy init por ferramenta + registro SW
         ├── ai/                               # MicroActionController.js e SpiderBrain.js (IA comportamental)
-        ├── core/                            # database.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
+        ├── core/                            # database.js, sync-reativo.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
         ├── entities/                        # Spider.js e GaitController.js (entidades e locomoção)
-        ├── modules/                         # JS das 13 ferramentas, incluindo lousa.js
+        ├── modules/                         # JS das 13 ferramentas (lousa.js, settings/shortcuts/shortcuts.js, etc.)
         └── world/                           # UIScanner.js e DOMPhysicsBridge.js (percepção e física na interface)
 ```
 

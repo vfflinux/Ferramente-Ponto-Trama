@@ -19,6 +19,7 @@ const ProjetoContexto = (() => {
   let projetoAtivo = null;
   let projetoAtivoId = null;
   let hidratando = false;
+  let emFlush = false;
   let timerSalvar = null;
   let timerIndicadorSalvo = null;
   let promessaSalvarAtual = Promise.resolve();
@@ -59,6 +60,7 @@ const ProjetoContexto = (() => {
       cliente: String(p.cliente || "").trim(),
       status,
       foto_capa: p.foto_capa || "",
+      link_tutorial: String(p.link_tutorial || "").trim(),
       data_inicio: p.data_inicio || "",
       prazo_estimado: p.prazo_estimado || p.data_entrega || "",
       data_entrega: p.prazo_estimado || p.data_entrega || "",
@@ -332,27 +334,60 @@ const ProjetoContexto = (() => {
     }
   }
 
-  // Garante que qualquer edição pendente nas ferramentas seja gravada na pasta do projeto antes de guardar/trocar
-  async function descarregarPendenciasParaProjeto() {
-    if (!projetoAtivo || projetoAtivo.id === undefined) return null;
-
-    executarEmFerramentasAbertas("flushParaProjeto", (ref) => {
-      if (typeof ref.flushParaProjeto === "function") {
-        ref.flushParaProjeto();
-      }
-    });
+  // Consolida snapshot atômico completo de todas as ferramentas (carreiras, Lousa, Editor Gráfico, precificação, receita, amostra e UUIDs de fios)
+  function consolidarSnapshotProjeto(base = projetoAtivo) {
+    if (!base) return null;
+    emFlush = true;
+    try {
+      executarEmFerramentasAbertas("flushParaProjeto", (ref) => {
+        if (typeof ref.flushParaProjeto === "function") {
+          ref.flushParaProjeto();
+        }
+      });
+    } finally {
+      emFlush = false;
+    }
 
     if (timerSalvar) {
       clearTimeout(timerSalvar);
       timerSalvar = null;
     }
 
-    const snapshot = normalizarProjeto(projetoAtivo);
+    const snapshot = normalizarProjeto(base);
+    // Garante UUIDs imutáveis nos fios vinculados em materiais
+    if (snapshot.materiais && Array.isArray(snapshot.materiais.fios)) {
+      snapshot.materiais.fios = snapshot.materiais.fios.map((f) => ({
+        ...f,
+        uuid: f.uuid || (typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.gerarUuid === "function" ? BancoDadosPT.gerarUuid() : undefined)
+      }));
+    }
     snapshot.atualizado_em = new Date().toISOString();
+    return snapshot;
+  }
+
+  // Garante que qualquer edição pendente nas ferramentas seja gravada atomicamente na pasta do projeto
+  async function descarregarPendenciasParaProjeto() {
+    if (!projetoAtivo || projetoAtivo.id === undefined) return null;
+
+    const snapshot = consolidarSnapshotProjeto(projetoAtivo);
+    if (!snapshot) return null;
     if (typeof BancoDadosPT !== "undefined") {
       promessaSalvarAtual = promessaSalvarAtual
         .then(() => BancoDadosPT.salvar(STORE_PROJETOS, snapshot))
-        .then((salvo) => (salvo ? normalizarProjeto(salvo) : snapshot))
+        .then((salvo) => {
+          const norm = salvo ? normalizarProjeto(salvo) : snapshot;
+          if (
+            projetoAtivo &&
+            (Number(projetoAtivo.id) === Number(snapshot.id) ||
+              (String(projetoAtivo.nome || "").trim().toLowerCase() === String(norm.nome || "").trim().toLowerCase() &&
+                String(projetoAtivo.criado_em || "").slice(0, 19) === String(norm.criado_em || "").slice(0, 19)))
+          ) {
+            projetoAtivo = norm;
+            projetoAtivoId = norm.id ?? null;
+            salvarIdStorage(projetoAtivoId);
+          }
+          return norm;
+        })
         .catch((err) => {
           console.warn("Erro ao salvar pendências do projeto ao guardar:", err);
           return snapshot;
@@ -419,6 +454,15 @@ const ProjetoContexto = (() => {
       );
     }
 
+    // Despacha WORKSPACE_RESET imediatamente após commit bem-sucedido
+    const resetDetail = {
+      type: "WORKSPACE_RESET",
+      projetoId: projetoSalvo?.id ?? null,
+      origem: opcoes.origem || "guardar"
+    };
+    window.dispatchEvent(new CustomEvent("WORKSPACE_RESET", { detail: resetDetail }));
+    window.dispatchEvent(new CustomEvent("ponto-trama:workspace-reset", { detail: resetDetail }));
+
     window.dispatchEvent(
       new CustomEvent("ponto-trama:projeto-ativo-mudou", {
         detail: { projeto: null, origem: opcoes.origem || "guardar" }
@@ -436,13 +480,22 @@ const ProjetoContexto = (() => {
       projetoAtivo.tempo_gasto_seg = Math.max(0, Math.floor(Number(valor) || 0));
     } else if (chaveSecao === "contadores" || chaveSecao === "etapas" || chaveSecao === "galeria") {
       projetoAtivo[chaveSecao] = Array.isArray(valor) ? valor : [];
-    } else if (chaveSecao === "receita" || chaveSecao === "amostra" || chaveSecao === "precificacao" || chaveSecao === "materiais" || chaveSecao === "grafico") {
+    } else if (
+      chaveSecao === "receita" ||
+      chaveSecao === "amostra" ||
+      chaveSecao === "precificacao" ||
+      chaveSecao === "materiais" ||
+      chaveSecao === "grafico" ||
+      chaveSecao === "lousa"
+    ) {
       projetoAtivo[chaveSecao] = { ...(projetoAtivo[chaveSecao] || {}), ...(valor || {}) };
     } else {
       projetoAtivo[chaveSecao] = valor;
     }
 
     projetoAtivo.atualizado_em = new Date().toISOString();
+    if (emFlush) return;
+
     atualizarBarraGlobal(true);
 
     // Notifica imediatamente o workspace/gerenciador para manter telas sincronizadas em tempo real
@@ -455,11 +508,22 @@ const ProjetoContexto = (() => {
     const persistir = () => {
       if (!projetoAtivo || typeof BancoDadosPT === "undefined") return;
       const snapshot = normalizarProjeto(projetoAtivo);
+      const idEnviado = snapshot.id;
       promessaSalvarAtual = promessaSalvarAtual
         .then(() => BancoDadosPT.salvar(STORE_PROJETOS, snapshot))
         .then((salvo) => {
-          if (salvo && projetoAtivo && Number(salvo.id) === Number(projetoAtivo.id)) {
-            projetoAtivo = normalizarProjeto(salvo);
+          if (salvo && projetoAtivo) {
+            const mesmoProjeto =
+              Number(salvo.id) === Number(projetoAtivo.id) ||
+              Number(projetoAtivo.id) === Number(idEnviado) ||
+              (String(salvo.nome || "").trim().toLowerCase() === String(projetoAtivo.nome || "").trim().toLowerCase() &&
+                String(salvo.criado_em || "").slice(0, 19) === String(projetoAtivo.criado_em || "").slice(0, 19));
+            if (mesmoProjeto) {
+              const idMudou = Number(salvo.id) !== Number(projetoAtivo.id);
+              projetoAtivo = normalizarProjeto({ ...salvo, ...projetoAtivo, id: salvo.id });
+              projetoAtivoId = projetoAtivo.id;
+              if (idMudou) salvarIdStorage(projetoAtivoId);
+            }
           }
           sinalizarSalvoNaBarra();
         })
@@ -492,20 +556,38 @@ const ProjetoContexto = (() => {
 
   async function restaurarProjetoAtivoInicial() {
     const idSalvo = lerIdSalvoStorage();
-    if (!idSalvo || typeof BancoDadosPT === "undefined") {
+    if ((!idSalvo && !projetoAtivo) || typeof BancoDadosPT === "undefined") {
       atualizarBarraGlobal(false);
       return null;
     }
     try {
       const lista = await BancoDadosPT.obterTodos(STORE_PROJETOS);
-      const encontrado = (lista || []).find((p) => Number(p.id) === Number(idSalvo));
+      let encontrado = idSalvo ? (lista || []).find((p) => Number(p.id) === Number(idSalvo)) : null;
+      // Se os IDs foram remapeados por sincronização ou restauração, localiza pela chave natural (nome + criado_em)
+      if (!encontrado && projetoAtivo && projetoAtivo.nome) {
+        const nomeAlvo = String(projetoAtivo.nome).trim().toLowerCase();
+        const criadoAlvo = String(projetoAtivo.criado_em || "").slice(0, 19);
+        encontrado =
+          (lista || []).find(
+            (p) =>
+              p &&
+              String(p.nome || "").trim().toLowerCase() === nomeAlvo &&
+              criadoAlvo &&
+              String(p.criado_em || "").slice(0, 19) === criadoAlvo
+          ) ||
+          (lista || []).find((p) => p && String(p.nome || "").trim().toLowerCase() === nomeAlvo);
+      }
       if (encontrado) {
         projetoAtivo = normalizarProjeto(encontrado);
         projetoAtivoId = projetoAtivo.id;
+        salvarIdStorage(projetoAtivoId);
         atualizarBarraGlobal(false);
         return projetoAtivo;
       }
+      projetoAtivo = null;
+      projetoAtivoId = null;
       salvarIdStorage(null);
+      atualizarBarraGlobal(false);
     } catch {
       // ignora
     }
@@ -553,6 +635,8 @@ const ProjetoContexto = (() => {
     estaHidratando,
     retirarProjeto,
     guardarProjeto,
+    consolidarSnapshotProjeto,
+    descarregarPendenciasParaProjeto,
     distribuirParaFerramentas,
     atualizarSecaoAtiva,
     sincronizarExterno,

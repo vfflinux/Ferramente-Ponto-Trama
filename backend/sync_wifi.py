@@ -1590,6 +1590,7 @@ class GerenciadorSyncWifi:
                 pkg_final, stats = mesclar_pacotes(pkg_local, pkg_remoto)
                 if self._origem_sessao == "sqlite":
                     resumo_db = self.aplicar_fn(pkg_final["dados"])
+                    pkg_final = {**pkg_final, "dados": self.exportar_fn()}
                     self._pacote_final_para_host = None
                 else:
                     resumo_db = {col: len(pkg_final["dados"].get(col) or []) for col in COLECOES_SYNC}
@@ -1673,6 +1674,7 @@ class GerenciadorSyncWifi:
 
             if self._origem_sessao == "sqlite":
                 self.aplicar_fn(pkg_final["dados"])
+                pkg_final = {**pkg_final, "dados": self.exportar_fn()}
                 self._pacote_final_para_host = None
             else:
                 self._pacote_cliente_web = pkg_final

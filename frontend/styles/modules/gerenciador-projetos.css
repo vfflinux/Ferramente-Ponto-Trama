@@ -596,12 +596,42 @@
   font-weight: 700;
 }
 
-/* Menu de ações (...) no canto superior direito */
-.pasta-menu-wrap {
+/* Ações rápidas no canto superior direito do card da pasta (Excluir visível + Menu ⋯) */
+.pasta-acoes-topo-dir {
   position: absolute;
   top: 8px;
   right: 8px;
   z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pasta-menu-wrap {
+  position: relative;
+}
+
+.btn-pasta-excluir-rapido {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 118, 108, 0.45);
+  background: rgba(24, 10, 26, 0.84);
+  color: #ff9a90;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.btn-pasta-excluir-rapido:hover {
+  background: rgba(231, 76, 60, 0.88);
+  border-color: #ff8e83;
+  color: var(--cor-branco);
+  transform: translateY(-1px);
 }
 
 .btn-pasta-menu {
@@ -722,6 +752,21 @@
   background: rgba(1, 7, 54, 0.52);
   border: 1px solid rgba(252, 241, 208, 0.12);
   color: var(--creme-opacidade-85);
+}
+
+.mini-pill-tutorial {
+  text-decoration: none;
+  background: rgba(79, 125, 224, 0.24);
+  border-color: rgba(122, 162, 247, 0.55);
+  color: #cfe0ff;
+  font-weight: 700;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mini-pill-tutorial:hover {
+  background: rgba(79, 125, 224, 0.42);
+  border-color: #9ec0ff;
+  color: #ffffff;
 }
 
 .pasta-rodape-prog {
@@ -949,6 +994,27 @@
   color: #8bf0be;
 }
 
+.dossie-tutorial-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-decoration: none;
+  background: rgba(79, 125, 224, 0.28);
+  border: 1px solid rgba(122, 162, 247, 0.65);
+  color: #dbeafe;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.dossie-tutorial-pill:hover {
+  background: rgba(79, 125, 224, 0.48);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
 .dossie-titulo {
   margin: 0;
   font-size: 20px;
@@ -1107,13 +1173,16 @@
   flex-wrap: wrap;
 }
 
+.dossie-rodape-esq,
 .dossie-rodape-dir {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .btn-dossie-secundario,
+.btn-dossie-perigo,
 .btn-dossie-workspace,
 .btn-dossie-retirar {
   height: 40px;
@@ -1126,7 +1195,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .btn-dossie-secundario {
@@ -1137,6 +1206,18 @@
 
 .btn-dossie-secundario:hover {
   background: rgba(252, 241, 208, 0.1);
+}
+
+.btn-dossie-perigo {
+  border: 1px solid rgba(231, 76, 60, 0.58);
+  background: rgba(231, 76, 60, 0.18);
+  color: #ffa89e;
+}
+
+.btn-dossie-perigo:hover {
+  background: rgba(231, 76, 60, 0.85);
+  border-color: #ff8e83;
+  color: var(--cor-branco);
 }
 
 .btn-dossie-workspace {
@@ -1253,6 +1334,27 @@
   color: var(--creme-opacidade-65);
 }
 
+.ws-badge-tutorial {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  text-decoration: none;
+  background: rgba(79, 125, 224, 0.25);
+  border: 1px solid rgba(122, 162, 247, 0.65);
+  color: #dbeafe;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.ws-badge-tutorial:hover {
+  background: rgba(79, 125, 224, 0.48);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
 .workspace-nome {
   margin: 0;
   font-size: 20px;
@@ -1361,6 +1463,29 @@
 
 .btn-editar-ws:hover {
   background: var(--cor-destaque-hover);
+}
+
+.btn-excluir-ws {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(231, 76, 60, 0.58);
+  background: rgba(231, 76, 60, 0.18);
+  color: #ffa89e;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.btn-excluir-ws:hover {
+  background: rgba(231, 76, 60, 0.85);
+  border-color: #ff8e83;
+  color: var(--cor-branco);
 }
 
 /* Barra de progresso do Workspace */
@@ -2473,8 +2598,10 @@
 
 .drawer-proj-rodape {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  flex-wrap: wrap;
   padding: 12px 0 4px 0;
   margin-top: auto;
   position: sticky;
@@ -2482,6 +2609,36 @@
   z-index: 5;
   background: #0b183d;
   border-top: 1px solid rgba(252, 241, 208, 0.1);
+}
+
+.drawer-proj-rodape-dir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.btn-excluir-drawer-proj {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(231, 76, 60, 0.58);
+  background: rgba(231, 76, 60, 0.16);
+  color: #ffa89e;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.btn-excluir-drawer-proj:hover {
+  background: rgba(231, 76, 60, 0.85);
+  border-color: #ff8e83;
+  color: var(--cor-branco);
 }
 
 .btn-cancelar-proj {

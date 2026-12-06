@@ -13,6 +13,8 @@ PRAGMA synchronous = NORMAL;
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS fios (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid              TEXT    UNIQUE,
+    lamport_ts        INTEGER NOT NULL DEFAULT 0,
     nome              TEXT    NOT NULL,
     marca             TEXT    NOT NULL DEFAULT '',
     cor_nome          TEXT    NOT NULL DEFAULT '',
@@ -37,6 +39,7 @@ CREATE TABLE IF NOT EXISTS fios (
 CREATE INDEX IF NOT EXISTS idx_fios_nome  ON fios (nome);
 CREATE INDEX IF NOT EXISTS idx_fios_marca ON fios (marca);
 CREATE INDEX IF NOT EXISTS idx_fios_cor   ON fios (cor_nome);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_fios_uuid ON fios (uuid);
 
 -- ----------------------------------------------------------------------------
 -- 2. AGULHAS, FERRAMENTAS E AVIAMENTOS (itens_biblioteca)
@@ -97,6 +100,7 @@ CREATE TABLE IF NOT EXISTS projetos (
     cliente          TEXT    DEFAULT '',
     status           TEXT    NOT NULL DEFAULT 'na_fila',
     foto_capa        TEXT    DEFAULT '',
+    link_tutorial    TEXT    DEFAULT '',
     data_inicio      TEXT    DEFAULT '',
     prazo_estimado   TEXT    DEFAULT '',
     data_entrega     TEXT    DEFAULT '',

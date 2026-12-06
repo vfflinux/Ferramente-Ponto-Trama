@@ -1703,10 +1703,10 @@ const Configuracoes = (() => {
         salvarPrefsStorage(true);
         preencherFormularioComPrefs();
       }
+      if (typeof BancoDadosPT !== "undefined") BancoDadosPT.invalidarCache();
       if (st.extras_recebidos && typeof st.extras_recebidos === "object") {
         await aplicarExtrasFerramentasLocais(st.extras_recebidos);
       }
-      if (typeof BancoDadosPT !== "undefined") BancoDadosPT.invalidarCache();
       await atualizarDiagnosticoBanco();
       await recarregarModulosAposDados();
       await atualizarEstadoRollbackUI();

@@ -33,7 +33,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("WebKit2", "4.1")
 
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, WebKit2  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, WebKit2  # noqa: E402
 
 APP_ID = "ponto-e-trama"
 APP_TITLE = "Ponto & Trama"
@@ -121,6 +121,8 @@ class PontoTramaDesktopApp:
         self.webview.connect("print", self._ao_imprimir)
         self.webview.connect("run-file-chooser", self._ao_escolher_arquivo)
         self.webview.connect("permission-request", self._ao_pedir_permissao)
+        self.webview.connect("decide-policy", self._ao_decidir_politica)
+        self.webview.connect("create", self._ao_criar_janela_externa)
 
         self.window.add(self.webview)
         self.window.connect("destroy", self._ao_fechar)
@@ -184,7 +186,7 @@ class PontoTramaDesktopApp:
         # DevTools desativado em uso normal para evitar overhead de instrumentação (ative com PONTO_TRAMA_DEVTOOLS=1)
         settings.set_enable_developer_extras(os.environ.get("PONTO_TRAMA_DEVTOOLS") == "1")
         for attr, val in (
-            ("set_hardware_acceleration_policy", WebKit2.HardwareAccelerationPolicy.ON_DEMAND),
+            ("set_hardware_acceleration_policy", WebKit2.HardwareAccelerationPolicy.ALWAYS),
             ("set_enable_accelerated_2d_canvas", True),
             ("set_enable_webgl", True),
             ("set_enable_page_cache", True),
@@ -206,6 +208,54 @@ class PontoTramaDesktopApp:
             return True
 
         download.connect("decide-destination", decidir_destino)
+
+    def _eh_uri_externa(self, uri: str | None) -> bool:
+        if not uri:
+            return False
+        u = uri.strip()
+        if not (u.startswith("http://") or u.startswith("https://")):
+            return False
+        prefixos_locais = (
+            f"http://{HOST}:{self.porta_ativa}",
+            f"http://localhost:{self.porta_ativa}",
+        )
+        return not any(u.startswith(p) for p in prefixos_locais)
+
+    def _abrir_no_navegador_sistema(self, uri: str) -> None:
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+        except Exception:
+            try:
+                Gtk.show_uri_on_window(self.window, uri, Gdk.CURRENT_TIME)
+            except Exception as exc:
+                print(f"[App] Aviso ao abrir link externo ({uri}): {exc}", file=sys.stderr)
+
+    def _ao_criar_janela_externa(self, _webview: WebKit2.WebView, navigation_action: WebKit2.NavigationAction):
+        try:
+            req = navigation_action.get_request()
+            uri = req.get_uri() if req is not None else None
+            if self._eh_uri_externa(uri):
+                self._abrir_no_navegador_sistema(uri)
+        except Exception as exc:
+            print(f"[App] Aviso em create navigation: {exc}", file=sys.stderr)
+        return None
+
+    def _ao_decidir_politica(self, _webview: WebKit2.WebView, decision, decision_type) -> bool:
+        try:
+            if decision_type in (
+                WebKit2.PolicyDecisionType.NAVIGATION_ACTION,
+                WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION,
+            ):
+                nav_action = decision.get_navigation_action()
+                req = nav_action.get_request() if nav_action is not None else None
+                uri = req.get_uri() if req is not None else None
+                if self._eh_uri_externa(uri):
+                    self._abrir_no_navegador_sistema(uri)
+                    decision.ignore()
+                    return True
+        except Exception as exc:
+            print(f"[App] Aviso em decide-policy: {exc}", file=sys.stderr)
+        return False
 
     def _ao_imprimir(self, _webview: WebKit2.WebView, print_operation: WebKit2.PrintOperation) -> bool:
         print_operation.run_dialog(self.window)

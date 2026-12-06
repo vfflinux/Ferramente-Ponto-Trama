@@ -219,7 +219,7 @@ const AranhasCinematicaIK = (() => {
       emergencyThresholdSvg: 44,
       idleSettleFactor: 0.56,
       stepDurationMin: 0.26,
-      stepDurationMax: 0.40,
+      stepDurationMax: 0.4,
       leadTimeBase: 0.19,
       liftHeightScale: 1.05,
       kneeLiftSvg: 7.8,
@@ -233,13 +233,20 @@ const AranhasCinematicaIK = (() => {
       weightSwayAmp: 2.4,
       weightTremorAmp: 0.15,
       gaitStyle: "heavy_cadenced",
-      burstCfg: { moveMin: 1.8, moveMax: 3.2, pauseMin: 1.15, pauseMax: 2.15, burstPower: 1.12, brakeSharpness: 5.0 },
+      burstCfg: {
+        moveMin: 1.8,
+        moveMax: 3.2,
+        pauseMin: 1.15,
+        pauseMax: 2.15,
+        burstPower: 1.12,
+        brakeSharpness: 5.0,
+      },
       pairs: [
         { ax: 17, ay: 63, ix: 66, iy: 8, f: 46, t: 54, bendFront: true },
         { ax: 20, ay: 72, ix: 84, iy: 52, f: 45, t: 53, bendFront: true },
         { ax: 20, ay: 81, ix: 83, iy: 112, f: 48, t: 56, bendFront: false },
-        { ax: 17, ay: 89, ix: 70, iy: 158, f: 59, t: 69, bendFront: false }
-      ]
+        { ax: 17, ay: 89, ix: 70, iy: 158, f: 59, t: 69, bendFront: false },
+      ],
     },
 
     // 2. Papa-Moscas Curiosa (Salticidae — 40 px, viewBox 120x120, centro 60,60)
@@ -272,14 +279,21 @@ const AranhasCinematicaIK = (() => {
       weightSwayAmp: 1.1,
       weightTremorAmp: 0.25,
       gaitStyle: "start_stop_jumper",
-      burstCfg: { moveMin: 0.15, moveMax: 0.28, pauseMin: 0.52, pauseMax: 1.45, burstPower: 1.42, brakeSharpness: 22.0 },
+      burstCfg: {
+        moveMin: 0.15,
+        moveMax: 0.28,
+        pauseMin: 0.52,
+        pauseMax: 1.45,
+        burstPower: 1.42,
+        brakeSharpness: 22.0,
+      },
       pairs: [
         // Raio de repouso ~14% mais compacto ao redor do corpo (postura Salticidae pronta para o bote!)
         { ax: 12, ay: 43, ix: 33, iy: 16, f: 24, t: 28, bendFront: true },
         { ax: 14, ay: 50, ix: 42, iy: 40, f: 23, t: 27, bendFront: true },
         { ax: 14, ay: 58, ix: 41, iy: 71, f: 25, t: 29, bendFront: false },
-        { ax: 12, ay: 65, ix: 33, iy: 92, f: 30, t: 36, bendFront: false }
-      ]
+        { ax: 12, ay: 65, ix: 33, iy: 92, f: 30, t: 36, bendFront: false },
+      ],
     },
 
     // 3A. Aranha Tecelã — Guardiã das Teias de Canto (Argiope — 58 px, viewBox 120x120)
@@ -311,13 +325,20 @@ const AranhasCinematicaIK = (() => {
       weightBobAmp: 0.65,
       weightTremorAmp: 0.3,
       gaitStyle: "cautious_stiff",
-      burstCfg: { moveMin: 0.55, moveMax: 1.15, pauseMin: 0.45, pauseMax: 1.05, burstPower: 1.12, brakeSharpness: 9.0 },
+      burstCfg: {
+        moveMin: 0.55,
+        moveMax: 1.15,
+        pauseMin: 0.45,
+        pauseMax: 1.05,
+        burstPower: 1.12,
+        brakeSharpness: 9.0,
+      },
       pairs: [
         { ax: 7, ay: 44, ix: 46, iy: 4, f: 34, t: 41, bendFront: true },
         { ax: 9, ay: 49, ix: 56, iy: 32, f: 32, t: 39, bendFront: true },
         { ax: 9, ay: 55, ix: 55, iy: 77, f: 33, t: 40, bendFront: false },
-        { ax: 7, ay: 60, ix: 46, iy: 104, f: 40, t: 48, bendFront: false }
-      ]
+        { ax: 7, ay: 60, ix: 46, iy: 104, f: 40, t: 48, bendFront: false },
+      ],
     },
 
     // 3B. Ñanduobyeté — Tecelã Oficial / Mascote (54 px, viewBox 120x120)
@@ -349,13 +370,20 @@ const AranhasCinematicaIK = (() => {
       weightBobAmp: 0.62,
       weightTremorAmp: 0.3,
       gaitStyle: "fluid_exploratory",
-      burstCfg: { moveMin: 0.75, moveMax: 1.55, pauseMin: 0.35, pauseMax: 0.85, burstPower: 1.18, brakeSharpness: 10.5 },
+      burstCfg: {
+        moveMin: 0.75,
+        moveMax: 1.55,
+        pauseMin: 0.35,
+        pauseMax: 0.85,
+        burstPower: 1.18,
+        brakeSharpness: 10.5,
+      },
       pairs: [
         { ax: 9, ay: 43, ix: 45, iy: 6, f: 32, t: 38, bendFront: true },
         { ax: 10, ay: 49, ix: 55, iy: 34, f: 31, t: 37, bendFront: true },
         { ax: 10, ay: 56, ix: 54, iy: 76, f: 32, t: 38, bendFront: false },
-        { ax: 9, ay: 61, ix: 44, iy: 102, f: 38, t: 46, bendFront: false }
-      ]
+        { ax: 9, ay: 61, ix: 44, iy: 102, f: 38, t: 46, bendFront: false },
+      ],
     },
 
     // 4. Aranha-Joro (Trichonephila clavata — 68 px, viewBox 120x120)
@@ -387,13 +415,20 @@ const AranhasCinematicaIK = (() => {
       weightBobAmp: 0.32,
       weightTremorAmp: 0.12,
       gaitStyle: "graceful_deliberate",
-      burstCfg: { moveMin: 0.85, moveMax: 1.7, pauseMin: 0.5, pauseMax: 1.15, burstPower: 1.08, brakeSharpness: 8.0 },
+      burstCfg: {
+        moveMin: 0.85,
+        moveMax: 1.7,
+        pauseMin: 0.5,
+        pauseMax: 1.15,
+        burstPower: 1.08,
+        brakeSharpness: 8.0,
+      },
       pairs: [
         { ax: 6, ay: 42, ix: 48, iy: 4, f: 37, t: 45, bendFront: true },
         { ax: 8, ay: 47, ix: 58, iy: 30, f: 35, t: 41, bendFront: true },
         { ax: 8, ay: 54, ix: 55, iy: 77, f: 34, t: 41, bendFront: false },
-        { ax: 6, ay: 58, ix: 46, iy: 104, f: 42, t: 50, bendFront: false }
-      ]
+        { ax: 6, ay: 58, ix: 46, iy: 104, f: 42, t: 50, bendFront: false },
+      ],
     },
 
     // 5. Aranha-Pavão (Maratus volans — 34 px, viewBox 120x120)
@@ -425,13 +460,20 @@ const AranhasCinematicaIK = (() => {
       weightBobAmp: 0.48,
       weightTremorAmp: 0.22,
       gaitStyle: "start_stop_jumper",
-      burstCfg: { moveMin: 0.16, moveMax: 0.32, pauseMin: 0.30, pauseMax: 0.80, burstPower: 1.35, brakeSharpness: 18.5 },
+      burstCfg: {
+        moveMin: 0.16,
+        moveMax: 0.32,
+        pauseMin: 0.3,
+        pauseMax: 0.8,
+        burstPower: 1.35,
+        brakeSharpness: 18.5,
+      },
       pairs: [
         { ax: 10, ay: 45, ix: 40, iy: 18, f: 24, t: 28, bendFront: true },
         { ax: 11, ay: 50, ix: 48, iy: 42, f: 25, t: 29, bendFront: true },
         { ax: 11, ay: 56, ix: 52, iy: 71, f: 30, t: 36, bendFront: false },
-        { ax: 9, ay: 61, ix: 42, iy: 96, f: 30, t: 36, bendFront: false }
-      ]
+        { ax: 9, ay: 61, ix: 42, iy: 96, f: 30, t: 36, bendFront: false },
+      ],
     },
 
     // 6. Filhote Tecelão (Spiderling — 30 px, viewBox 120x120)
@@ -463,14 +505,21 @@ const AranhasCinematicaIK = (() => {
       weightBobAmp: 0.35,
       weightTremorAmp: 0.18,
       gaitStyle: "light_patter",
-      burstCfg: { moveMin: 0.35, moveMax: 0.72, pauseMin: 0.22, pauseMax: 0.55, burstPower: 1.24, brakeSharpness: 15.0 },
+      burstCfg: {
+        moveMin: 0.35,
+        moveMax: 0.72,
+        pauseMin: 0.22,
+        pauseMax: 0.55,
+        burstPower: 1.24,
+        brakeSharpness: 15.0,
+      },
       pairs: [
         { ax: 7, ay: 47, ix: 34, iy: 18, f: 24, t: 29, bendFront: true },
         { ax: 8, ay: 52, ix: 42, iy: 41, f: 23, t: 28, bendFront: true },
         { ax: 8, ay: 57, ix: 40, iy: 70, f: 24, t: 29, bendFront: false },
-        { ax: 7, ay: 62, ix: 34, iy: 90, f: 27, t: 33, bendFront: false }
-      ]
-    }
+        { ax: 7, ay: 62, ix: 34, iy: 90, f: 27, t: 33, bendFront: false },
+      ],
+    },
   };
 
   function obterConfigEspecie(especieId) {
@@ -491,7 +540,7 @@ const AranhasCinematicaIK = (() => {
     const dy = (svgY - centroSvg) * esc;
     return new Vec2(
       st.x + (dx * cosA - dy * sinA),
-      st.y + (dx * sinA + dy * cosA)
+      st.y + (dx * sinA + dy * cosA),
     );
   }
 
@@ -504,7 +553,7 @@ const AranhasCinematicaIK = (() => {
     const escInv = (centroSvg * 2) / Math.max(12, tamPx);
     return new Vec2(
       centroSvg + (dxM * cosA - dyM * sinA) * escInv,
-      centroSvg + (dxM * sinA + dyM * cosA) * escInv
+      centroSvg + (dxM * sinA + dyM * cosA) * escInv,
     );
   }
 
@@ -525,7 +574,17 @@ const AranhasCinematicaIK = (() => {
      * @param {number} bendDir - Direção anatômica de dobra do joelho (+1 ou -1)
      * @param {object} speciesCfg - Configuração biomecânica da espécie
      */
-    constructor(index, side, pairIndex, anchorSvg, idealSvg, femurLenSvg, tibiaLenSvg, bendDir, speciesCfg) {
+    constructor(
+      index,
+      side,
+      pairIndex,
+      anchorSvg,
+      idealSvg,
+      femurLenSvg,
+      tibiaLenSvg,
+      bendDir,
+      speciesCfg,
+    ) {
       this.index = index;
       this.side = side;
       this.pairIndex = pairIndex;
@@ -570,12 +629,26 @@ const AranhasCinematicaIK = (() => {
      * Atualiza âncora e alvo ideal no espaço do mundo usando rotação vetorial
      */
     updateTargets(st, tamPx, centroSvg, reachScale) {
-      this.anchorWorld = svgParaMundo(this.anchorSvgBase.x, this.anchorSvgBase.y, st, tamPx, centroSvg);
+      this.anchorWorld = svgParaMundo(
+        this.anchorSvgBase.x,
+        this.anchorSvgBase.y,
+        st,
+        tamPx,
+        centroSvg,
+      );
 
       // Escala o alcance radial a partir da âncora do cefalotórax
-      const relIdeal = Vec2.sub(this.idealSvgBase, this.anchorSvgBase).mult(reachScale);
+      const relIdeal = Vec2.sub(this.idealSvgBase, this.anchorSvgBase).mult(
+        reachScale,
+      );
       const scaledIdealSvg = Vec2.add(this.anchorSvgBase, relIdeal);
-      this.idealWorld = svgParaMundo(scaledIdealSvg.x, scaledIdealSvg.y, st, tamPx, centroSvg);
+      this.idealWorld = svgParaMundo(
+        scaledIdealSvg.x,
+        scaledIdealSvg.y,
+        st,
+        tamPx,
+        centroSvg,
+      );
     }
 
     /**
@@ -589,17 +662,29 @@ const AranhasCinematicaIK = (() => {
 
       const cfg = this.speciesCfg;
       const speedMag = bodyVel.mag();
-      const leadTime = ((cfg.leadTimeBase || 0.12) + 0.025 * (1 / Math.max(0.5, speedScale))) * (speedMag > 12 ? 1.0 : 0.4);
-      const velocityProjection = Vec2.mult(bodyVel, leadTime).limit(stepThresholdWorld * 0.96);
+      const leadTime =
+        ((cfg.leadTimeBase || 0.12) + 0.025 * (1 / Math.max(0.5, speedScale))) *
+        (speedMag > 12 ? 1.0 : 0.4);
+      const velocityProjection = Vec2.mult(bodyVel, leadTime).limit(
+        stepThresholdWorld * 0.96,
+      );
 
       // Micro-variação orgânica sutil para evitar simetria mecânica
-      const jitter = Vec2.fromAngle(Math.random() * Math.PI * 2, Math.min(2.0, stepThresholdWorld * 0.065));
-      this.stepTarget = Vec2.add(this.idealWorld, velocityProjection).add(jitter);
+      const jitter = Vec2.fromAngle(
+        Math.random() * Math.PI * 2,
+        Math.min(2.0, stepThresholdWorld * 0.065),
+      );
+      this.stepTarget = Vec2.add(this.idealWorld, velocityProjection).add(
+        jitter,
+      );
 
       const dMin = (cfg.stepDurationMin || 0.08) / Math.max(0.75, cadenceMult);
       const dMax = (cfg.stepDurationMax || 0.18) / Math.max(0.75, cadenceMult);
       // Passos ficam mais rápidos quando a aranha acelera ou gira bruscamente
-      const velFactor = Math.min(1, speedMag / Math.max(40, (cfg.baseMaxSpeed || 70) * 1.4));
+      const velFactor = Math.min(
+        1,
+        speedMag / Math.max(40, (cfg.baseMaxSpeed || 70) * 1.4),
+      );
       this.stepDuration = Math.max(0.045, dMax - (dMax - dMin) * velFactor);
     }
 
@@ -615,13 +700,21 @@ const AranhasCinematicaIK = (() => {
         this.isStepping = false;
         this.stepProgress = 1;
         this.poseBlend = Math.min(1, this.poseBlend + dt * 11);
-        const targetWorld = svgParaMundo(overridePoseSvg.fx, overridePoseSvg.fy, st, tamPx, centroSvg);
+        const targetWorld = svgParaMundo(
+          overridePoseSvg.fx,
+          overridePoseSvg.fy,
+          st,
+          tamPx,
+          centroSvg,
+        );
         const followRate = Math.min(1, dt * (overridePoseSvg.snappy ? 26 : 15));
         this.footPos.lerp(targetWorld, followRate);
         const targetLift = overridePoseSvg.lift || 0;
-        this.liftHeight += (targetLift - this.liftHeight) * Math.min(1, dt * 16);
+        this.liftHeight +=
+          (targetLift - this.liftHeight) * Math.min(1, dt * 16);
       } else {
-        if (this.poseBlend > 0) this.poseBlend = Math.max(0, this.poseBlend - dt * 10);
+        if (this.poseBlend > 0)
+          this.poseBlend = Math.max(0, this.poseBlend - dt * 10);
         if (this.isStepping) {
           this.stepProgress += dt / Math.max(0.045, this.stepDuration);
           if (this.stepProgress >= 1) {
@@ -629,16 +722,23 @@ const AranhasCinematicaIK = (() => {
             this.isStepping = false;
             this.footPos = this.stepTarget.copy();
             this.liftHeight = 0;
-            this.cooldown = this.speciesCfg.gaitStyle === "heavy_cadenced" ? 0.065 : 0.024;
+            this.cooldown =
+              this.speciesCfg.gaitStyle === "heavy_cadenced" ? 0.065 : 0.024;
           } else {
             // Easing rápido no início e pouso suave (easeOutCubic) — exatamente como patas reais de aranha!
             const eased = easeOutCubic(this.stepProgress);
             // Atualiza levemente o alvo caso o corpo gire durante o voo do passo
-            const liveTarget = Vec2.lerp(this.stepTarget, this.idealWorld, 0.22);
+            const liveTarget = Vec2.lerp(
+              this.stepTarget,
+              this.idealWorld,
+              0.22,
+            );
             this.footPos = Vec2.lerp(this.stepStart, liveTarget, eased);
             // Arco parabólico assimétrico: ergue rápido na decolagem e pousa macio no chão
             const arcPhase = Math.pow(this.stepProgress, 0.76);
-            this.liftHeight = Math.sin(arcPhase * Math.PI) * (this.speciesCfg.liftHeightScale || 1.0);
+            this.liftHeight =
+              Math.sin(arcPhase * Math.PI) *
+              (this.speciesCfg.liftHeightScale || 1.0);
           }
         } else {
           // PATA PLANTADA: ZERO FOOT SLIDING! footPos permanece 100% fixo nas coordenadas do mundo!
@@ -692,7 +792,9 @@ const AranhasCinematicaIK = (() => {
       const perp = dir.perp().mult(this.bendDir);
 
       // Elevação 2.5D pronunciada do joelho durante o arco do passo
-      const liftOffsetSvg = perp.copy().mult(this.liftHeight * (cfg.kneeLiftSvg || 5.0));
+      const liftOffsetSvg = perp
+        .copy()
+        .mult(this.liftHeight * (cfg.kneeLiftSvg || 5.0));
 
       // Posição exata do Joelho (Fêmur-Patela) no SVG
       this.kneeSvg = this.anchorSvg
@@ -704,13 +806,34 @@ const AranhasCinematicaIK = (() => {
       // Articulação secundária Tíbia-Metatarso (Ankle) formando curva orgânica até o tarso
       const toTip = Vec2.sub(this.footSvg, this.kneeSvg);
       const tibiaCurve = cfg.tibiaCurveSvg || 3.0;
-      const tipPerp = toTip.perp().normalize().mult(this.bendDir * tibiaCurve);
+      const tipPerp = toTip
+        .perp()
+        .normalize()
+        .mult(this.bendDir * tibiaCurve);
       this.ankleSvg = Vec2.lerp(this.kneeSvg, this.footSvg, 0.54).add(tipPerp);
 
       // Coordenadas de mundo APENAS para renderização de sombras 3D e Debug (NÃO sobrescreve this.footPos!)
-      this.kneePos = svgParaMundo(this.kneeSvg.x, this.kneeSvg.y, st, tamPx, centroSvg);
-      this.anklePos = svgParaMundo(this.ankleSvg.x, this.ankleSvg.y, st, tamPx, centroSvg);
-      this.renderFootWorld = svgParaMundo(this.footSvg.x, this.footSvg.y, st, tamPx, centroSvg);
+      this.kneePos = svgParaMundo(
+        this.kneeSvg.x,
+        this.kneeSvg.y,
+        st,
+        tamPx,
+        centroSvg,
+      );
+      this.anklePos = svgParaMundo(
+        this.ankleSvg.x,
+        this.ankleSvg.y,
+        st,
+        tamPx,
+        centroSvg,
+      );
+      this.renderFootWorld = svgParaMundo(
+        this.footSvg.x,
+        this.footSvg.y,
+        st,
+        tamPx,
+        centroSvg,
+      );
 
       // Só arrasta o footPos real em caso extremo de hiperextensão física (evita descolamento em teleporte/fuga)
       if (!this.isStepping && rawDist > (L1 + L2) * 1.18) {
@@ -730,8 +853,8 @@ const AranhasCinematicaIK = (() => {
   let larg = 1200;
   let alt = 800;
 
-  let cardsCache = [];     // terrainLevel 1 (cards, sidebar, painéis principais)
-  let inputsCache = [];    // terrainLevel 2 (hotZones: botões, inputs, números, links, textos-chave)
+  let cardsCache = []; // terrainLevel 1 (cards, sidebar, painéis principais)
+  let inputsCache = []; // terrainLevel 2 (hotZones: botões, inputs, números, links, textos-chave)
   let perchEdgesCache = []; // 4 bordas/molduras de cada card/sidebar para poleiro e EDGE_WALK
   let focusClearZone = null; // { left, top, right, bottom, expiresAt }
   let ultimoCacheCardsTs = 0;
@@ -743,7 +866,7 @@ const AranhasCinematicaIK = (() => {
     speedScale: 1.0,
     reachScale: 1.0,
     showDebug: false,
-    poi: null // { pos: Vec2, life: 0, maxLife: 8.5, arrivedTime: 0 }
+    poi: null, // { pos: Vec2, life: 0, maxLife: 8.5, arrivedTime: 0 }
   };
 
   function registrarZonaFocoUsuario(el, duracaoMs = 4500) {
@@ -758,7 +881,7 @@ const AranhasCinematicaIK = (() => {
       bottom: r.bottom + pad,
       cx: (r.left + r.right) * 0.5,
       cy: (r.top + r.bottom) * 0.5,
-      expiresAt: performance.now() + duracaoMs
+      expiresAt: performance.now() + duracaoMs,
     };
     return focusClearZone;
   }
@@ -773,7 +896,8 @@ const AranhasCinematicaIK = (() => {
   function isInsideHotZone(x, y) {
     for (let i = 0; i < inputsCache.length; i++) {
       const h = inputsCache[i];
-      if (x >= h.left && x <= h.right && y >= h.top && y <= h.bottom) return true;
+      if (x >= h.left && x <= h.right && y >= h.top && y <= h.bottom)
+        return true;
     }
     return false;
   }
@@ -797,7 +921,10 @@ const AranhasCinematicaIK = (() => {
       const dy = e.y2 - e.y1;
       const lenSq = dx * dx + dy * dy;
       if (lenSq < 1) continue;
-      const t = Math.max(0.08, Math.min(0.92, ((x - e.x1) * dx + (y - e.y1) * dy) / lenSq));
+      const t = Math.max(
+        0.08,
+        Math.min(0.92, ((x - e.x1) * dx + (y - e.y1) * dy) / lenSq),
+      );
       // Desloca 6px para fora da borda para evitar cair dentro de uma hotZone interna
       const px = e.x1 + dx * t + e.nx * 6;
       const py = e.y1 + dy * t + e.ny * 6;
@@ -817,7 +944,7 @@ const AranhasCinematicaIK = (() => {
       { x: Math.max(36, Math.min(larg - 36, x)), y: 28, angleDeg: 90 },
       { x: Math.max(36, Math.min(larg - 36, x)), y: alt - 28, angleDeg: -90 },
       { x: 28, y: Math.max(36, Math.min(alt - 36, y)), angleDeg: 180 },
-      { x: larg - 28, y: Math.max(36, Math.min(alt - 36, y)), angleDeg: 0 }
+      { x: larg - 28, y: Math.max(36, Math.min(alt - 36, y)), angleDeg: 0 },
     ];
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
@@ -827,7 +954,9 @@ const AranhasCinematicaIK = (() => {
         best = { x: c.x, y: c.y, angleDeg: c.angleDeg, edge: null, dist: d };
       }
     }
-    return best || { x: larg * 0.5, y: 32, angleDeg: 90, edge: null, dist: 100 };
+    return (
+      best || { x: larg * 0.5, y: 32, angleDeg: 90, edge: null, dist: 100 }
+    );
   }
 
   function getRandomUIWaypoint(fromX = 0, fromY = 0, minDist = 220) {
@@ -850,7 +979,7 @@ const AranhasCinematicaIK = (() => {
       { x: 48, y: 54, edge: null, kind: "corner" },
       { x: larg - 48, y: 54, edge: null, kind: "corner" },
       { x: 48, y: alt - 54, edge: null, kind: "corner" },
-      { x: larg - 48, y: alt - 54, edge: null, kind: "corner" }
+      { x: larg - 48, y: alt - 54, edge: null, kind: "corner" },
     ];
     for (let i = 0; i < cantos.length; i++) {
       if (Math.hypot(cantos[i].x - fromX, cantos[i].y - fromY) >= minDist) {
@@ -864,7 +993,7 @@ const AranhasCinematicaIK = (() => {
       x: 60 + Math.random() * Math.max(120, larg - 120),
       y: 60 + Math.random() * Math.max(120, alt - 120),
       edge: null,
-      kind: "fallback"
+      kind: "fallback",
     };
   }
 
@@ -885,7 +1014,8 @@ const AranhasCinematicaIK = (() => {
         const dT = Math.abs(y - c.top);
         const dB = Math.abs(y - c.bottom);
         const m = Math.min(dL, dR, dT, dB);
-        const lado = m === dL ? "left" : m === dR ? "right" : m === dT ? "top" : "bottom";
+        const lado =
+          m === dL ? "left" : m === dR ? "right" : m === dT ? "top" : "bottom";
         best = { card: c, lado, dist: d };
       }
     }
@@ -893,7 +1023,12 @@ const AranhasCinematicaIK = (() => {
   }
 
   function obterElementosUI() {
-    return { cards: cardsCache, inputs: inputsCache, perchEdges: perchEdgesCache, focusZone: obterZonaFocoUsuario() };
+    return {
+      cards: cardsCache,
+      inputs: inputsCache,
+      perchEdges: perchEdgesCache,
+      focusZone: obterZonaFocoUsuario(),
+    };
   }
 
   function garantirCanvas(camadaEl) {
@@ -912,7 +1047,10 @@ const AranhasCinematicaIK = (() => {
   function redimensionar(w, h) {
     larg = Math.max(320, w || window.innerWidth || 1200);
     alt = Math.max(320, h || window.innerHeight || 800);
-    dpr = Math.min(2, (typeof window !== "undefined" && window.devicePixelRatio) || 1);
+    dpr = Math.min(
+      2,
+      (typeof window !== "undefined" && window.devicePixelRatio) || 1,
+    );
     if (!canvasEl) return;
     canvasEl.width = Math.round(larg * dpr);
     canvasEl.height = Math.round(alt * dpr);
@@ -924,34 +1062,95 @@ const AranhasCinematicaIK = (() => {
   function atualizarCacheCards(ts, forcar = false) {
     if (!scrollListenerRegistrado && typeof window !== "undefined") {
       scrollListenerRegistrado = true;
-      window.addEventListener("scroll", () => { ultimoCacheCardsTs = 0; }, { passive: true, capture: true });
-      window.addEventListener("resize", () => { ultimoCacheCardsTs = 0; }, { passive: true });
+      window.addEventListener(
+        "scroll",
+        () => {
+          ultimoCacheCardsTs = 0;
+        },
+        { passive: true, capture: true },
+      );
+      window.addEventListener(
+        "resize",
+        () => {
+          ultimoCacheCardsTs = 0;
+        },
+        { passive: true },
+      );
     }
     if (!forcar && ts - ultimoCacheCardsTs < 1100) return;
     ultimoCacheCardsTs = ts;
 
     // terrainLevel 1: Sidebar, cards principais e painéis de ferramenta
-    const seletoresCards = ".barraLateral, .home-hero-card, .card-contador, .card-fio, .card-projeto, .bloco-config, .card-amostra, .home-metrica-card, .cabecalho";
+    const seletoresCards =
+      ".barraLateral, .home-hero-card, .card-contador, .card-fio, .card-projeto, .bloco-config, .card-amostra, .home-metrica-card, .cabecalho";
     const els = document.querySelectorAll(seletoresCards);
     const novos = [];
     const novasBordas = [];
     for (let i = 0; i < els.length && novos.length < 20; i++) {
       const r = els[i].getBoundingClientRect();
-      if (r.width >= 72 && r.height >= 44 && r.bottom > 0 && r.top < alt && r.right > 0 && r.left < larg) {
-        const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      if (
+        r.width >= 72 &&
+        r.height >= 44 &&
+        r.bottom > 0 &&
+        r.top < alt &&
+        r.right > 0 &&
+        r.left < larg
+      ) {
+        const box = {
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+        };
         novos.push(box);
         // Extrai as 4 molduras/bordas como perchEdges (linhas de poleiro com normal externa)
         if (box.top > 12 && box.top < alt - 12) {
-          novasBordas.push({ x1: box.left, y1: box.top, x2: box.right, y2: box.top, nx: 0, ny: -1, angleDeg: 90, card: box });
+          novasBordas.push({
+            x1: box.left,
+            y1: box.top,
+            x2: box.right,
+            y2: box.top,
+            nx: 0,
+            ny: -1,
+            angleDeg: 90,
+            card: box,
+          });
         }
         if (box.bottom > 12 && box.bottom < alt - 12) {
-          novasBordas.push({ x1: box.left, y1: box.bottom, x2: box.right, y2: box.bottom, nx: 0, ny: 1, angleDeg: -90, card: box });
+          novasBordas.push({
+            x1: box.left,
+            y1: box.bottom,
+            x2: box.right,
+            y2: box.bottom,
+            nx: 0,
+            ny: 1,
+            angleDeg: -90,
+            card: box,
+          });
         }
         if (box.left > 12 && box.left < larg - 12) {
-          novasBordas.push({ x1: box.left, y1: box.top, x2: box.left, y2: box.bottom, nx: -1, ny: 0, angleDeg: 180, card: box });
+          novasBordas.push({
+            x1: box.left,
+            y1: box.top,
+            x2: box.left,
+            y2: box.bottom,
+            nx: -1,
+            ny: 0,
+            angleDeg: 180,
+            card: box,
+          });
         }
         if (box.right > 12 && box.right < larg - 12) {
-          novasBordas.push({ x1: box.right, y1: box.top, x2: box.right, y2: box.bottom, nx: 1, ny: 0, angleDeg: 0, card: box });
+          novasBordas.push({
+            x1: box.right,
+            y1: box.top,
+            x2: box.right,
+            y2: box.bottom,
+            nx: 1,
+            ny: 0,
+            angleDeg: 0,
+            card: box,
+          });
         }
       }
     }
@@ -959,13 +1158,26 @@ const AranhasCinematicaIK = (() => {
     perchEdgesCache = novasBordas;
 
     // terrainLevel 2 (hotZones): botões, inputs, números do contador, links de menu e títulos principais
-    const seletoresHot = "input:not([type='hidden']):not([type='checkbox']), textarea, select, [contenteditable='true'], .botaoFerramenta, .home-atalho-btn, .btn-toque, .valor-total-pontos, .titulo-ferramenta";
+    const seletoresHot =
+      "input:not([type='hidden']):not([type='checkbox']), textarea, select, [contenteditable='true'], .botaoFerramenta, .home-atalho-btn, .btn-toque, .valor-total-pontos, .titulo-ferramenta";
     const elsIn = document.querySelectorAll(seletoresHot);
     const novosIn = [];
     for (let i = 0; i < elsIn.length && novosIn.length < 32; i++) {
       const r = elsIn[i].getBoundingClientRect();
-      if (r.width >= 26 && r.height >= 18 && r.bottom > 0 && r.top < alt && r.right > 0 && r.left < larg) {
-        novosIn.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+      if (
+        r.width >= 26 &&
+        r.height >= 18 &&
+        r.bottom > 0 &&
+        r.top < alt &&
+        r.right > 0 &&
+        r.left < larg
+      ) {
+        novosIn.push({
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+        });
       }
     }
     inputsCache = novosIn;
@@ -981,7 +1193,7 @@ const AranhasCinematicaIK = (() => {
         Math.abs(x - c.left),
         Math.abs(x - c.right),
         Math.abs(y - c.top),
-        Math.abs(y - c.bottom)
+        Math.abs(y - c.bottom),
       );
       if (dBorda < 18) {
         return { ativo: true, intensidade: 1 - dBorda / 18, x, y };
@@ -1024,7 +1236,8 @@ const AranhasCinematicaIK = (() => {
     inst._crabSideDir = Math.random() < 0.5 ? 1 : -1;
 
     const esc = inst.tamPx / cfg.viewBoxSize;
-    const stepThresholdWorld = cfg.stepThresholdSvg * esc * runtimeConfig.reachScale;
+    const stepThresholdWorld =
+      cfg.stepThresholdSvg * esc * runtimeConfig.reachScale;
     const dirFrente = Vec2.fromAngle(radMov, 1);
 
     inst.ikPatas = inst.patas.map((pataDom, idx) => {
@@ -1049,7 +1262,7 @@ const AranhasCinematicaIK = (() => {
         pairCfg.f,
         pairCfg.t,
         bendDir,
-        cfg
+        cfg,
       );
 
       // Cacheia referências DOM internas da pata para atualização direta dos vértices SVG
@@ -1075,9 +1288,13 @@ const AranhasCinematicaIK = (() => {
         goliasTarsoAcento: pataDom.el.querySelector(".golias-tarso-acento"),
         goliasCerdasFemurL: pataDom.el.querySelector(".golias-cerdas-femur-l"),
         goliasCerdasFemurC: pataDom.el.querySelector(".golias-cerdas-femur-c"),
-        goliasCerdasDistalL: pataDom.el.querySelector(".golias-cerdas-distal-l"),
-        goliasCerdasDistalC: pataDom.el.querySelector(".golias-cerdas-distal-c"),
-        goliasGarras: pataDom.el.querySelector(".golias-garras")
+        goliasCerdasDistalL: pataDom.el.querySelector(
+          ".golias-cerdas-distal-l",
+        ),
+        goliasCerdasDistalC: pataDom.el.querySelector(
+          ".golias-cerdas-distal-c",
+        ),
+        goliasGarras: pataDom.el.querySelector(".golias-garras"),
       };
 
       // Remove qualquer rotação rígida antiga dos grupos <g>, pois os próprios vértices (A -> K -> M -> F) são atualizados via IK
@@ -1125,7 +1342,10 @@ const AranhasCinematicaIK = (() => {
       if (other.pairIndex === leg.pairIndex && other.side !== leg.side) {
         return false;
       }
-      if (other.side === leg.side && Math.abs(other.pairIndex - leg.pairIndex) === 1) {
+      if (
+        other.side === leg.side &&
+        Math.abs(other.pairIndex - leg.pairIndex) === 1
+      ) {
         return false;
       }
     }
@@ -1141,7 +1361,7 @@ const AranhasCinematicaIK = (() => {
   function smoothNoise1D(t, seed = 0) {
     return (
       Math.sin(t * 0.73 + seed * 1.9) * 0.55 +
-      Math.sin(t * 1.67 + seed * 3.7) * 0.30 +
+      Math.sin(t * 1.67 + seed * 3.7) * 0.3 +
       Math.sin(t * 3.11 + seed * 5.3) * 0.15
     );
   }
@@ -1204,7 +1424,7 @@ const AranhasCinematicaIK = (() => {
           // Atração suave para a borda do card + componente tangencial para contornar
           const nxC = dxC / dC;
           const nyC = dyC / dC;
-          const dirContorno = (inst.uid % 2 === 0 ? 1 : -1);
+          const dirContorno = inst.uid % 2 === 0 ? 1 : -1;
           const tangX = -nyC * dirContorno;
           const tangY = nxC * dirContorno;
           const pesoBorda = dC < 24 ? 0.15 : 0.42;
@@ -1216,7 +1436,7 @@ const AranhasCinematicaIK = (() => {
           Math.hypot(x - c.left, y - c.top),
           Math.hypot(x - c.right, y - c.top),
           Math.hypot(x - c.right, y - c.bottom),
-          Math.hypot(x - c.left, y - c.bottom)
+          Math.hypot(x - c.left, y - c.bottom),
         );
         if (dQuina < 30) nearCorner = true;
       }
@@ -1231,9 +1451,11 @@ const AranhasCinematicaIK = (() => {
     // Repulsão suave muito perto da parede (para circular rente sem sair antes da hora)
     const wallMargin = Math.max(38, tam * 0.65);
     if (x < wallMargin) steerX += (1 - x / wallMargin) * 1.45;
-    else if (x > larg - wallMargin) steerX -= (1 - (larg - x) / wallMargin) * 1.45;
+    else if (x > larg - wallMargin)
+      steerX -= (1 - (larg - x) / wallMargin) * 1.45;
     if (y < wallMargin) steerY += (1 - y / wallMargin) * 1.45;
-    else if (y > alt - wallMargin) steerY -= (1 - (alt - y) / wallMargin) * 1.45;
+    else if (y > alt - wallMargin)
+      steerY -= (1 - (alt - y) / wallMargin) * 1.45;
 
     // Atualiza visualização de Debug do círculo de Wander
     if (inst._wanderCircleCenter) inst._wanderCircleCenter.set(cx, cy);
@@ -1246,22 +1468,43 @@ const AranhasCinematicaIK = (() => {
   function computeWander(inst, dt, maxSpeed, maxForce) {
     const circleDist = Math.max(42, inst.tamPx * 0.95);
     const circleRadius = Math.max(24, inst.tamPx * 0.55);
-    const noiseVal = smoothNoise1D((inst.tempoVida || 0) * 0.9, (inst.uid || 1) * 1.37);
+    const noiseVal = smoothNoise1D(
+      (inst.tempoVida || 0) * 0.9,
+      (inst.uid || 1) * 1.37,
+    );
     inst._wanderAngle += noiseVal * 2.4 * dt;
     inst._wanderAngle *= Math.pow(0.75, dt);
 
     const radFrente = (((inst.estado.angulo || 0) - 90) * Math.PI) / 180;
-    const forward = inst._velVec.magSq() > 4 ? inst._velVec.copy().normalize() : Vec2.fromAngle(radFrente);
+    const forward =
+      inst._velVec.magSq() > 4
+        ? inst._velVec.copy().normalize()
+        : Vec2.fromAngle(radFrente);
 
-    inst._wanderCircleCenter = Vec2.add(inst._posVec, Vec2.mult(forward, circleDist));
-    const displacement = Vec2.fromAngle(radFrente + inst._wanderAngle, circleRadius);
+    inst._wanderCircleCenter = Vec2.add(
+      inst._posVec,
+      Vec2.mult(forward, circleDist),
+    );
+    const displacement = Vec2.fromAngle(
+      radFrente + inst._wanderAngle,
+      circleRadius,
+    );
     inst._wanderTargetPoint = Vec2.add(inst._wanderCircleCenter, displacement);
 
-    const desired = Vec2.sub(inst._wanderTargetPoint, inst._posVec).setMag(maxSpeed * 0.82);
+    const desired = Vec2.sub(inst._wanderTargetPoint, inst._posVec).setMag(
+      maxSpeed * 0.82,
+    );
     return Vec2.sub(desired, inst._velVec).limit(maxForce * 0.8);
   }
 
-  function computeArrive(pos, vel, target, maxSpeed, maxForce, slowRadius = 105) {
+  function computeArrive(
+    pos,
+    vel,
+    target,
+    maxSpeed,
+    maxForce,
+    slowRadius = 105,
+  ) {
     const desired = Vec2.sub(target, pos);
     const d = desired.mag();
     if (d < 4) {
@@ -1275,7 +1518,14 @@ const AranhasCinematicaIK = (() => {
     return Vec2.sub(desired, vel).limit(maxForce);
   }
 
-  function computeFlee(pos, vel, threatPos, maxSpeed, maxForce, panicRadius = 260) {
+  function computeFlee(
+    pos,
+    vel,
+    threatPos,
+    maxSpeed,
+    maxForce,
+    panicRadius = 260,
+  ) {
     const away = Vec2.sub(pos, threatPos);
     const d = away.mag();
     if (d > panicRadius || d < 0.001) {
@@ -1323,7 +1573,16 @@ const AranhasCinematicaIK = (() => {
 
   // Gera cerdas inclinadas para trás acompanhando o fluxo natural das patas da Tarântula Golias
   // (sem efeito "escova de garrafa" a 90°!)
-  function gerarCerdasSegmentoGolias(x1, y1, x2, y2, comp, passos, seed, baseOff = 4.2) {
+  function gerarCerdasSegmentoGolias(
+    x1,
+    y1,
+    x2,
+    y2,
+    comp,
+    passos,
+    seed,
+    baseOff = 4.2,
+  ) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
@@ -1370,7 +1629,7 @@ const AranhasCinematicaIK = (() => {
         fx: ideal.x + s * (6 + chuteX * 0.55),
         fy: ideal.y + biasY + chuteY,
         lift: 0.7 + 0.3 * Math.abs(Math.sin(fase)),
-        snappy: true
+        snappy: true,
       };
     }
 
@@ -1383,13 +1642,21 @@ const AranhasCinematicaIK = (() => {
     if (flags.chuteUrticante && p === 3) {
       // Golias raspando o 4º par traseiro no abdômen
       const osc = Math.sin(t * 44 + (s === 1 ? Math.PI : 0)) * 12;
-      return { fx: centroSvg + s * (32 + osc), fy: 146 + Math.abs(osc), lift: 0.5 };
+      return {
+        fx: centroSvg + s * (32 + osc),
+        fy: 146 + Math.abs(osc),
+        lift: 0.5,
+      };
     }
     if (inst && inst.especie && inst.especie.id === "aranha_pavao") {
       if (flags.dancaPavao && p === 2) {
         // Aranha-Pavão: 3º par (robusto, pontas claras) erguido bem acima da cabeça, acenando alternado
         const aceno = Math.sin(t * 9 + (s === 1 ? 0 : Math.PI)) * 7;
-        return { fx: centroSvg + s * (30 + aceno * 0.6), fy: 14 + aceno, lift: 1.0 };
+        return {
+          fx: centroSvg + s * (30 + aceno * 0.6),
+          fy: 14 + aceno,
+          lift: 1.0,
+        };
       }
       if (flags.cortejoExibicao && (p === 0 || p === 2)) {
         // Semáforos exclusivos da Aranha-Pavão (Maratus) com 1º e 3º pares erguidos e vibrantes
@@ -1397,7 +1664,7 @@ const AranhasCinematicaIK = (() => {
         return {
           fx: ideal.x + s * (10 + osc),
           fy: ideal.y - (p === 0 ? 10 : 18) + Math.cos(t * 16) * 5,
-          lift: 0.85
+          lift: 0.85,
         };
       }
       if ((flags.cortejoZigueZague || flags.dancaCortejo) && p === 0) {
@@ -1407,13 +1674,24 @@ const AranhasCinematicaIK = (() => {
     }
     if (flags.disputaCombate && p <= 1) {
       const golpe = Math.sin(t * 28 + (s === 1 ? 0 : Math.PI) + p) * 11;
-      return { fx: ideal.x - s * 8 + golpe, fy: ideal.y - 10 - Math.abs(golpe) * 0.5, lift: 0.7 };
+      return {
+        fx: ideal.x - s * 8 + golpe,
+        fy: ideal.y - 10 - Math.abs(golpe) * 0.5,
+        lift: 0.7,
+      };
     }
     if (flags.disputaEsgrima && p === 0) {
       const toque = Math.sin(t * 24 + (s === 1 ? 0 : Math.PI * 0.85)) * 12;
-      return { fx: ideal.x - s * 10 + s * toque * 0.4, fy: ideal.y - 10 + toque, lift: 0.8 };
+      return {
+        fx: ideal.x - s * 10 + s * toque * 0.4,
+        fy: ideal.y - 10 + toque,
+        lift: 0.8,
+      };
     }
-    if ((flags.disputaAmeaca || flags.emDefesa || flags.armandoBoteGolias) && p <= 1) {
+    if (
+      (flags.disputaAmeaca || flags.emDefesa || flags.armandoBoteGolias) &&
+      p <= 1
+    ) {
       const vib = Math.sin(t * 18 + s) * 4;
       return { fx: ideal.x + s * (8 + vib), fy: ideal.y - 10, lift: 0.65 };
     }
@@ -1443,23 +1721,42 @@ const AranhasCinematicaIK = (() => {
       // - Pares dianteiros I e II estendem-se para frente prontos para agarrar/aterrissar!
       // - Pares traseiros III e IV ficam esticados para trás pelo impulso explosivo da catapulta!
       if (p <= 1) {
-        return { fx: ideal.x - s * 6, fy: ideal.y - 11, lift: 0.95, snappy: true };
+        return {
+          fx: ideal.x - s * 6,
+          fy: ideal.y - 11,
+          lift: 0.95,
+          snappy: true,
+        };
       }
-      return { fx: ideal.x - s * 5, fy: ideal.y + 10, lift: 0.85, snappy: true };
+      return {
+        fx: ideal.x - s * 5,
+        fy: ideal.y + 10,
+        lift: 0.85,
+        snappy: true,
+      };
     }
     if (flags.vibrandoTeia) {
       // Argiope web pumping: postura em X pulsando ritmicamente para confundir predadores
       const osc = Math.sin(t * 32 + p) * 4.5;
       const xOff = p === 0 ? -10 : p === 1 ? -14 : p === 2 ? -14 : -9;
       const yOff = p === 0 ? -8 : p === 1 ? -18 : p === 2 ? 18 : 8;
-      return { fx: ideal.x + s * (xOff + osc * 0.5), fy: ideal.y + yOff + osc, lift: 0.25, snappy: true };
+      return {
+        fx: ideal.x + s * (xOff + osc * 0.5),
+        fy: ideal.y + yOff + osc,
+        lift: 0.25,
+        snappy: true,
+      };
     }
     if (flags.emPosturaX) {
       // Argiope postura cruciforme icônica em "X": pares I+II unidos à frente e III+IV unidos atrás!
       const resp = Math.sin(t * 1.6 + p) * 1.1;
       if (p === 0) {
         const pluck = flags.beliscando && s === 1 ? Math.sin(t * 16) * 7.5 : 0;
-        return { fx: ideal.x - s * 7 + pluck * 0.4, fy: ideal.y + 3 + pluck, lift: flags.beliscando && s === 1 ? 0.55 : 0.08 };
+        return {
+          fx: ideal.x - s * 7 + pluck * 0.4,
+          fy: ideal.y + 3 + pluck,
+          lift: flags.beliscando && s === 1 ? 0.55 : 0.08,
+        };
       }
       if (p === 1) {
         return { fx: ideal.x - s * 13, fy: ideal.y - 16 + resp, lift: 0.05 };
@@ -1473,7 +1770,11 @@ const AranhasCinematicaIK = (() => {
       // Papa-Moscas tateia curiosamente o cursor com o 1º par dianteiro
       if (s === 1) {
         const tap = Math.sin(t * 13) * 6.5;
-        return { fx: centroSvg + 14 + tap * 0.4, fy: ideal.y - 10 + tap, lift: 0.8 };
+        return {
+          fx: centroSvg + 14 + tap * 0.4,
+          fy: ideal.y - 10 + tap,
+          lift: 0.8,
+        };
       }
       return { fx: ideal.x - s * 3, fy: ideal.y - 5, lift: 0.45 };
     }
@@ -1493,7 +1794,7 @@ const AranhasCinematicaIK = (() => {
       return {
         fx: leg.anchorSvgBase.x + (ideal.x - leg.anchorSvgBase.x) * tuck,
         fy: leg.anchorSvgBase.y + (ideal.y - leg.anchorSvgBase.y) * tuck,
-        lift: 0
+        lift: 0,
       };
     }
 
@@ -1501,18 +1802,30 @@ const AranhasCinematicaIK = (() => {
     if (!flags.andando && !flags.noAr && inst.comportamentoAtual) {
       const tm = inst.tempoComportamento || 0;
       const bocaY = centroSvg * 0.62;
-      if (inst.comportamentoAtual === "banho_completo" || inst.comportamentoAtual === "grooming") {
+      if (
+        inst.comportamentoAtual === "banho_completo" ||
+        inst.comportamentoAtual === "grooming"
+      ) {
         // Grooming: leva uma pata dianteira até as quelíceras/pedipalpos e faz 3-5 passadas ritmadas, trocando de pata!
-        const seq = inst.comportamentoAtual === "banho_completo"
-          ? [{ par: 0, lado: -1 }, { par: 0, lado: 1 }, { par: 1, lado: -1 }, { par: 1, lado: 1 }]
-          : [{ par: 0, lado: -1 }, { par: 0, lado: 1 }];
+        const seq =
+          inst.comportamentoAtual === "banho_completo"
+            ? [
+                { par: 0, lado: -1 },
+                { par: 0, lado: 1 },
+                { par: 1, lado: -1 },
+                { par: 1, lado: 1 },
+              ]
+            : [
+                { par: 0, lado: -1 },
+                { par: 0, lado: 1 },
+              ];
         const atual = seq[Math.floor(tm / 0.82) % seq.length];
         if (p === atual.par && s === atual.lado) {
           const stroke = Math.sin(tm * 18) * 5.2;
           return {
             fx: centroSvg + s * (7.5 + Math.abs(stroke) * 0.4),
             fy: bocaY - 3 + stroke,
-            lift: 0.85
+            lift: 0.85,
           };
         }
       } else if (inst.comportamentoAtual === "soneca_espreguica") {
@@ -1522,14 +1835,22 @@ const AranhasCinematicaIK = (() => {
           return {
             fx: leg.anchorSvgBase.x + (ideal.x - leg.anchorSvgBase.x) * tuck,
             fy: leg.anchorSvgBase.y + (ideal.y - leg.anchorSvgBase.y) * tuck,
-            lift: 0
+            lift: 0,
           };
         } else if (tm < 2.18 && p === 0) {
           const ext = Math.sin(((tm - 1.55) / 0.63) * Math.PI);
-          return { fx: ideal.x - s * 4 * ext, fy: ideal.y - 11 * ext, lift: 0.45 * ext };
+          return {
+            fx: ideal.x - s * 4 * ext,
+            fy: ideal.y - 11 * ext,
+            lift: 0.45 * ext,
+          };
         } else if (tm >= 2.18 && tm < 2.85 && p === 3) {
           const ext = Math.sin(((tm - 2.18) / 0.67) * Math.PI);
-          return { fx: ideal.x - s * 3 * ext, fy: ideal.y + 11 * ext, lift: 0.4 * ext };
+          return {
+            fx: ideal.x - s * 3 * ext,
+            fy: ideal.y + 11 * ext,
+            lift: 0.4 * ext,
+          };
         }
       } else if (inst.comportamentoAtual === "probing" && p === 0) {
         // Tateia o ar à frente alternando delicadamente as 2 patas dianteiras
@@ -1540,12 +1861,24 @@ const AranhasCinematicaIK = (() => {
         const ladoAtivo = Math.floor(tm / 1.05) % 2 === 0 ? -1 : 1;
         if (s === ladoAtivo) {
           const brush = Math.sin(tm * 13) * 8;
-          return { fx: centroSvg + s * (20 + Math.abs(brush) * 0.5), fy: centroSvg * 1.48 + brush, lift: 0.6 };
+          return {
+            fx: centroSvg + s * (20 + Math.abs(brush) * 0.5),
+            fy: centroSvg * 1.48 + brush,
+            lift: 0.6,
+          };
         }
-      } else if (inst.comportamentoAtual === "beliscar_teia" && p === 0 && s === 1) {
+      } else if (
+        inst.comportamentoAtual === "beliscar_teia" &&
+        p === 0 &&
+        s === 1
+      ) {
         // Web Plucking: puxa e solta um fio 2-3 vezes rapidamente
         const pluck = Math.sin(tm * 19) * 6.5;
-        return { fx: ideal.x - s * 3 + pluck * 0.3, fy: ideal.y - 4 + pluck, lift: 0.55 };
+        return {
+          fx: ideal.x - s * 3 + pluck * 0.3,
+          fy: ideal.y - 4 + pluck,
+          lift: 0.55,
+        };
       }
     }
     return null;
@@ -1557,8 +1890,8 @@ const AranhasCinematicaIK = (() => {
   const LEG_CORRIDORS = [
     { min: 0.24, max: 0.78 },
     { min: 0.96, max: 1.48 },
-    { min: 1.67, max: 2.20 },
-    { min: 2.37, max: 2.93 }
+    { min: 1.67, max: 2.2 },
+    { min: 2.37, max: 2.93 },
   ];
 
   function obterCentroCorredorSvg(inst, centroSvg) {
@@ -1588,7 +1921,7 @@ const AranhasCinematicaIK = (() => {
       y: cy - Math.cos(angClamped) * r,
       ang: angClamped,
       r,
-      clamped: true
+      clamped: true,
     };
   }
 
@@ -1615,7 +1948,7 @@ const AranhasCinematicaIK = (() => {
     const ehGolias = inst.especie.id === "tarantula_golias";
     const c = obterCentroCorredorSvg(inst, centroSvg);
     // Folga angular mínima adicional entre patas vizinhas (maior na Golias por ter membros mais largos)
-    const minAngGap = ehGolias ? 0.30 : 0.24; // ~17° Golias, ~14° demais espécies
+    const minAngGap = ehGolias ? 0.3 : 0.24; // ~17° Golias, ~14° demais espécies
 
     for (const side of [-1, 1]) {
       const legsSide = inst.ikPatas
@@ -1631,8 +1964,24 @@ const AranhasCinematicaIK = (() => {
       for (let i = 0; i < legsSide.length; i++) {
         const leg = legsSide[i];
         const corr = LEG_CORRIDORS[leg.pairIndex] || LEG_CORRIDORS[0];
-        const pf = projetarNoCorredor(leg.footSvg.x, leg.footSvg.y, c.x, c.y, side, corr.min, corr.max);
-        const pk = projetarNoCorredor(leg.kneeSvg.x, leg.kneeSvg.y, c.x, c.y, side, corr.min, corr.max);
+        const pf = projetarNoCorredor(
+          leg.footSvg.x,
+          leg.footSvg.y,
+          c.x,
+          c.y,
+          side,
+          corr.min,
+          corr.max,
+        );
+        const pk = projetarNoCorredor(
+          leg.kneeSvg.x,
+          leg.kneeSvg.y,
+          c.x,
+          c.y,
+          side,
+          corr.min,
+          corr.max,
+        );
         leg._corridorClamped = pf.clamped;
         footAngs.push(pf.ang);
         footRadii.push(pf.r);
@@ -1647,15 +1996,27 @@ const AranhasCinematicaIK = (() => {
             const mid = (footAngs[i] + footAngs[i + 1]) * 0.5;
             const cFront = LEG_CORRIDORS[legsSide[i].pairIndex];
             const cBack = LEG_CORRIDORS[legsSide[i + 1].pairIndex];
-            footAngs[i] = Math.max(cFront.min, Math.min(cFront.max, mid - minAngGap * 0.5));
-            footAngs[i + 1] = Math.max(cBack.min, Math.min(cBack.max, mid + minAngGap * 0.5));
+            footAngs[i] = Math.max(
+              cFront.min,
+              Math.min(cFront.max, mid - minAngGap * 0.5),
+            );
+            footAngs[i + 1] = Math.max(
+              cBack.min,
+              Math.min(cBack.max, mid + minAngGap * 0.5),
+            );
           }
           if (kneeAngs[i + 1] - kneeAngs[i] < minAngGap) {
             const midK = (kneeAngs[i] + kneeAngs[i + 1]) * 0.5;
             const cFront = LEG_CORRIDORS[legsSide[i].pairIndex];
             const cBack = LEG_CORRIDORS[legsSide[i + 1].pairIndex];
-            kneeAngs[i] = Math.max(cFront.min, Math.min(cFront.max, midK - minAngGap * 0.5));
-            kneeAngs[i + 1] = Math.max(cBack.min, Math.min(cBack.max, midK + minAngGap * 0.5));
+            kneeAngs[i] = Math.max(
+              cFront.min,
+              Math.min(cFront.max, midK - minAngGap * 0.5),
+            );
+            kneeAngs[i + 1] = Math.max(
+              cBack.min,
+              Math.min(cBack.max, midK + minAngGap * 0.5),
+            );
           }
         }
       }
@@ -1670,15 +2031,44 @@ const AranhasCinematicaIK = (() => {
         leg.kneeSvg.y = c.y - Math.cos(kneeAngs[i]) * kneeRadii[i];
 
         const toTip = Vec2.sub(leg.footSvg, leg.kneeSvg);
-        const tipPerp = toTip.perp().normalize().mult(leg.bendDir * (cfg.tibiaCurveSvg || 3.0));
+        const tipPerp = toTip
+          .perp()
+          .normalize()
+          .mult(leg.bendDir * (cfg.tibiaCurveSvg || 3.0));
         const rawAnkle = Vec2.lerp(leg.kneeSvg, leg.footSvg, 0.54).add(tipPerp);
-        const pa = projetarNoCorredor(rawAnkle.x, rawAnkle.y, c.x, c.y, side, corr.min, corr.max);
+        const pa = projetarNoCorredor(
+          rawAnkle.x,
+          rawAnkle.y,
+          c.x,
+          c.y,
+          side,
+          corr.min,
+          corr.max,
+        );
         leg.ankleSvg.x = pa.x;
         leg.ankleSvg.y = pa.y;
 
-        leg.kneePos = svgParaMundo(leg.kneeSvg.x, leg.kneeSvg.y, st, inst.tamPx, centroSvg);
-        leg.anklePos = svgParaMundo(leg.ankleSvg.x, leg.ankleSvg.y, st, inst.tamPx, centroSvg);
-        leg.renderFootWorld = svgParaMundo(leg.footSvg.x, leg.footSvg.y, st, inst.tamPx, centroSvg);
+        leg.kneePos = svgParaMundo(
+          leg.kneeSvg.x,
+          leg.kneeSvg.y,
+          st,
+          inst.tamPx,
+          centroSvg,
+        );
+        leg.anklePos = svgParaMundo(
+          leg.ankleSvg.x,
+          leg.ankleSvg.y,
+          st,
+          inst.tamPx,
+          centroSvg,
+        );
+        leg.renderFootWorld = svgParaMundo(
+          leg.footSvg.x,
+          leg.footSvg.y,
+          st,
+          inst.tamPx,
+          centroSvg,
+        );
       }
     }
   }
@@ -1718,9 +2108,15 @@ const AranhasCinematicaIK = (() => {
         const dTibia = `M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)}`;
         const dTarso = `M${mx.toFixed(1)} ${my.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`;
 
-        if (dom.goliasFemurBorda) dom.goliasFemurBorda.setAttribute("d", dFemur);
-        if (dom.goliasFemurMiolo) dom.goliasFemurMiolo.setAttribute("d", dFemur);
-        if (dom.goliasFemurFio) dom.goliasFemurFio.setAttribute("d", `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)}`);
+        if (dom.goliasFemurBorda)
+          dom.goliasFemurBorda.setAttribute("d", dFemur);
+        if (dom.goliasFemurMiolo)
+          dom.goliasFemurMiolo.setAttribute("d", dFemur);
+        if (dom.goliasFemurFio)
+          dom.goliasFemurFio.setAttribute(
+            "d",
+            `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)}`,
+          );
 
         // Faixa patelar de destaque exatamente sobre a articulação do joelho (kx, ky)
         if (dom.goliasPatelaAcento) {
@@ -1728,13 +2124,20 @@ const AranhasCinematicaIK = (() => {
           const p1y = ay + (ky - ay) * 0.68;
           const p2x = kx + (mx - kx) * 0.32;
           const p2y = ky + (my - ky) * 0.32;
-          dom.goliasPatelaAcento.setAttribute("d", `M${p1x.toFixed(1)} ${p1y.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)} L${p2x.toFixed(1)} ${p2y.toFixed(1)}`);
+          dom.goliasPatelaAcento.setAttribute(
+            "d",
+            `M${p1x.toFixed(1)} ${p1y.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)} L${p2x.toFixed(1)} ${p2y.toFixed(1)}`,
+          );
         }
 
-        if (dom.goliasDistalBorda) dom.goliasDistalBorda.setAttribute("d", dTibia);
-        if (dom.goliasDistalMiolo) dom.goliasDistalMiolo.setAttribute("d", dTibia);
-        if (dom.goliasTarsoBorda) dom.goliasTarsoBorda.setAttribute("d", dTarso);
-        if (dom.goliasTarsoAcento) dom.goliasTarsoAcento.setAttribute("d", dTarso);
+        if (dom.goliasDistalBorda)
+          dom.goliasDistalBorda.setAttribute("d", dTibia);
+        if (dom.goliasDistalMiolo)
+          dom.goliasDistalMiolo.setAttribute("d", dTibia);
+        if (dom.goliasTarsoBorda)
+          dom.goliasTarsoBorda.setAttribute("d", dTarso);
+        if (dom.goliasTarsoAcento)
+          dom.goliasTarsoAcento.setAttribute("d", dTarso);
 
         if (dom.kneeCircle) {
           dom.kneeCircle.setAttribute("cx", kx.toFixed(1));
@@ -1762,47 +2165,118 @@ const AranhasCinematicaIK = (() => {
           const g1y = fy + uy * 2.8 + ny * 1.6;
           const g2x = fx + ux * 2.8 - nx * 1.6;
           const g2y = fy + uy * 2.8 - ny * 1.6;
-          dom.goliasGarras.setAttribute("d", `M${fx.toFixed(1)} ${fy.toFixed(1)} L${g1x.toFixed(1)} ${g1y.toFixed(1)} M${fx.toFixed(1)} ${fy.toFixed(1)} L${g2x.toFixed(1)} ${g2y.toFixed(1)}`);
+          dom.goliasGarras.setAttribute(
+            "d",
+            `M${fx.toFixed(1)} ${fy.toFixed(1)} L${g1x.toFixed(1)} ${g1y.toFixed(1)} M${fx.toFixed(1)} ${fy.toFixed(1)} L${g2x.toFixed(1)} ${g2y.toFixed(1)}`,
+          );
         }
 
         // Cerdas sensoriais superdensas e inclinadas acompanhando o fêmur e a tíbia/tarso robustos da Golias
         if (dom.goliasCerdasFemurL) {
-          dom.goliasCerdasFemurL.setAttribute("d", gerarCerdasSegmentoGolias(ax, ay, kx, ky, 6.8, 13, leg.pairIndex + 5, 4.9));
+          dom.goliasCerdasFemurL.setAttribute(
+            "d",
+            gerarCerdasSegmentoGolias(
+              ax,
+              ay,
+              kx,
+              ky,
+              6.8,
+              13,
+              leg.pairIndex + 5,
+              4.9,
+            ),
+          );
         }
         if (dom.goliasCerdasFemurC) {
-          dom.goliasCerdasFemurC.setAttribute("d", gerarCerdasSegmentoGolias(ax, ay, kx, ky, 4.6, 20, leg.pairIndex + 1, 4.7));
+          dom.goliasCerdasFemurC.setAttribute(
+            "d",
+            gerarCerdasSegmentoGolias(
+              ax,
+              ay,
+              kx,
+              ky,
+              4.6,
+              20,
+              leg.pairIndex + 1,
+              4.7,
+            ),
+          );
         }
         if (dom.goliasCerdasDistalL) {
-          dom.goliasCerdasDistalL.setAttribute("d", gerarCerdasSegmentoGolias(kx, ky, fx, fy, 5.8, 12, leg.pairIndex + 7, 3.4));
+          dom.goliasCerdasDistalL.setAttribute(
+            "d",
+            gerarCerdasSegmentoGolias(
+              kx,
+              ky,
+              fx,
+              fy,
+              5.8,
+              12,
+              leg.pairIndex + 7,
+              3.4,
+            ),
+          );
         }
         if (dom.goliasCerdasDistalC) {
-          dom.goliasCerdasDistalC.setAttribute("d", gerarCerdasSegmentoGolias(kx, ky, fx, fy, 4.0, 18, leg.pairIndex + 3, 3.2));
+          dom.goliasCerdasDistalC.setAttribute(
+            "d",
+            gerarCerdasSegmentoGolias(
+              kx,
+              ky,
+              fx,
+              fy,
+              4.0,
+              18,
+              leg.pairIndex + 3,
+              3.2,
+            ),
+          );
         }
       } else {
         // Demais 6 espécies: afilamento real em 3 segmentos (Fêmur grosso -> Tíbia média -> Tarso fino/curvo)
-        const ehPernaLonga = inst.especie.id === "aranha_joro" || inst.especie.id === "tecela_canto";
+        const ehPernaLonga =
+          inst.especie.id === "aranha_joro" ||
+          inst.especie.id === "tecela_canto";
         if (dom.femurPath) {
-          dom.femurPath.setAttribute("d", `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)}`);
+          dom.femurPath.setAttribute(
+            "d",
+            `M${ax.toFixed(1)} ${ay.toFixed(1)} L${kx.toFixed(1)} ${ky.toFixed(1)}`,
+          );
         }
         if (dom.tarsoPath) {
           if (dom.distalPath) {
             if (ehPernaLonga) {
               const qx = (kx + mx) * 0.5 + (mx - kx) * 0.06;
               const qy = (ky + my) * 0.5 - leg.bendDir * 1.4;
-              dom.distalPath.setAttribute("d", `M${kx.toFixed(1)} ${ky.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`);
+              dom.distalPath.setAttribute(
+                "d",
+                `M${kx.toFixed(1)} ${ky.toFixed(1)} Q${qx.toFixed(1)} ${qy.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`,
+              );
             } else {
-              dom.distalPath.setAttribute("d", `M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)}`);
+              dom.distalPath.setAttribute(
+                "d",
+                `M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)}`,
+              );
             }
           }
           if (ehPernaLonga) {
             const tx = (mx + fx) * 0.5;
             const ty = (my + fy) * 0.5 + leg.bendDir * 1.1;
-            dom.tarsoPath.setAttribute("d", `M${mx.toFixed(1)} ${my.toFixed(1)} Q${tx.toFixed(1)} ${ty.toFixed(1)} ${fx.toFixed(1)} ${fy.toFixed(1)}`);
+            dom.tarsoPath.setAttribute(
+              "d",
+              `M${mx.toFixed(1)} ${my.toFixed(1)} Q${tx.toFixed(1)} ${ty.toFixed(1)} ${fx.toFixed(1)} ${fy.toFixed(1)}`,
+            );
           } else {
-            dom.tarsoPath.setAttribute("d", `M${mx.toFixed(1)} ${my.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`);
+            dom.tarsoPath.setAttribute(
+              "d",
+              `M${mx.toFixed(1)} ${my.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`,
+            );
           }
         } else if (dom.distalPath) {
-          dom.distalPath.setAttribute("d", `M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`);
+          dom.distalPath.setAttribute(
+            "d",
+            `M${kx.toFixed(1)} ${ky.toFixed(1)} L${mx.toFixed(1)} ${my.toFixed(1)} L${fx.toFixed(1)} ${fy.toFixed(1)}`,
+          );
         }
         if (dom.kneeCircle) {
           dom.kneeCircle.setAttribute("cx", kx.toFixed(1));
@@ -1822,20 +2296,32 @@ const AranhasCinematicaIK = (() => {
           const a1y = ay + (ky - ay) * 0.45;
           const a2x = ax + (kx - ax) * 0.74;
           const a2y = ay + (ky - ay) * 0.74;
-          dom.anelFemur.setAttribute("d", `M${a1x.toFixed(1)} ${a1y.toFixed(1)} L${a2x.toFixed(1)} ${a2y.toFixed(1)}`);
+          dom.anelFemur.setAttribute(
+            "d",
+            `M${a1x.toFixed(1)} ${a1y.toFixed(1)} L${a2x.toFixed(1)} ${a2y.toFixed(1)}`,
+          );
         }
         if (dom.anelDistal) {
           const b1x = kx + (mx - kx) * 0.28;
           const b1y = ky + (my - ky) * 0.28;
           const b2x = kx + (mx - kx) * 0.68;
           const b2y = ky + (my - ky) * 0.68;
-          dom.anelDistal.setAttribute("d", `M${b1x.toFixed(1)} ${b1y.toFixed(1)} L${b2x.toFixed(1)} ${b2y.toFixed(1)}`);
+          dom.anelDistal.setAttribute(
+            "d",
+            `M${b1x.toFixed(1)} ${b1y.toFixed(1)} L${b2x.toFixed(1)} ${b2y.toFixed(1)}`,
+          );
         }
       }
     }
   }
 
-  function atualizarBiomecanicaAranha(inst, dt, flags, cursorAtual, presasAtivas) {
+  function atualizarBiomecanicaAranha(
+    inst,
+    dt,
+    flags,
+    cursorAtual,
+    presasAtivas,
+  ) {
     const st = inst.estado;
     if (!inst.ikPatas || inst.ikPatas.length !== inst.patas.length) {
       inicializarPatasIK(inst);
@@ -1856,16 +2342,41 @@ const AranhasCinematicaIK = (() => {
       st.tipo !== "rapel_fio" &&
       st.tipo !== "ballooning";
 
-    if (livreParaSteering && (runtimeConfig.mode === "seek" || runtimeConfig.mode === "flee" || runtimeConfig.poi)) {
+    if (
+      livreParaSteering &&
+      (runtimeConfig.mode === "seek" ||
+        runtimeConfig.mode === "flee" ||
+        runtimeConfig.poi)
+    ) {
       const maxSpeed = cfg.baseMaxSpeed * speedScale;
       const maxForce = cfg.baseMaxForce * speedScale;
       inst._posVec.set(st.x, st.y);
       let steering = new Vec2(0, 0);
 
       if (runtimeConfig.mode === "seek" && cursorAtual && cursorAtual.ativo) {
-        steering.add(computeArrive(inst._posVec, inst._velVec, new Vec2(cursorAtual.x, cursorAtual.y), maxSpeed * 1.15, maxForce * 1.25, 110));
-      } else if (runtimeConfig.mode === "flee" && cursorAtual && cursorAtual.ativo) {
-        const fleeF = computeFlee(inst._posVec, inst._velVec, new Vec2(cursorAtual.x, cursorAtual.y), maxSpeed * 1.35, maxForce * 1.5, 280);
+        steering.add(
+          computeArrive(
+            inst._posVec,
+            inst._velVec,
+            new Vec2(cursorAtual.x, cursorAtual.y),
+            maxSpeed * 1.15,
+            maxForce * 1.25,
+            110,
+          ),
+        );
+      } else if (
+        runtimeConfig.mode === "flee" &&
+        cursorAtual &&
+        cursorAtual.ativo
+      ) {
+        const fleeF = computeFlee(
+          inst._posVec,
+          inst._velVec,
+          new Vec2(cursorAtual.x, cursorAtual.y),
+          maxSpeed * 1.35,
+          maxForce * 1.5,
+          280,
+        );
         if (fleeF.magSq() > 1) steering.add(fleeF);
         else steering.add(computeWander(inst, dt, maxSpeed * 0.7, maxForce));
       } else if (runtimeConfig.poi) {
@@ -1873,21 +2384,54 @@ const AranhasCinematicaIK = (() => {
         const dPoi = Vec2.dist(inst._posVec, runtimeConfig.poi.pos);
         if (dPoi < 36) {
           runtimeConfig.poi.arrivedTime += dt;
-          steering.add(computeArrive(inst._posVec, inst._velVec, runtimeConfig.poi.pos, maxSpeed * 0.65, maxForce, 85));
+          steering.add(
+            computeArrive(
+              inst._posVec,
+              inst._velVec,
+              runtimeConfig.poi.pos,
+              maxSpeed * 0.65,
+              maxForce,
+              85,
+            ),
+          );
           if (runtimeConfig.poi.arrivedTime > 1.5) runtimeConfig.poi = null;
         } else {
-          steering.add(computeArrive(inst._posVec, inst._velVec, runtimeConfig.poi.pos, maxSpeed * 1.1, maxForce * 1.15, 105));
+          steering.add(
+            computeArrive(
+              inst._posVec,
+              inst._velVec,
+              runtimeConfig.poi.pos,
+              maxSpeed * 1.1,
+              maxForce * 1.15,
+              105,
+            ),
+          );
         }
-        if (runtimeConfig.poi && runtimeConfig.poi.life > runtimeConfig.poi.maxLife) {
+        if (
+          runtimeConfig.poi &&
+          runtimeConfig.poi.life > runtimeConfig.poi.maxLife
+        ) {
           runtimeConfig.poi = null;
         }
       }
 
       // Wall Avoidance suave quando guiada por Steering interativo
-      steering.add(computeWallAvoidance(inst._posVec, inst._velVec, larg, alt, maxSpeed, maxForce));
+      steering.add(
+        computeWallAvoidance(
+          inst._posVec,
+          inst._velVec,
+          larg,
+          alt,
+          maxSpeed,
+          maxForce,
+        ),
+      );
 
       // Locomoção Start-Stop característica de Salticidae (Papa-moscas)
-      if (cfg.gaitStyle === "start_stop_jumper" && runtimeConfig.mode !== "flee") {
+      if (
+        cfg.gaitStyle === "start_stop_jumper" &&
+        runtimeConfig.mode !== "flee"
+      ) {
         if (inst._pauseScanTimer > 0) {
           inst._pauseScanTimer -= dt;
           steering.set(0, 0);
@@ -1922,7 +2466,9 @@ const AranhasCinematicaIK = (() => {
       const vx = (st.x - (inst._xAntIK ?? st.x)) / Math.max(0.004, dt);
       const vy = (st.y - (inst._yAntIK ?? st.y)) / Math.max(0.004, dt);
       const novaVel = new Vec2(vx, vy);
-      inst._lastSteeringVec = Vec2.sub(novaVel, inst._velVec).div(Math.max(0.01, dt)).limit(cfg.baseMaxForce * 1.6);
+      inst._lastSteeringVec = Vec2.sub(novaVel, inst._velVec)
+        .div(Math.max(0.01, dt))
+        .limit(cfg.baseMaxForce * 1.6);
       inst._velVec = novaVel;
       inst._posVec.set(st.x, st.y);
       computeWander(inst, dt, cfg.baseMaxSpeed, cfg.baseMaxForce);
@@ -1937,15 +2483,30 @@ const AranhasCinematicaIK = (() => {
     inst._angAntIK = st.angulo;
 
     // 1. Balanço elástico sutil do Abdômen articulado no pedicelo (atraso suave em curvas, sem tremer!)
-    const swayAmpDeg = velEsc > 10 ? Math.min(2.6, (cfg.abdomenSwayAmp || 0.035) * (180 / Math.PI) * 0.85) : 0;
-    inst._swayPhase = (inst._swayPhase || 0) + dt * (velEsc > 10 ? 3.2 + velEsc * 0.028 : 1.0);
-    const alvoInercia = Math.max(-11, Math.min(11, -velAng * 0.065 + Math.sin(inst._swayPhase) * swayAmpDeg));
-    const forcaMola = (alvoInercia - inst._inerciaAbd) * (18 * (cfg.abdomenFollowRate || 3.8)) - inst._velInerciaAbd * 18;
+    const swayAmpDeg =
+      velEsc > 10
+        ? Math.min(2.6, (cfg.abdomenSwayAmp || 0.035) * (180 / Math.PI) * 0.85)
+        : 0;
+    inst._swayPhase =
+      (inst._swayPhase || 0) + dt * (velEsc > 10 ? 3.2 + velEsc * 0.028 : 1.0);
+    const alvoInercia = Math.max(
+      -11,
+      Math.min(11, -velAng * 0.065 + Math.sin(inst._swayPhase) * swayAmpDeg),
+    );
+    const forcaMola =
+      (alvoInercia - inst._inerciaAbd) * (18 * (cfg.abdomenFollowRate || 3.8)) -
+      inst._velInerciaAbd * 18;
     inst._velInerciaAbd += forcaMola * dt;
-    inst._inerciaAbd = Math.max(-12, Math.min(12, inst._inerciaAbd + inst._velInerciaAbd * dt));
+    inst._inerciaAbd = Math.max(
+      -12,
+      Math.min(12, inst._inerciaAbd + inst._velInerciaAbd * dt),
+    );
 
     // 2. Escaneamento rápido do cefalotórax (Saccades de Salticidae / Papa-moscas e Aranha-Pavão)
-    if (inst.especie.id === "papa_moscas" || inst.especie.id === "aranha_pavao") {
+    if (
+      inst.especie.id === "papa_moscas" ||
+      inst.especie.id === "aranha_pavao"
+    ) {
       inst._headSaccadeTimer -= dt;
       if (inst._headSaccadeTimer <= 0) {
         inst._headSaccadeTimer = 0.16 + Math.random() * 0.22;
@@ -1966,9 +2527,15 @@ const AranhasCinematicaIK = (() => {
           }
         }
         if (alvoOlhar) {
-          const angMundo = (Math.atan2(alvoOlhar.y - st.y, alvoOlhar.x - st.x) * 180) / Math.PI + 90;
+          const angMundo =
+            (Math.atan2(alvoOlhar.y - st.y, alvoOlhar.x - st.x) * 180) /
+              Math.PI +
+            90;
           const rel = diffAnguloGraus(angMundo, st.angulo);
-          inst._headSaccadeAng = Math.max(-16, Math.min(16, Math.round((rel * 0.45) / 4) * 4));
+          inst._headSaccadeAng = Math.max(
+            -16,
+            Math.min(16, Math.round((rel * 0.45) / 4) * 4),
+          );
         } else if (velEsc < 8) {
           // Nas pausas de observação, gira o cefalotórax para escanear o ambiente
           inst._headSaccadeAng = (Math.random() - 0.5) * 18;
@@ -1981,7 +2548,8 @@ const AranhasCinematicaIK = (() => {
     // 3. Coordenação de Marcha (Gait) e Cinemática Inversa das 8 Instâncias SpiderLeg
     const esc = inst.tamPx / cfg.viewBoxSize;
     const stepThresholdWorld = cfg.stepThresholdSvg * esc * reachScale;
-    const emergencyThresholdWorld = cfg.emergencyThresholdSvg * esc * reachScale;
+    const emergencyThresholdWorld =
+      cfg.emergencyThresholdSvg * esc * reachScale;
     const teleportThresholdWorld = inst.tamPx * 1.15;
 
     // 3.1 Atualiza âncoras e alvos ideais no espaço do mundo
@@ -2009,49 +2577,71 @@ const AranhasCinematicaIK = (() => {
     // 3.2 Ordena patas não-ativas pela distância ao alvo ideal (prioriza a pata mais esticada)
     if (!(flags && flags.segurada)) {
       const maxSteps = cfg.maxSimultaneousSteps || 4;
-    const estaGirando = Math.abs(velAng) > 26;
-    const quaseParada = velEsc < 9 && Math.abs(velAng) < 16;
-    const cadenceMult = (inst.personalidade && inst.personalidade.ritmo) || 1.0;
+      const estaGirando = Math.abs(velAng) > 26;
+      const quaseParada = velEsc < 9 && Math.abs(velAng) < 16;
+      const cadenceMult =
+        (inst.personalidade && inst.personalidade.ritmo) || 1.0;
 
-    // Limiar dinâmico:
-    // - Durante giros no próprio eixo, reduz levemente para produzir passos curtos e ágeis (estilo vídeo Itsy)
-    // - Quando para de andar, aciona "settling step" suave para nenhuma pata ficar esticada artificialmente
-    const effectiveThreshold = estaGirando
-      ? stepThresholdWorld * 0.72
-      : quaseParada
-        ? stepThresholdWorld * (cfg.idleSettleFactor || 0.50)
-        : stepThresholdWorld;
+      // Limiar dinâmico:
+      // - Durante giros no próprio eixo, reduz levemente para produzir passos curtos e ágeis (estilo vídeo Itsy)
+      // - Quando para de andar, aciona "settling step" suave para nenhuma pata ficar esticada artificialmente
+      const effectiveThreshold = estaGirando
+        ? stepThresholdWorld * 0.72
+        : quaseParada
+          ? stepThresholdWorld * (cfg.idleSettleFactor || 0.5)
+          : stepThresholdWorld;
 
-    const candidates = inst.ikPatas
-      .filter((l) => !l.isStepping && l.cooldown <= 0)
-      .map((l) => ({
-        leg: l,
-        dist: Vec2.dist(l.footPos, l.idealWorld) + l.pairIndex * 0.35
-      }))
-      .sort((a, b) => b.dist - a.dist);
+      const candidates = inst.ikPatas
+        .filter((l) => !l.isStepping && l.cooldown <= 0)
+        .map((l) => ({
+          leg: l,
+          dist: Vec2.dist(l.footPos, l.idealWorld) + l.pairIndex * 0.35,
+        }))
+        .sort((a, b) => b.dist - a.dist);
 
-    // Vetor velocidade efetivo (combina translação linear + velocidade tangencial de giro no próprio eixo)
-    for (let i = 0; i < candidates.length && activeStepsCount < maxSteps; i++) {
-      const item = candidates[i];
-      const leg = item.leg;
-      const distReal = Vec2.dist(leg.footPos, leg.idealWorld);
+      // Vetor velocidade efetivo (combina translação linear + velocidade tangencial de giro no próprio eixo)
+      for (
+        let i = 0;
+        i < candidates.length && activeStepsCount < maxSteps;
+        i++
+      ) {
+        const item = candidates[i];
+        const leg = item.leg;
+        const distReal = Vec2.dist(leg.footPos, leg.idealWorld);
 
-      const relAnchor = Vec2.sub(leg.idealWorld, inst._posVec);
-      const tangVel = relAnchor.perp().mult((velAng * Math.PI) / 180);
-      const effectiveVel = Vec2.add(inst._velVec, tangVel);
+        const relAnchor = Vec2.sub(leg.idealWorld, inst._posVec);
+        const tangVel = relAnchor.perp().mult((velAng * Math.PI) / 180);
+        const effectiveVel = Vec2.add(inst._velVec, tangVel);
 
-      // Verifica se a pata está perto do limite de extensão física ou saindo do corredor angular exclusivo
-      const scaleL = 0.74 + 0.26 * reachScale;
-      const maxReachWorld = (leg.baseFemurLenSvg + leg.baseTibiaLenSvg) * scaleL * esc;
-      const anchorFootDist = Vec2.dist(leg.anchorWorld, leg.footPos);
-      const overStretched = anchorFootDist > maxReachWorld * 0.86 || Boolean(leg._corridorClamped);
-      const legThreshold = leg.pairIndex === 3 ? effectiveThreshold * 0.85 : effectiveThreshold;
+        // Verifica se a pata está perto do limite de extensão física ou saindo do corredor angular exclusivo
+        const scaleL = 0.74 + 0.26 * reachScale;
+        const maxReachWorld =
+          (leg.baseFemurLenSvg + leg.baseTibiaLenSvg) * scaleL * esc;
+        const anchorFootDist = Vec2.dist(leg.anchorWorld, leg.footPos);
+        const overStretched =
+          anchorFootDist > maxReachWorld * 0.86 ||
+          Boolean(leg._corridorClamped);
+        const legThreshold =
+          leg.pairIndex === 3 ? effectiveThreshold * 0.85 : effectiveThreshold;
 
-        if (distReal > emergencyThresholdWorld || (overStretched && canLegStep(inst.ikPatas, leg))) {
-          leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult * 1.15);
+        if (
+          distReal > emergencyThresholdWorld ||
+          (overStretched && canLegStep(inst.ikPatas, leg))
+        ) {
+          leg.startStep(
+            effectiveVel,
+            speedScale,
+            stepThresholdWorld,
+            cadenceMult * 1.15,
+          );
           activeStepsCount++;
         } else if (distReal > legThreshold && canLegStep(inst.ikPatas, leg)) {
-          leg.startStep(effectiveVel, speedScale, stepThresholdWorld, cadenceMult);
+          leg.startStep(
+            effectiveVel,
+            speedScale,
+            stepThresholdWorld,
+            cadenceMult,
+          );
           activeStepsCount++;
         }
       }
@@ -2077,13 +2667,25 @@ const AranhasCinematicaIK = (() => {
       inst._inerciaAbd = Math.sin(t * 19) * 10;
     } else {
       const totalLift = Math.min(1, (liftGroupA + liftGroupB) * 0.25);
-      const diffGrupoNorm = Math.max(-1, Math.min(1, (liftGroupA - liftGroupB) * 0.25));
-      const alvoBobY = -totalLift * Math.min(0.95, (cfg.weightBobAmp || 0.55) * 0.52);
-      const alvoSwayX = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.75 : 0.35);
-      const alvoRoll = diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.85 : 0.45);
-      inst._bodyBobY = (inst._bodyBobY || 0) + (alvoBobY - (inst._bodyBobY || 0)) * Math.min(1, dt * 10);
-      inst._bodySwayX = (inst._bodySwayX || 0) + (alvoSwayX - (inst._bodySwayX || 0)) * Math.min(1, dt * 10);
-      inst._bodyRollDeg = (inst._bodyRollDeg || 0) + (alvoRoll - (inst._bodyRollDeg || 0)) * Math.min(1, dt * 10);
+      const diffGrupoNorm = Math.max(
+        -1,
+        Math.min(1, (liftGroupA - liftGroupB) * 0.25),
+      );
+      const alvoBobY =
+        -totalLift * Math.min(0.95, (cfg.weightBobAmp || 0.55) * 0.52);
+      const alvoSwayX =
+        diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.75 : 0.35);
+      const alvoRoll =
+        diffGrupoNorm * (cfg.gaitStyle === "heavy_cadenced" ? 0.85 : 0.45);
+      inst._bodyBobY =
+        (inst._bodyBobY || 0) +
+        (alvoBobY - (inst._bodyBobY || 0)) * Math.min(1, dt * 10);
+      inst._bodySwayX =
+        (inst._bodySwayX || 0) +
+        (alvoSwayX - (inst._bodySwayX || 0)) * Math.min(1, dt * 10);
+      inst._bodyRollDeg =
+        (inst._bodyRollDeg || 0) +
+        (alvoRoll - (inst._bodyRollDeg || 0)) * Math.min(1, dt * 10);
     }
 
     // 3.4 Garante corredores angulares exclusivos por par (matematicamente impossível cruzar patas em X!)
@@ -2116,8 +2718,14 @@ const AranhasCinematicaIK = (() => {
     const head = 7;
     ctx.beginPath();
     ctx.moveTo(end.x, end.y);
-    ctx.lineTo(end.x - head * Math.cos(ang - 0.45), end.y - head * Math.sin(ang - 0.45));
-    ctx.lineTo(end.x - head * Math.cos(ang + 0.45), end.y - head * Math.sin(ang + 0.45));
+    ctx.lineTo(
+      end.x - head * Math.cos(ang - 0.45),
+      end.y - head * Math.sin(ang - 0.45),
+    );
+    ctx.lineTo(
+      end.x - head * Math.cos(ang + 0.45),
+      end.y - head * Math.sin(ang + 0.45),
+    );
     ctx.closePath();
     ctx.fill();
   }
@@ -2127,7 +2735,8 @@ const AranhasCinematicaIK = (() => {
     const st = inst.estado;
     const cfg = inst._speciesCfg || obterConfigEspecie(inst.especie.id);
     const esc = inst.tamPx / cfg.viewBoxSize;
-    const stepThresholdWorld = cfg.stepThresholdSvg * esc * (runtimeConfig.reachScale || 1.0);
+    const stepThresholdWorld =
+      cfg.stepThresholdSvg * esc * (runtimeConfig.reachScale || 1.0);
 
     ctx.save();
 
@@ -2138,7 +2747,13 @@ const AranhasCinematicaIK = (() => {
       ctx.setLineDash([4, 4]);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(inst._wanderCircleCenter.x, inst._wanderCircleCenter.y, rWander, 0, Math.PI * 2);
+      ctx.arc(
+        inst._wanderCircleCenter.x,
+        inst._wanderCircleCenter.y,
+        rWander,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
 
       ctx.beginPath();
@@ -2150,7 +2765,13 @@ const AranhasCinematicaIK = (() => {
 
       ctx.fillStyle = "#FCF1D0";
       ctx.beginPath();
-      ctx.arc(inst._wanderTargetPoint.x, inst._wanderTargetPoint.y, 3.2, 0, Math.PI * 2);
+      ctx.arc(
+        inst._wanderTargetPoint.x,
+        inst._wanderTargetPoint.y,
+        3.2,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
 
@@ -2159,10 +2780,18 @@ const AranhasCinematicaIK = (() => {
       const leg = inst.ikPatas[i];
 
       // Círculo do limiar de passo ao redor do alvo ideal no solo
-      ctx.strokeStyle = leg.isStepping ? "rgba(244, 114, 182, 0.55)" : "rgba(252, 241, 208, 0.22)";
+      ctx.strokeStyle = leg.isStepping
+        ? "rgba(244, 114, 182, 0.55)"
+        : "rgba(252, 241, 208, 0.22)";
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(leg.idealWorld.x, leg.idealWorld.y, stepThresholdWorld, 0, Math.PI * 2);
+      ctx.arc(
+        leg.idealWorld.x,
+        leg.idealWorld.y,
+        stepThresholdWorld,
+        0,
+        Math.PI * 2,
+      );
       ctx.stroke();
 
       // Ponto alvo ideal
@@ -2200,7 +2829,12 @@ const AranhasCinematicaIK = (() => {
       desenharSetaDebug(new Vec2(st.x, st.y), inst._velVec, 0.55, "#38BDF8");
     }
     if (inst._lastSteeringVec) {
-      desenharSetaDebug(new Vec2(st.x, st.y), inst._lastSteeringVec, 0.28, "#FB923C");
+      desenharSetaDebug(
+        new Vec2(st.x, st.y),
+        inst._lastSteeringVec,
+        0.28,
+        "#FB923C",
+      );
     }
 
     // 4. Etiqueta de Telemetria FSM + Consciência (curiosity/caution/energy) + Micro-Animação ativa
@@ -2225,14 +2859,17 @@ const AranhasCinematicaIK = (() => {
     const line2 = `CUR:${Math.round(mem.curiosity)} CAU:${Math.round(mem.caution)} ENE:${Math.round(mem.energy)}`;
 
     ctx.font = "600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
-    const wBox = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 12;
+    const wBox =
+      Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 12;
     const bx = st.x - wBox * 0.5;
     const by = st.y - inst.tamPx * 0.62 - 30;
     ctx.fillStyle = "rgba(6, 12, 32, 0.84)";
     ctx.strokeStyle = "rgba(124, 167, 255, 0.55)";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(bx, by, wBox, 28, 5) : ctx.rect(bx, by, wBox, 28);
+    ctx.roundRect
+      ? ctx.roundRect(bx, by, wBox, 28, 5)
+      : ctx.rect(bx, by, wBox, 28);
     ctx.fill();
     ctx.stroke();
 
@@ -2285,6 +2922,18 @@ const AranhasCinematicaIK = (() => {
     ctx.restore();
   }
 
+  // Object Pool estático para vetores e matrizes de projeção (zero alocação dinâmica por tick -> 60 FPS)
+  const _shadowProjOut = { ox: 0, oy: 0, sx: 1, sy: 1, alpha: 0.25 };
+  function calcularProjecaoSombraMatricial(x, y, z, out) {
+    const zClamped = Math.max(-2.2, Number.isFinite(z) ? z : 0);
+    out.ox = 2.6 + Math.max(0, zClamped) * 0.65;
+    out.oy = 4.2 + Math.max(0, zClamped) * 0.85;
+    out.sx = 1 + Math.max(0, zClamped) * 0.015;
+    out.sy = 1 + Math.max(0, zClamped) * 0.012;
+    out.alpha = Math.max(0.08, 0.34 - Math.max(0, zClamped) * 0.012);
+    return out;
+  }
+
   function renderizarFrame(camadaEl, ativas, presasAtivas, ts) {
     if (!ativas.length && !presasAtivas.length && !runtimeConfig.poi) {
       if (ctx && canvasEl) ctx.clearRect(0, 0, larg, alt);
@@ -2299,7 +2948,8 @@ const AranhasCinematicaIK = (() => {
       desenharDebugUIScanner();
     }
 
-    const temaClaro = document.documentElement.getAttribute("data-tema-base") === "claro";
+    const temaClaro =
+      document.documentElement.getAttribute("data-tema-base") === "claro";
     const alphaSombraBase = temaClaro ? 0.24 : 0.48;
 
     // (Anel pulsante do Ponto de Interesse removido: aparecia como "onda de toque")
@@ -2311,7 +2961,10 @@ const AranhasCinematicaIK = (() => {
       const alturaVoo = Math.max(0, ((pr.escalaExtraX || 1) - 1) * 65);
       const sx = pr.x + alturaVoo * 0.85;
       const sy = pr.y + 3 + alturaVoo * 1.15;
-      const rx = Math.max(5, pr.tamPx * 0.28 * Math.max(0.55, 1 - alturaVoo * 0.015));
+      const rx = Math.max(
+        5,
+        pr.tamPx * 0.28 * Math.max(0.55, 1 - alturaVoo * 0.015),
+      );
       const ry = rx * 0.62;
       const alpha = alphaSombraBase * Math.max(0.28, 1 - alturaVoo * 0.022);
 
@@ -2328,11 +2981,17 @@ const AranhasCinematicaIK = (() => {
       ctx.restore();
     }
 
-    // 2. Sombras projetadas segmentadas das patas (deslocam conforme liftHeight) + sombra do corpo + Debug Vetorial
+    // 2. Nó hierárquico unificado SpiderNode (Sprite + Sombra projetada via matriz (X, Y, Z))
     for (let i = 0; i < ativas.length; i++) {
       const inst = ativas[i];
-      const st = inst.estado;
-      if (!st || !isFinite(st.x) || !isFinite(st.y)) continue;
+      const st = inst && inst.estado;
+      // Ciclo de vida conjunto: se invisível ou destruída, oculta/destrói sombra no mesmo tick
+      if (!inst || inst.visible === false || inst.destruida === true || !st || !isFinite(st.x) || !isFinite(st.y)) {
+        if (inst && inst.wrap && inst.wrap.style.display !== "none") {
+          inst.wrap.style.display = "none";
+        }
+        continue;
+      }
 
       const ehGolias = inst.especie.id === "tarantula_golias";
       const zDynamic = Number.isFinite(inst._alturaZ)
@@ -2345,6 +3004,7 @@ const AranhasCinematicaIK = (() => {
               ? 7
               : 0;
       const alturaAranha = Math.max(-2.2, zDynamic);
+      const proj = calcularProjecaoSombraMatricial(st.x, st.y, alturaAranha, _shadowProjOut);
 
       // 2.1 Sombra projetada segmentada de 3 juntas por pata (Anchor -> Knee -> Ankle -> Foot)
       // Descola suavemente do pé quando leg.liftHeight sobe e reconecta com nitidez no pouso!
@@ -2355,41 +3015,72 @@ const AranhasCinematicaIK = (() => {
         ctx.strokeStyle = `rgba(1, 5, 22, ${(alphaSombraBase * (ehGolias ? 0.85 : 0.68)).toFixed(3)})`;
         ctx.lineWidth = ehGolias ? 4.4 : 2.1;
 
-        const baseOffX = 2.6 + Math.max(0, alturaAranha) * 0.65;
-        const baseOffY = 4.2 + Math.max(0, alturaAranha) * 0.85;
+        const baseOffX = proj.ox;
+        const baseOffY = proj.oy;
 
         for (let k = 0; k < inst.ikPatas.length; k++) {
           const leg = inst.ikPatas[k];
           const footW = leg.renderFootWorld || leg.footPos;
           if (
-            !leg.anchorWorld || !leg.kneePos || !leg.anklePos || !footW ||
-            !isFinite(leg.anchorWorld.x) || !isFinite(leg.anchorWorld.y) ||
-            !isFinite(leg.kneePos.x) || !isFinite(leg.kneePos.y) ||
-            !isFinite(leg.anklePos.x) || !isFinite(leg.anklePos.y) ||
-            !isFinite(footW.x) || !isFinite(footW.y)
+            !leg.anchorWorld ||
+            !leg.kneePos ||
+            !leg.anklePos ||
+            !footW ||
+            !isFinite(leg.anchorWorld.x) ||
+            !isFinite(leg.anchorWorld.y) ||
+            !isFinite(leg.kneePos.x) ||
+            !isFinite(leg.kneePos.y) ||
+            !isFinite(leg.anklePos.x) ||
+            !isFinite(leg.anklePos.y) ||
+            !isFinite(footW.x) ||
+            !isFinite(footW.y)
           ) {
             continue;
           }
-          const liftShadow = (Number.isFinite(leg.liftHeight) ? leg.liftHeight : 0) * (ehGolias ? 9.5 : 6.8) + Math.max(0, alturaAranha) * 0.55;
+          const liftShadow =
+            (Number.isFinite(leg.liftHeight) ? leg.liftHeight : 0) *
+              (ehGolias ? 9.5 : 6.8) +
+            Math.max(0, alturaAranha) * 0.55;
           ctx.beginPath();
-          ctx.moveTo(leg.anchorWorld.x + baseOffX, leg.anchorWorld.y + baseOffY);
-          ctx.lineTo(leg.kneePos.x + baseOffX + 1.4 + liftShadow * 0.5, leg.kneePos.y + baseOffY + 2.0 + liftShadow * 0.62);
-          ctx.lineTo(leg.anklePos.x + baseOffX * 0.7 + liftShadow * 0.65, leg.anklePos.y + baseOffY * 0.7 + liftShadow * 0.8);
-          ctx.lineTo(footW.x + 1.2 + liftShadow * 0.72, footW.y + 1.8 + liftShadow);
+          ctx.moveTo(
+            leg.anchorWorld.x + baseOffX,
+            leg.anchorWorld.y + baseOffY,
+          );
+          ctx.lineTo(
+            leg.kneePos.x + baseOffX + 1.4 + liftShadow * 0.5,
+            leg.kneePos.y + baseOffY + 2.0 + liftShadow * 0.62,
+          );
+          ctx.lineTo(
+            leg.anklePos.x + baseOffX * 0.7 + liftShadow * 0.65,
+            leg.anklePos.y + baseOffY * 0.7 + liftShadow * 0.8,
+          );
+          ctx.lineTo(
+            footW.x + 1.2 + liftShadow * 0.72,
+            footW.y + 1.8 + liftShadow,
+          );
           ctx.stroke();
         }
         ctx.restore();
       }
 
       // 2.2 Sombra suave do corpo (relevo 0/1/2 ajusta offset/opacidade; agachar cola; saltar afasta; Golias camada dupla)
-      const elev = Number.isFinite(inst._currentElevation) ? inst._currentElevation : 0;
+      const elev = Number.isFinite(inst._currentElevation)
+        ? inst._currentElevation
+        : 0;
       const zPos = Math.max(0, alturaAranha);
       const crouchTight = alturaAranha < 0 ? 1 + alturaAranha * 0.14 : 1;
       const sx = st.x + (2.6 + zPos * 0.95 + elev * 1.15) * crouchTight;
       const sy = st.y + (4.5 + zPos * 1.25 + elev * 1.45) * crouchTight;
-      const rx = Math.max(9, inst.tamPx * (0.31 + elev * 0.012) * Math.max(0.56, 1 - zPos * 0.018));
+      const rx = Math.max(
+        9,
+        inst.tamPx * (0.31 + elev * 0.012) * Math.max(0.56, 1 - zPos * 0.018),
+      );
       const ry = rx * 0.76;
-      const alpha = alphaSombraBase * (ehGolias ? 1.28 : 1) * (1 + elev * 0.08) * Math.max(0.28, 1 - zPos * 0.024);
+      const alpha =
+        alphaSombraBase *
+        (ehGolias ? 1.28 : 1) *
+        (1 + elev * 0.08) *
+        Math.max(0.28, 1 - zPos * 0.024);
 
       ctx.save();
       ctx.translate(sx, sy);
@@ -2397,8 +3088,18 @@ const AranhasCinematicaIK = (() => {
 
       // Golias 146 px: sombra profunda em camada dupla (penumbra larga + núcleo denso de contato)
       if (ehGolias) {
-        const gOuter = ctx.createRadialGradient(0, 0, rx * 0.15, 0, 0, rx * 1.32);
-        gOuter.addColorStop(0, `rgba(1, 5, 22, ${Math.min(0.42, alpha * 0.75).toFixed(3)})`);
+        const gOuter = ctx.createRadialGradient(
+          0,
+          0,
+          rx * 0.15,
+          0,
+          0,
+          rx * 1.32,
+        );
+        gOuter.addColorStop(
+          0,
+          `rgba(1, 5, 22, ${Math.min(0.42, alpha * 0.75).toFixed(3)})`,
+        );
         gOuter.addColorStop(1, "rgba(1, 5, 22, 0)");
         ctx.fillStyle = gOuter;
         ctx.beginPath();
@@ -2407,7 +3108,10 @@ const AranhasCinematicaIK = (() => {
       }
 
       const grad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, rx);
-      grad.addColorStop(0, `rgba(1, 5, 22, ${Math.min(0.56, alpha).toFixed(3)})`);
+      grad.addColorStop(
+        0,
+        `rgba(1, 5, 22, ${Math.min(0.56, alpha).toFixed(3)})`,
+      );
       grad.addColorStop(1, "rgba(1, 5, 22, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -2422,7 +3126,10 @@ const AranhasCinematicaIK = (() => {
           ctx.save();
           const rF = inst.tamPx * 0.38;
           const gF = ctx.createRadialGradient(st.x, st.y, 2, st.x, st.y, rF);
-          gF.addColorStop(0, `rgba(1, 6, 28, ${(0.28 * fresta.intensidade).toFixed(3)})`);
+          gF.addColorStop(
+            0,
+            `rgba(1, 6, 28, ${(0.28 * fresta.intensidade).toFixed(3)})`,
+          );
           gF.addColorStop(1, "rgba(1, 6, 28, 0)");
           ctx.fillStyle = gF;
           ctx.beginPath();
@@ -2474,12 +3181,16 @@ const AranhasCinematicaIK = (() => {
   }
 
   function definirPontoInteresse(x, y) {
-    if (runtimeConfig.mode === "autonomous" && Number.isFinite(x) && Number.isFinite(y)) {
+    if (
+      runtimeConfig.mode === "autonomous" &&
+      Number.isFinite(x) &&
+      Number.isFinite(y)
+    ) {
       runtimeConfig.poi = {
         pos: new Vec2(x, y),
         life: 0,
         maxLife: 8.5,
-        arrivedTime: 0
+        arrivedTime: 0,
       };
     }
   }
@@ -2511,7 +3222,7 @@ const AranhasCinematicaIK = (() => {
     definirEscalaAlcance,
     definirMostrarDebug,
     definirPontoInteresse,
-    obterConfiguracaoRuntime
+    obterConfiguracaoRuntime,
   };
 })();
 

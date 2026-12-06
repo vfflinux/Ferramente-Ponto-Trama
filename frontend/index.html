@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="styles/modules/calculadora-amostra.css?v=2" />
     <link rel="stylesheet" href="styles/modules/banco-amostras.css" />
     <link rel="stylesheet" href="styles/modules/editor-graficos.css" />
-    <link rel="stylesheet" href="styles/modules/lousa.css?v=1" />
+    <link rel="stylesheet" href="styles/modules/lousa.css?v=2" />
     <link rel="stylesheet" href="styles/modules/tabelas-conversao.css?v=11" />
     <link rel="stylesheet" href="styles/modules/configuracoes.css?v=11" />
     <link rel="stylesheet" href="styles/modules/ferramentas-atelie-pro.css?v=4" />
@@ -31,6 +31,7 @@
 
     <!-- Core da aplicação -->
     <script src="src/core/database.js?v=14" defer></script>
+    <script src="src/core/sync-reativo.js?v=1" defer></script>
     <script src="src/core/qr-sync.js?v=1" defer></script>
     <script src="src/core/projeto-contexto.js?v=5" defer></script>
     <script src="src/core/animations.js?v=2" defer></script>
@@ -60,9 +61,10 @@
     <script src="src/modules/banco-amostras.js?v=14" defer></script>
     <script src="src/modules/editor-graficos.js?v=12" defer></script>
     <script src="src/modules/editor-simbolos-croche.js?v=1" defer></script>
-    <script src="src/modules/lousa.js?v=2" defer></script>
+    <script src="src/modules/lousa.js?v=3" defer></script>
     <script src="src/modules/tabelas-conversao.js?v=14" defer></script>
     <script src="src/modules/configuracoes.js?v=16" defer></script>
+    <script src="src/modules/settings/shortcuts/shortcuts.js?v=1" defer></script>
 
     <!-- Bootstrap principal -->
     <script src="src/main.js?v=10" defer></script>
@@ -1677,6 +1679,15 @@
                   <div class="workspace-linha-badges">
                     <span class="ws-badge-categoria" id="ws-categoria-badge">🧸 Amigurumi</span>
                     <span class="ws-badge-finalizado" id="ws-badge-finalizado" style="display: none">🎉 Peça Finalizada!</span>
+                    <a
+                      href="#"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="ws-badge-tutorial"
+                      id="ws-link-tutorial"
+                      style="display: none"
+                      title="Abrir link do tutorial do projeto"
+                    >🎬 Ver Tutorial ↗</a>
                     <span class="ws-badge-datas" id="ws-datas-resumo"></span>
                   </div>
                   <h2 class="workspace-nome" id="ws-nome-projeto">Nome do Projeto</h2>
@@ -1714,6 +1725,10 @@
 
                 <button type="button" class="btn-editar-ws" id="btn-ws-editar" title="Editar dados da pasta">
                   ✏️ Editar
+                </button>
+
+                <button type="button" class="btn-excluir-ws" id="btn-ws-excluir" title="Excluir permanentemente este projeto">
+                  🗑️ Excluir
                 </button>
               </div>
             </header>
@@ -2019,6 +2034,15 @@
                         <span id="dossie-status-texto">Em Andamento</span>
                       </span>
                       <span class="dossie-ativo-pill" id="dossie-ativo-pill" style="display: none">📂 Na bancada</span>
+                      <a
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="dossie-tutorial-pill"
+                        id="dossie-link-tutorial"
+                        style="display: none"
+                        title="Abrir link do tutorial do projeto"
+                      >🎬 Tutorial ↗</a>
                     </div>
                     <h2 class="dossie-titulo" id="pasta-aberta-titulo">Nome do Projeto</h2>
                     <div class="dossie-subinfo" id="dossie-subinfo"></div>
@@ -2070,6 +2094,7 @@
                 <footer class="dossie-rodape">
                   <div class="dossie-rodape-esq">
                     <button type="button" class="btn-dossie-secundario" id="btn-dossie-editar">✏️ Editar</button>
+                    <button type="button" class="btn-dossie-perigo" id="btn-dossie-excluir" title="Excluir permanentemente este projeto">🗑️ Excluir Projeto</button>
                   </div>
                   <div class="dossie-rodape-dir">
                     <button type="button" class="btn-dossie-workspace" id="btn-dossie-abrir-workspace">
@@ -2154,6 +2179,18 @@
                         <option value="pausado">🟣 Pausado</option>
                         <option value="concluido">🟢 Concluído</option>
                       </select>
+                    </div>
+
+                    <div class="campo-form-proj">
+                      <label for="proj-link-tutorial">Link do Tutorial (Vídeo, Blog ou Receita Online)</label>
+                      <input
+                        type="url"
+                        id="proj-link-tutorial"
+                        class="input-proj"
+                        placeholder="Ex.: https://youtube.com/watch?v=... ou link da receita"
+                        inputmode="url"
+                        autocomplete="off"
+                      />
                     </div>
 
                     <div class="campo-form-proj">
@@ -2250,8 +2287,17 @@
                 </details>
 
                 <div class="drawer-proj-rodape">
-                  <button type="button" class="btn-cancelar-proj" id="btn-cancelar-form-projeto">Cancelar</button>
-                  <button type="submit" class="btn-salvar-proj" id="btn-salvar-projeto">Salvar Pasta do Projeto</button>
+                  <button
+                    type="button"
+                    class="btn-excluir-drawer-proj"
+                    id="btn-excluir-form-projeto"
+                    style="display: none"
+                    title="Excluir permanentemente este projeto"
+                  >🗑️ Excluir Projeto</button>
+                  <div class="drawer-proj-rodape-dir">
+                    <button type="button" class="btn-cancelar-proj" id="btn-cancelar-form-projeto">Cancelar</button>
+                    <button type="submit" class="btn-salvar-proj" id="btn-salvar-projeto">Salvar Pasta do Projeto</button>
+                  </div>
                 </div>
               </form>
             </aside>
@@ -3225,13 +3271,12 @@
 
                   <!-- Nome do Item -->
                   <div class="grupo-campo-bib">
-                    <label for="bib-nome" class="label-bib">Nome do Item <span class="asterisco-obrig">*</span></label>
+                    <label for="bib-nome" class="label-bib">Nome do Item</label>
                     <input
                       type="text"
                       id="bib-nome"
                       class="input-bib"
-                      placeholder="Ex: Agulha Soft Touch 3.5mm, Olhos de Segurança..."
-                      required
+                      placeholder="Ex: Agulha Soft Touch 3.5mm (opcional para agulhas)"
                     />
                   </div>
 
@@ -5292,8 +5337,12 @@
                 </div>
               </div>
 
-              <!-- Ilha Direita: Exportar & Atalhos -->
+              <!-- Ilha Direita: Exportar, Limpar Tudo & Atalhos -->
               <div class="lousa-ilha lousa-ilha-dir">
+                <button type="button" class="lousa-btn-acao perigo" id="lousa-btn-limpar-tudo" title="Limpar toda a Lousa">
+                  <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  <span>Limpar Tudo</span>
+                </button>
                 <div class="lousa-dropdown-wrap">
                   <button type="button" class="lousa-btn-acao primario" id="lousa-btn-menu-export" aria-haspopup="true" aria-expanded="false">
                     <svg class="lousa-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -5318,6 +5367,18 @@
                 </button>
               </div>
             </header>
+
+            <!-- Modal destrutivo síncrono para Limpar Tudo da Lousa -->
+            <dialog id="lousa-modal-limpar" class="lousa-modal-limpar" aria-labelledby="lousa-modal-limpar-titulo">
+              <div class="lousa-modal-limpar-card">
+                <h3 id="lousa-modal-limpar-titulo">Limpar toda a Lousa?</h3>
+                <p>Todos os traços vetoriais, formas, notas e histórico de desfazer/refazer serão removidos permanentemente.</p>
+                <div class="lousa-modal-limpar-acoes">
+                  <button type="button" class="lousa-btn-acao" id="lousa-modal-limpar-cancelar">Cancelar</button>
+                  <button type="button" class="lousa-btn-acao perigo" id="lousa-modal-limpar-confirmar">Limpar Tudo</button>
+                </div>
+              </div>
+            </dialog>
 
             <!-- Editor inline para Texto / Sticky Note -->
             <div class="lousa-text-editor-wrap" id="lousa-text-editor-wrap" hidden>
@@ -5376,6 +5437,11 @@
                 <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
                 <span class="lbl">Pincel</span>
                 <kbd class="kbd-hint">P</kbd>
+              </button>
+              <button type="button" class="lousa-dock-btn" data-lousa-tool="eraser" title="Borracha (E)">
+                <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+                <span class="lbl">Borracha</span>
+                <kbd class="kbd-hint">E</kbd>
               </button>
               <button type="button" class="lousa-dock-btn" data-lousa-tool="shape" title="Formas e Setas Conectivas (S)">
                 <svg class="lousa-dock-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="10" height="10" rx="2"/><circle cx="16.5" cy="16.5" r="5.5"/></svg>
@@ -5448,14 +5514,17 @@
           <div class="lousa-modal" role="dialog" aria-modal="true" aria-labelledby="lousa-modal-atalhos-titulo">
             <h2 id="lousa-modal-atalhos-titulo">Atalhos &amp; Dicas da Lousa</h2>
             <ul class="lousa-lista-atalhos">
-              <li><kbd>V</kbd> Selecionar / Mover &nbsp;|&nbsp; <kbd>H</kbd> ou <kbd>Espaço</kbd> Arrastar tela</li>
-              <li><kbd>P</kbd> Pincel / Marca-texto &nbsp;|&nbsp; <kbd>S</kbd> Formas &amp; Setas</li>
+              <li><kbd>V</kbd> Selecionar / Mover &nbsp;|&nbsp; <kbd>Ctrl+A</kbd> Selecionar tudo &nbsp;|&nbsp; <kbd>Esc</kbd> Limpar seleção</li>
+              <li><kbd>Shift+Clique</kbd> Adicionar/remover da seleção &nbsp;|&nbsp; <kbd>Alt+Arrastar</kbd> Duplicar ao mover</li>
+              <li><kbd>Shift+Arrastar</kbd> Mover em linha reta (H/V) &nbsp;|&nbsp; <kbd>Setas</kbd> Mover 1px (<kbd>Shift+Setas</kbd> 10px)</li>
+              <li><kbd>H</kbd> ou <kbd>Espaço</kbd> Arrastar tela &nbsp;|&nbsp; <kbd>P</kbd> Pincel / Marca-texto &nbsp;|&nbsp; <kbd>S</kbd> Formas &amp; Setas</li>
+              <li><kbd>E</kbd> Borracha (Parcial / Traço / Objeto) &nbsp;|&nbsp; <kbd>[</kbd> <kbd>]</kbd> Tamanho do pincel ou da borracha</li>
               <li><kbd>C</kbd> Símbolos de Crochê &nbsp;|&nbsp; <kbd>G</kbd> Grade Jacquard</li>
               <li><kbd>T</kbd> Texto / Sticky Note &nbsp;|&nbsp; <kbd>I</kbd> Importar Imagem</li>
               <li><kbd>Ctrl+Z</kbd> Desfazer &nbsp;|&nbsp; <kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd> Refazer</li>
               <li><kbd>Ctrl+G</kbd> Agrupar &nbsp;|&nbsp; <kbd>Ctrl+Shift+G</kbd> Desagrupar &nbsp;|&nbsp; <kbd>Ctrl+L</kbd> Travar</li>
-              <li><kbd>Ctrl+D</kbd> Duplicar &nbsp;|&nbsp; <kbd>Ctrl+V</kbd> Colar imagem da área de transferência</li>
-              <li><kbd>Shift</kbd> ao redimensionar: libera proporção em símbolos oficiais (RN01)</li>
+              <li><kbd>Ctrl+D</kbd> Duplicar &nbsp;|&nbsp; <kbd>Ctrl+V</kbd> Colar imagem ou seleção copiada (<kbd>Ctrl+C</kbd>)</li>
+              <li><kbd>Shift</kbd> ao redimensionar: libera proporção em símbolos oficiais e seleção múltipla (RN01)</li>
               <li>Roda do mouse / Pinça: Zoom (10% a 800%) &nbsp;|&nbsp; Botão do meio / 2 dedos: Pan</li>
             </ul>
             <div class="lousa-modal-acoes">

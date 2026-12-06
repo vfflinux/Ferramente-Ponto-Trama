@@ -77,6 +77,28 @@ const GerenciadorProjetos = (() => {
     return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : iso;
   }
 
+  function normalizarUrlSegura(urlBruta) {
+    const raw = String(urlBruta || "").trim();
+    if (!raw) return "";
+    if (/^(javascript|data|vbscript):/i.test(raw)) return "";
+    if (/^https?:\/\//i.test(raw)) return raw;
+    return `https://${raw}`;
+  }
+
+  function abrirLinkExterno(urlBruta) {
+    const url = normalizarUrlSegura(urlBruta);
+    if (!url) return;
+    if (window.PontoETramaAndroid && typeof window.PontoETramaAndroid.abrirUrlExterna === "function") {
+      try {
+        window.PontoETramaAndroid.abrirUrlExterna(url);
+        return;
+      } catch {
+        // fallback para abertura padrão
+      }
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   function formatarMoeda(v) {
     return typeof Configuracoes !== "undefined" && typeof Configuracoes.formatarMoeda === "function"
       ? Configuracoes.formatarMoeda(v)
@@ -150,6 +172,11 @@ const GerenciadorProjetos = (() => {
 
   async function salvarProjeto(projeto, opcoes = {}) {
     const norm = normalizar(projeto);
+    const temProjetoAtivo = ctx() && Number(ctx().obterProjetoAtivoId()) === Number(norm.id);
+    if (temProjetoAtivo && typeof ctx().consolidarSnapshotProjeto === "function") {
+      const consolidado = ctx().consolidarSnapshotProjeto(norm);
+      if (consolidado) Object.assign(norm, consolidado);
+    }
     norm.atualizado_em = new Date().toISOString();
     let salvo = norm;
     if (typeof BancoDadosPT !== "undefined") {
@@ -161,7 +188,11 @@ const GerenciadorProjetos = (() => {
     else projetosCache.unshift(salvo);
 
     if (ctx()) {
-      ctx().sincronizarExterno(salvo);
+      if (opcoes.resetWorkspace && temProjetoAtivo && typeof ctx().guardarProjeto === "function") {
+        await ctx().guardarProjeto({ origem: opcoes.origem || "salvar-projeto-reset" });
+      } else {
+        ctx().sincronizarExterno(salvo);
+      }
     }
 
     atualizarFiltroFiosDisponiveis();
@@ -312,6 +343,7 @@ const GerenciadorProjetos = (() => {
             p.nome,
             p.cliente,
             p.categoria,
+            p.link_tutorial,
             p.materiais?.agulha_mm,
             p.materiais?.agulha_nome,
             fiosTexto,
@@ -416,6 +448,7 @@ const GerenciadorProjetos = (() => {
     const carrPrincipal = projeto.contadores?.[0]?.carreiras || 0;
     const etapasFeitas = (projeto.etapas || []).filter((e) => e.concluida).length;
     const etapasTotal = (projeto.etapas || []).length;
+    const urlTutorial = normalizarUrlSegura(projeto.link_tutorial);
 
     const card = document.createElement("article");
     card.className = `card-pasta-projeto ${naBancada ? "projeto-na-bancada" : ""}`;
@@ -442,15 +475,19 @@ const GerenciadorProjetos = (() => {
             <span class="dot-status" style="background:${metaStatus.cor}"></span>
             <span>${escapeHtml(metaStatus.rotulo)}</span>
           </span>
-          <div class="pasta-menu-wrap">
-            <button type="button" class="btn-pasta-menu" title="Ações do projeto" aria-label="Mais ações">⋯</button>
-            <div class="dropdown-pasta-card" role="menu">
-              <button type="button" class="item-dropdown-pasta acao-abrir-ws" role="menuitem">⚡ Abrir Workspace</button>
-              <button type="button" class="item-dropdown-pasta acao-retirar" role="menuitem">${naBancada ? "📥 Guardar Pasta" : "📤 Retirar p/ Ferramentas"}</button>
-              <button type="button" class="item-dropdown-pasta acao-editar" role="menuitem">✏️ Editar Pasta</button>
-              <button type="button" class="item-dropdown-pasta acao-duplicar" role="menuitem">📄 Duplicar</button>
-              <button type="button" class="item-dropdown-pasta acao-arquivar" role="menuitem">📦 ${projeto.arquivado ? "Desarquivar" : "Arquivar"}</button>
-              <button type="button" class="item-dropdown-pasta perigo acao-excluir" role="menuitem">🗑️ Excluir</button>
+          <div class="pasta-acoes-topo-dir">
+            <button type="button" class="btn-pasta-excluir-rapido" title="Excluir projeto" aria-label="Excluir projeto ${escapeHtml(projeto.nome)}">🗑️</button>
+            <div class="pasta-menu-wrap">
+              <button type="button" class="btn-pasta-menu" title="Mais ações do projeto" aria-label="Mais ações">⋯</button>
+              <div class="dropdown-pasta-card" role="menu">
+                <button type="button" class="item-dropdown-pasta acao-abrir-ws" role="menuitem">⚡ Abrir Workspace</button>
+                <button type="button" class="item-dropdown-pasta acao-retirar" role="menuitem">${naBancada ? "📥 Guardar Pasta" : "📤 Retirar p/ Ferramentas"}</button>
+                ${urlTutorial ? `<button type="button" class="item-dropdown-pasta acao-tutorial" role="menuitem">🎬 Abrir Tutorial ↗</button>` : ""}
+                <button type="button" class="item-dropdown-pasta acao-editar" role="menuitem">✏️ Editar Pasta</button>
+                <button type="button" class="item-dropdown-pasta acao-duplicar" role="menuitem">📄 Duplicar</button>
+                <button type="button" class="item-dropdown-pasta acao-arquivar" role="menuitem">📦 ${projeto.arquivado ? "Desarquivar" : "Arquivar"}</button>
+                <button type="button" class="item-dropdown-pasta perigo acao-excluir" role="menuitem">🗑️ Excluir Projeto</button>
+              </div>
             </div>
           </div>
         </div>
@@ -463,6 +500,7 @@ const GerenciadorProjetos = (() => {
           </div>
           <div class="pasta-fichas-badges">
             <span class="mini-pill-ficha" title="Carreiras no contador principal">🔢 ${carrPrincipal} carr</span>
+            ${urlTutorial ? `<a href="${escapeHtml(urlTutorial)}" target="_blank" rel="noopener noreferrer" class="mini-pill-ficha mini-pill-tutorial acao-link-tutorial" title="Abrir tutorial do projeto">🎬 Tutorial ↗</a>` : ""}
             ${projeto.grafico && projeto.grafico.largura ? `<span class="mini-pill-ficha" title="Gráfico / Pixel Art salvo">🎨 ${projeto.grafico.largura}×${projeto.grafico.altura}</span>` : ""}
             ${etapasTotal > 0 ? `<span class="mini-pill-ficha" title="Etapas concluídas">✅ ${etapasFeitas}/${etapasTotal}</span>` : ""}
             ${projeto.tempo_gasto_seg > 0 ? `<span class="mini-pill-ficha" title="Tempo registrado">⏱️ ${formatarTempo(projeto.tempo_gasto_seg)}</span>` : ""}
@@ -482,8 +520,26 @@ const GerenciadorProjetos = (() => {
 
     // Clique na pasta dispara a animação de abrir a pasta e tirar os arquivos de dentro!
     card.addEventListener("click", (e) => {
-      if (e.target.closest(".pasta-menu-wrap")) return;
+      if (e.target.closest(".pasta-acoes-topo-dir") || e.target.closest(".acao-link-tutorial")) return;
       abrirTelinhaPasta(projeto.id);
+    });
+
+    card.querySelector(".btn-pasta-excluir-rapido")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fecharTodosDropdownsPasta();
+      solicitarExclusao(projeto.id);
+    });
+
+    card.querySelector(".acao-link-tutorial")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      abrirLinkExterno(urlTutorial);
+    });
+
+    card.querySelector(".acao-tutorial")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fecharTodosDropdownsPasta();
+      abrirLinkExterno(urlTutorial);
     });
 
     // Menu (...)
@@ -577,6 +633,17 @@ const GerenciadorProjetos = (() => {
     document.getElementById("dossie-status-dot").style.backgroundColor = metaStatus.cor;
     document.getElementById("dossie-status-texto").textContent = metaStatus.rotulo;
     document.getElementById("dossie-ativo-pill").style.display = naBancada ? "inline-flex" : "none";
+    const dossieLinkTut = document.getElementById("dossie-link-tutorial");
+    const urlTutDossie = normalizarUrlSegura(p.link_tutorial);
+    if (dossieLinkTut) {
+      if (urlTutDossie) {
+        dossieLinkTut.href = urlTutDossie;
+        dossieLinkTut.style.display = "inline-flex";
+      } else {
+        dossieLinkTut.href = "#";
+        dossieLinkTut.style.display = "none";
+      }
+    }
     document.getElementById("pasta-aberta-titulo").textContent = p.nome;
     document.getElementById("bolso-pasta-etiqueta").textContent = `PASTA • ${metaCat.rotulo.toUpperCase()}`;
 
@@ -599,11 +666,14 @@ const GerenciadorProjetos = (() => {
         : "Pronto para iniciar contagem";
 
     const linhasRec = (p.receita?.texto || "").split("\n").filter((l) => l.trim() !== "");
+    const tutExtra = urlTutDossie ? `<br><span style="color:#9ec0ff">🎬 Tutorial vinculado</span>` : "";
     if (p.receita?.arquivo_nome) {
-      document.getElementById("dossie-ficha-receita").innerHTML = `<strong>📎 ${escapeHtml(p.receita.arquivo_nome)}</strong><br>Régua salva em ${Math.round(p.receita.regua_pct || 18)}%`;
+      document.getElementById("dossie-ficha-receita").innerHTML = `<strong>📎 ${escapeHtml(p.receita.arquivo_nome)}</strong><br>Régua salva em ${Math.round(p.receita.regua_pct || 18)}%${tutExtra}`;
     } else if (linhasRec.length > 0) {
       const idxL = Math.min(p.receita.linha_atual || 0, linhasRec.length - 1);
-      document.getElementById("dossie-ficha-receita").innerHTML = `<strong>Linha ${idxL + 1} de ${linhasRec.length}</strong><br>${escapeHtml(linhasRec[idxL].slice(0, 62))}`;
+      document.getElementById("dossie-ficha-receita").innerHTML = `<strong>Linha ${idxL + 1} de ${linhasRec.length}</strong><br>${escapeHtml(linhasRec[idxL].slice(0, 62))}${tutExtra}`;
+    } else if (urlTutDossie) {
+      document.getElementById("dossie-ficha-receita").innerHTML = `<strong>🎬 Tutorial salvo</strong><br>${escapeHtml(p.link_tutorial.slice(0, 52))}`;
     } else {
       document.getElementById("dossie-ficha-receita").textContent = "Nenhuma receita ou anotação registrada ainda";
     }
@@ -768,6 +838,18 @@ const GerenciadorProjetos = (() => {
     if (projeto.data_inicio) datas.push(`Início ${formatarDataBr(projeto.data_inicio)}`);
     if (projeto.prazo_estimado) datas.push(`Prazo ${formatarDataBr(projeto.prazo_estimado)}`);
     document.getElementById("ws-datas-resumo").textContent = datas.join(" • ");
+
+    const wsLinkTut = document.getElementById("ws-link-tutorial");
+    const urlTutWs = normalizarUrlSegura(projeto.link_tutorial);
+    if (wsLinkTut) {
+      if (urlTutWs) {
+        wsLinkTut.href = urlTutWs;
+        wsLinkTut.style.display = "inline-flex";
+      } else {
+        wsLinkTut.href = "#";
+        wsLinkTut.style.display = "none";
+      }
+    }
 
     atualizarBotaoRetirarWorkspace(projeto);
 
@@ -1484,6 +1566,8 @@ const GerenciadorProjetos = (() => {
 
     const edicao = Boolean(dados && dados.id);
     if (titulo) titulo.textContent = edicao ? "Editar Pasta do Projeto" : "Novo Projeto";
+    const btnExcluirDrawer = document.getElementById("btn-excluir-form-projeto");
+    if (btnExcluirDrawer) btnExcluirDrawer.style.display = edicao ? "inline-flex" : "none";
 
     document.getElementById("proj-id").value = edicao ? dados.id : "";
     document.getElementById("proj-nome").value = dados?.nome || "";
@@ -1497,6 +1581,8 @@ const GerenciadorProjetos = (() => {
     if (selTec) selTec.value = tecInicial;
     document.getElementById("proj-categoria").value = dados?.categoria || catPadrao;
     document.getElementById("proj-status").value = dados?.status || "em_andamento";
+    const inpTutorial = document.getElementById("proj-link-tutorial");
+    if (inpTutorial) inpTutorial.value = dados?.link_tutorial || "";
     document.getElementById("proj-data-inicio").value = dados?.data_inicio || new Date().toISOString().slice(0, 10);
     document.getElementById("proj-prazo").value = dados?.prazo_estimado || "";
     document.getElementById("proj-cliente").value = dados?.cliente || "";
@@ -1542,6 +1628,16 @@ const GerenciadorProjetos = (() => {
     const tecnica = document.getElementById("proj-tecnica")?.value || "croche";
     const categoria = document.getElementById("proj-categoria").value || (tecnica === "trico" ? "vestuario" : "amigurumi");
     const status = document.getElementById("proj-status").value || "em_andamento";
+    const linkTutorialBruto = (document.getElementById("proj-link-tutorial")?.value || "").trim();
+    const linkTutorial = linkTutorialBruto ? normalizarUrlSegura(linkTutorialBruto) : "";
+    if (linkTutorialBruto && !linkTutorial) {
+      if (erro) {
+        erro.textContent = "Informe um link de tutorial válido (ex.: https://youtube.com/...).";
+        erro.style.display = "block";
+      }
+      document.getElementById("proj-link-tutorial")?.focus();
+      return;
+    }
     const dataInicio = document.getElementById("proj-data-inicio").value || "";
     const prazo = document.getElementById("proj-prazo").value || "";
     const cliente = document.getElementById("proj-cliente").value.trim();
@@ -1611,6 +1707,7 @@ const GerenciadorProjetos = (() => {
       categoria,
       status,
       foto_capa: fotoCapaFormBase64 || "",
+      link_tutorial: linkTutorial,
       data_inicio: dataInicio,
       prazo_estimado: prazo,
       cliente,
@@ -2024,6 +2121,18 @@ const GerenciadorProjetos = (() => {
       fecharTelinhaPasta();
       if (p) abrirDrawerForm(p);
     });
+    document.getElementById("btn-dossie-excluir")?.addEventListener("click", () => {
+      const id = projetoPastaAbertaId;
+      fecharTelinhaPasta();
+      if (id !== null) solicitarExclusao(id);
+    });
+    document.getElementById("dossie-link-tutorial")?.addEventListener("click", (e) => {
+      const p = obterProjetoPorId(projetoPastaAbertaId);
+      if (p?.link_tutorial) {
+        e.preventDefault();
+        abrirLinkExterno(p.link_tutorial);
+      }
+    });
     document.getElementById("btn-dossie-abrir-workspace")?.addEventListener("click", () => {
       if (projetoPastaAbertaId !== null) abrirWorkspacePorId(projetoPastaAbertaId);
     });
@@ -2037,6 +2146,16 @@ const GerenciadorProjetos = (() => {
     document.getElementById("btn-ws-editar")?.addEventListener("click", () => {
       const p = obterProjetoPorId(projetoWorkspaceId);
       if (p) abrirDrawerForm(p);
+    });
+    document.getElementById("btn-ws-excluir")?.addEventListener("click", () => {
+      if (projetoWorkspaceId !== null) solicitarExclusao(projetoWorkspaceId);
+    });
+    document.getElementById("ws-link-tutorial")?.addEventListener("click", (e) => {
+      const p = obterProjetoPorId(projetoWorkspaceId);
+      if (p?.link_tutorial) {
+        e.preventDefault();
+        abrirLinkExterno(p.link_tutorial);
+      }
     });
     document.getElementById("btn-ws-retirar")?.addEventListener("click", () => {
       const p = obterProjetoPorId(projetoWorkspaceId);
@@ -2460,6 +2579,12 @@ const GerenciadorProjetos = (() => {
     // Drawer Criar/Editar
     document.getElementById("btn-fechar-form-projeto")?.addEventListener("click", fecharDrawerForm);
     document.getElementById("btn-cancelar-form-projeto")?.addEventListener("click", fecharDrawerForm);
+    document.getElementById("btn-excluir-form-projeto")?.addEventListener("click", () => {
+      const idVal = document.getElementById("proj-id")?.value;
+      if (!idVal) return;
+      fecharDrawerForm();
+      solicitarExclusao(Number(idVal));
+    });
     document.getElementById("modal-form-projeto")?.addEventListener("click", (e) => {
       if (e.target.id === "modal-form-projeto") fecharDrawerForm();
     });
