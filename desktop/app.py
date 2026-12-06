@@ -80,9 +80,12 @@ class PontoTramaDesktopApp:
         self.window = Gtk.Window(title=APP_TITLE)
         self.window.set_wmclass(APP_ID, APP_TITLE)
         self.window.set_role(APP_ID)
-        self.window.set_default_size(1320, 840)
-        self.window.set_size_request(380, 560)
+        larg_ini, alt_ini = self._calcular_tamanho_inicial()
+        self.window.set_default_size(larg_ini, alt_ini)
+        self.window.set_size_request(360, 520)
         self.window.set_position(Gtk.WindowPosition.CENTER)
+        self._geometria_anterior: tuple[int, int, bool] | None = None
+        self._camera_autorizada_sessao = False
 
         self._aplicar_icone_logo()
         self._aplicar_cor_fundo_janela()
@@ -200,10 +203,40 @@ class PontoTramaDesktopApp:
             except Exception:
                 pass
 
+    def _calcular_tamanho_inicial(self) -> tuple[int, int]:
+        """Limita o tamanho inicial a 90% da área útil do monitor (compatível com telas 1366x768)."""
+        try:
+            display = Gdk.Display.get_default()
+            if display is not None:
+                monitor = display.get_primary_monitor() or display.get_monitor(0)
+                if monitor is not None:
+                    area = monitor.get_workarea()
+                    if area.width > 0 and area.height > 0:
+                        largura = min(1320, max(360, int(area.width * 0.90)))
+                        altura = min(840, max(520, int(area.height * 0.90)))
+                        return largura, altura
+        except Exception:
+            pass
+        return 1200, 720
+
+    def _gerar_caminho_download_seguro(self, nome_arquivo: str) -> Path:
+        pasta = pasta_downloads_usuario()
+        nome_limpo = os.path.basename(nome_arquivo or "ponto-e-trama-backup.json")
+        destino = pasta / nome_limpo
+        if not destino.exists():
+            return destino
+        stem = destino.stem
+        suffix = destino.suffix
+        indice = 1
+        while True:
+            candidato = pasta / f"{stem} ({indice}){suffix}"
+            if not candidato.exists():
+                return candidato
+            indice += 1
+
     def _ao_iniciar_download(self, _context, download: WebKit2.Download) -> None:
         def decidir_destino(dl: WebKit2.Download, nome_sugerido: str) -> bool:
-            nome = os.path.basename(nome_sugerido or "ponto-e-trama-backup.json")
-            destino = pasta_downloads_usuario() / nome
+            destino = self._gerar_caminho_download_seguro(nome_sugerido or "ponto-e-trama-backup.json")
             dl.set_destination(destino.as_uri())
             return True
 
@@ -262,11 +295,30 @@ class PontoTramaDesktopApp:
         return True
 
     def _ao_pedir_permissao(self, _webview: WebKit2.WebView, request: WebKit2.PermissionRequest) -> bool:
-        """Permite uso local de câmera (UserMediaPermissionRequest) para escanear QR Code de sincronização."""
+        """Exige confirmação visual na primeira solicitação de câmera para escanear QR Code de sincronização."""
         try:
             if isinstance(request, WebKit2.UserMediaPermissionRequest):
                 if getattr(request, "get_is_for_video_device", lambda: True)():
-                    request.allow()
+                    if self._camera_autorizada_sessao:
+                        request.allow()
+                        return True
+                    dialog = Gtk.MessageDialog(
+                        transient_for=self.window,
+                        flags=Gtk.DialogFlags.MODAL,
+                        message_type=Gtk.MessageType.QUESTION,
+                        buttons=Gtk.ButtonsType.YES_NO,
+                        text="Permitir acesso à câmera?",
+                    )
+                    dialog.format_secondary_text(
+                        "O Ponto & Trama solicitou acesso à câmera local para ler o QR Code de sincronização Wi-Fi."
+                    )
+                    resposta = dialog.run()
+                    dialog.destroy()
+                    if resposta == Gtk.ResponseType.YES:
+                        self._camera_autorizada_sessao = True
+                        request.allow()
+                    else:
+                        request.deny()
                     return True
         except Exception:
             pass
@@ -362,10 +414,14 @@ class PontoTramaDesktopApp:
         GLib.idle_add(self._aplicar_mini_topo, bool(ativo))
 
     def _aplicar_mini_topo(self, ativo: bool) -> bool:
-        self.mini_topo_ativo = bool(ativo)
+        novo_estado = bool(ativo)
         try:
-            self.window.set_keep_above(self.mini_topo_ativo)
-            if self.mini_topo_ativo:
+            self.window.set_keep_above(novo_estado)
+            if novo_estado:
+                if not self.mini_topo_ativo:
+                    larg_atual, alt_atual = self.window.get_size()
+                    maximizado = bool(self.window.is_maximized())
+                    self._geometria_anterior = (larg_atual, alt_atual, maximizado)
                 if self.fullscreen_ativo:
                     self.window.unfullscreen()
                     self.fullscreen_ativo = False
@@ -373,10 +429,21 @@ class PontoTramaDesktopApp:
                 self.window.resize(420, 580)
                 self.window.set_title(f"📌 {APP_TITLE} (Sempre no Topo)")
             else:
-                self.window.resize(1320, 840)
+                if self._geometria_anterior is not None:
+                    larg_ant, alt_ant, era_max = self._geometria_anterior
+                    self._geometria_anterior = None
+                    if era_max:
+                        self.window.maximize()
+                    else:
+                        self.window.resize(max(360, larg_ant), max(520, alt_ant))
+                else:
+                    larg_ini, alt_ini = self._calcular_tamanho_inicial()
+                    self.window.resize(larg_ini, alt_ini)
                 self.window.set_title(APP_TITLE)
+            self.mini_topo_ativo = novo_estado
             estado_js = "true" if self.mini_topo_ativo else "false"
             self.webview.run_javascript(
+                f"document.documentElement.classList.toggle('modo-mini-janela-topo',{estado_js});"
                 f"document.querySelectorAll('.btn-mini-janela-topo').forEach(function(b){{b.classList.toggle('ativo',{estado_js});}});",
                 None,
                 None,

@@ -10,10 +10,20 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.0.4`) | `1004 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.0.0_all.deb` | `462 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.0.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.0.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.0.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.1.0`) | `1008 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.1.0_all.deb` | `465 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.1.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.1.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.1.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
 | **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
+
+---
+
+## Novidades da Versão `v1.1.0`
+
+- **Alerta Vermelho de Meta no Contador de Carreiras (`frontend/styles/modules/contador-carreiras.css`, `frontend/src/modules/contador-carreiras.js`):** tokens semânticos independentes de tema (`--alerta-meta-bg`, `--alerta-meta-borda`, `--alerta-meta-texto`) e animação `@keyframes pulsar-meta-vermelho` aplicados no card e visor numérico ao atingir `valorAtual >= meta && meta > 0` nos modos normal, Workspace do Projeto, Tela Toda e Mini-Topo, com destaque estático acessível sob `prefers-reduced-motion: reduce` e limpeza imediata ao reduzir, zerar ou elevar a meta.
+- **Responsividade Mobile e Mini-Topo (`frontend/styles/base/mobile.css`):** ajustes para os viewports `360×800`, `390×844` (`.apk`) e `420×580` (Mini-Topo `.deb`), bloqueio de overflow horizontal, colapso de grids abaixo de `768px`, alvos mínimos de toque de `44×44px`, respeito a `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` (Android 15 `WindowInsets`) e gavetas retráteis para barras secundárias na **Lousa** e no **Editor de Gráficos**.
+- **Robustez no Desktop Ubuntu (`desktop/app.py`, `backend/server.py`, `desktop/instalador-gui.py`):** tabela `preferencias` no SQLite + endpoint `/api/preferencias` para persistir preferências e atalhos independentemente da porta local (`18420`→`18421+`), salvamento/restauração da geometria da janela ao entrar/sair do Mini-Topo com limite inicial de `90%` da área útil do monitor, downloads com sufixo incremental sem sobrescrever arquivos existentes, confirmação visual na primeira solicitação de câmera e validação de caminhos/recomendação `.deb` no instalador gráfico.
+- **Performance Mobile e Modularização (`aranhas-atelie.js`, `calculos-amostra.js`, `amostra-ui.js`, `amostra-exportacao.js`):** modo adaptativo das aranhas abaixo de `768px`/Android (limite de `1–2` instâncias, `devicePixelRatio <= 1.5` e pausa automática em Lousa, Editor de Gráficos e background) e separação da Calculadora de Amostra em 3 módulos coesos.
+- **Versionamento Único e Auditoria Pré-Build (`VERSION`, `scripts/verificar-integridade.py`):** fonte única de versão (`1.1.0`) consumida por `.deb`, `.apk`, `frontend/sw.js`, `frontend/index.html` e `README.md`, somada a verificações bloqueantes de encoding UTF-8 (sem mojibake/BOM), higiene de empacotamento (`.db`/`.keystore`) e contraste WCAG 2.1 AA (`>= 4.5:1`) em `temas.css`.
 
 ---
 
@@ -26,7 +36,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
   - **Fotos ou PDFs (`.png`, `.jpg`, `.webp`, `.pdf`):** abrem diretamente no **Visualizador com Régua "Onde parei"**.
   - **Backup (`.json`):** cria um snapshot de segurança e restaura os dados imediatamente.
 - **Exportador de Ficha Técnica & Orçamento em PDF Limpo (`📄 Ficha PDF`):** disponível na **Home**, no **Workspace do Projeto** e na **Calculadora de Precificação**, gerando uma folha editorial pronta para imprimir ou salvar em PDF e enviar no WhatsApp para clientes.
-- **Mini-Janela "Sempre no Topo" (`📌 Mini-Topo` / Atalho `F10`):** no App Desktop Ubuntu (`desktop/app.py` + `/api/desktop/mini-topo`), ativa `window.set_keep_above(True)` no GTK3 e redimensiona para um **Mini-Contador flutuante (`420×580`)**, ideal para tecer assistindo videoaulas ao lado.
+- **Mini-Janela "Sempre no Topo" (`📌 Mini-Topo` / Atalho `F10`):** no App Desktop Ubuntu (`desktop/app.py` + `/api/desktop/mini-topo`), ativa `window.set_keep_above(True)` no GTK3, salva a geometria anterior e redimensiona para um **Mini-Contador flutuante (`420×580`)** — restaurando exatamente tamanho/estado maximizado ao desativar, ideal para tecer assistindo videoaulas ao lado.
 
 ---
 
@@ -59,7 +69,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Dicionário de Abreviações (`frontend/data/dicionario-pontos.json`) & Tradutor Automático (100% Offline):** catálogo multilíngue (**PT-BR**, **US**, **UK**, **ES**) e tradutor que preserva números/repetições (`*2 sc, inc* x6 → *2 pb, aum* x6`), destaca termos traduzidos e alerta sobre ambiguidades **US vs. UK**.
 
 ### 4. Contador de Carreiras + Modo Mãos-Livres, Ritmo/ETA & "Tela Toda"
-- Múltiplos contadores simultâneos (de carreiras e de pontos) com números tabulares (`tabular-nums`), cálculo automático do total de pontos, meta de carreiras com alarme visual e sonoro offline (Web Audio API), vibração tátil no celular, reversão via **`Ctrl + Z`** ao zerar e sincronização bidirecional com o projeto na bancada, o **Leitor Interativo de Receitas** e o **Editor de Gráficos**. Ao adicionar vários contadores lado a lado no desktop, rolar o scroll do mouse para baixo desliza para a direita e rolar para cima desliza para a esquerda.
+- Múltiplos contadores simultâneos (de carreiras e de pontos) com números tabulares (`tabular-nums`), cálculo automático do total de pontos, **alerta visual vermelho pulsante (`@keyframes pulsar-meta-vermelho`)** independente de tema ao atingir a meta nos modos normal, Workspace, Tela Toda e Mini-Topo (com destaque estático sob `prefers-reduced-motion: reduce` e limpeza imediata ao reduzir ou zerar), alarme sonoro offline (Web Audio API), vibração tátil no celular, reversão via **`Ctrl + Z`** ao zerar e sincronização bidirecional com o projeto na bancada, o **Leitor Interativo de Receitas** e o **Editor de Gráficos**. Ao adicionar vários contadores lado a lado no desktop, rolar o scroll do mouse para baixo desliza para a direita e rolar para cima desliza para a esquerda.
 - **Modo Mãos-Livres + Previsão Inteligente de Tempo (Ritmo & ETA):**
   - Pressione **`Espaço`** ou **`Seta ↑`** (ou pedal USB/Bluetooth) para somar `+1 carreira` e **`Seta ↓`** para diminuir `-1` sem tirar as mãos da agulha.
   - Calcula automaticamente o ritmo médio da sessão e a previsão de término (`⏱️ Ritmo: 45s/carr • Previsão: ~22 min`).
@@ -81,7 +91,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - Organização em **3 zonas** (*Todas*, *Agulhas*, *Ferramentas* e *Aviamentos* + subfiltros *Crochê*, *Tricô Reto*, *Tricô Circular*, *Tapeçaria*), calculadora de custo unitário a partir do pacote, toggle **`Em Uso / Livre`** sincronizado com o projeto ativo e **auto-naming sanitizado** para agulhas quando o nome é omitido (ex.: `Agulha Crochê Alumínio 3.5mm`).
 
 ### 8. Calculadora de Amostra + Esfera & Círculo Perfeito + Aumentos/Dim.
-- Modos *Por Medida Desejada* e *Adaptar Receita*, conversão **`cm ↔ pol`**, visualização proporcional da trama, fita métrica elástica, **Modo Avançado (`⚡ On/Off`)** e salvamento no Banco de Amostras.
+- Modos *Por Medida Desejada* e *Adaptar Receita*, conversão **`cm ↔ pol`**, visualização proporcional da trama, fita métrica elástica, **Modo Avançado (`⚡ On/Off`)** e salvamento no Banco de Amostras (código modularizado em `calculos-amostra.js`, `amostra-ui.js` e `amostra-exportacao.js`).
 - **Gerador de Esfera (Amigurumi) & Círculo Plano Perfeito (`⚪ Esfera & Círculo`):** gera a receita carreira por carreira por nº de carreiras ou diâmetro em `cm` com **aumentos escalonados** (sem quinas hexagonais no amigurumi e sem embabadar no sousplat), diagrama SVG ao vivo e envio em 1 clique para **Receitas** ou **Projeto Ativo**.
 - **Calculadora de Aumentos & Diminuições Uniformes:** calcula a sequência exata da carreira para crochê ou tricô, circular ou plano.
 
@@ -89,11 +99,11 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - Galeria de pontos com busca instantânea, filtros por categoria e favoritos, visualização detalhada, duplicação e botão **`Usar na Calculadora`**.
 
 ### 10. Editor de Gráficos (Pixel Art / Tapestry / C2C + Símbolos de Crochê)
-- **Editor de Grade Manual em HTML5 Canvas (60 fps):** pincel, borracha, balde de tinta, conta-gotas, linha, retângulo, elipse, seleção, espelhamento, simetria em tempo real, Undo/Redo, zoom/pan, importação de imagens com calibração de grade e modo execução sincronizado com o Contador.
+- **Editor de Grade Manual em HTML5 Canvas (60 fps):** pincel, borracha, balde de tinta, conta-gotas, linha, retângulo, elipse, seleção, espelhamento, simetria em tempo real, Undo/Redo, zoom/pan, importação de imagens com calibração de grade, modo execução sincronizado com o Contador e **gavetas retráteis no mobile** para maximizar a área do canvas.
 - **Editor de Gráfico com Símbolos de Crochê (`✿ Símbolos` — Fileiras & Circular):** modo vetorial SVG com **14 símbolos padrão CYC** (anel mágico, correntinha, pbx, pb, mpa, pa, pad, aumento, diminuição, leque 3pa, pipoca, picô, relevo frente/trás), simetria radial (`1×/4×/6×/8×/12×`), 3 modelos prontos (*Sousplat*, *Flor 6 Pétalas* e *Barrado*), legenda automática e exportação **SVG** e **PNG**.
 
 ### 11. A Lousa — Moodboard, Diagramas de Crochê & Jacquard
-- **Área de trabalho visual infinita em Canvas 2D:** reúna referências, imagens, notas adesivas, formas, setas e paletas de fios em uma mesma lousa, com zoom, navegação e mini-mapa.
+- **Área de trabalho visual infinita em Canvas 2D:** reúna referências, imagens, notas adesivas, formas, setas e paletas de fios em uma mesma lousa, com zoom, navegação, mini-mapa e **painéis secundários recolhíveis em gaveta no mobile** para priorizar a área de desenho.
 - **Ferramentas de criação:** pincel e marca-texto, formas, símbolos gráficos de crochê, matriz para Jacquard/tapeçaria, texto e notas, importação de imagens e paleta integrada ao inventário.
 - **Grade e desenho técnico:** grade pontilhada, quadriculada ou sem grade; modo proporcional baseado no gauge da amostra; encaixe magnético, guias horizontal/vertical e desfazer/refazer.
 - **Salvamento, Limpeza e Mesa Digitalizadora:** salvamento automático na lousa avulsa ou no projeto ativo, botão **"Limpar Tudo"** no cabeçalho com modal de confirmação síncrono (`ctx.clearRect()` + reset de vetores e histórico sem desmontar o DOM), motor unificado em **Pointer Events** com suporte a pressão (`pressure`), inclinação (`tiltX`/`tiltY`) e botões da caneta (`buttons === 2` para borracha transitória e `buttons === 4` para pan). No navegador e no Ubuntu, exporte em **PNG**, PNG transparente, **JPG**, **SVG**, **PDF** ou projeto **JSON**; também é possível importar projetos JSON.
@@ -105,7 +115,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **8 temas visuais harmonizados** com contraste WCAG AA/AAA: **Azul Marinho Clássico**, **Noite Profunda**, **Ateliê Claro**, **Linho & Terracota**, **Sálvia & Algodão**, **Ameixa & Veludo**, **Mel & Cacau** e **Floresta & Âmbar**.
 - **Atalhos Remapeáveis (`frontend/src/modules/settings/shortcuts/shortcuts.js`):** submódulo `AtalhosConfig` para remapeamento global e contextual de teclas com detecção de conflitos, persistência JSON local e reset de fábrica.
 - **Ecossistema Vivo de Aranhas do Ateliê (`frontend/src/core/aranhas-atelie.js`):**
-  - **Motor Biomecânico Híbrido `<canvas>` 2D HiDPI + Cinemática Inversa (IK) de 2 Juntas:** cada uma das 8 patas realiza *foot-planting* tetrapodal real no pixel exato da tela (fêmur + tíbia/tarso articulados), com **sombra de contato física 3D** que desloca e encolhe conforme a altura real `z`, micro-física de inércia (*follow-through* elástico no abdômen), *head-tracking* em micro-trancos (*saccades*) na Papa-Moscas e oclusão de fresta nas bordas dos cards.
+  - **Motor Biomecânico Híbrido `<canvas>` 2D HiDPI + Cinemática Inversa (IK) de 2 Juntas:** cada uma das 8 patas realiza *foot-planting* tetrapodal real no pixel exato da tela (fêmur + tíbia/tarso articulados), com **sombra de contato física 3D** que desloca e encolhe conforme a altura real `z`, micro-física de inércia (*follow-through* elástico no abdômen), *head-tracking* em micro-trancos (*saccades*) na Papa-Moscas, oclusão de fresta nas bordas dos cards e **modo adaptativo mobile** (`<= 2` aranhas, `devicePixelRatio <= 1.5` e pausa automática ao abrir a Lousa/Editor de Gráficos ou em segundo plano).
   - **7 Espécies & 5 Presas com Locomoção Biológica Real:** *Ñanduobyeté*, *Papa-Moscas*, *Tecelã-de-Renda*, *Aranha-Caranguejo*, *Filhote Tecelão*, *Aranha Tecelã de Canto* e a lendária *Tarântula Golias (146 px)*; moscas com *saccades* de voo e caminhada após o pouso, mosquitos com voo senoidal duplo e *hovering*, baratas com rajadas curvas, lagartinhos com corrida *stop-and-go* e lagartas com ondas peristálticas.
   - **IA comportamental e interação com a interface:** `SpiderBrain` decide ações e reações; `MicroActionController` coordena gestos e deslocamentos; `UIScanner` identifica obstáculos e pontos de fuga; `DOMPhysicsBridge` conecta as interações físicas aos elementos da página.
   - **Comportamentos Etológicos Reais:** ritual completo de cortejo *Salticidae* em 5 fases e 3 desfechos reais; **disputa agonística por presa em 5 estágios** (*Modelo de Avaliação Sequencial*: convergência, avaliação em círculo, esgrima de patas dianteiras, clímax por bote de intimidação ou engalfinhamento giratório, vigilância da vencedora e fuga específica da espécie — exceto Golias); encontros interespecíficos reais (fugas distintas por espécie diante da Golias e intimidação/avaliação entre as demais); e **Tarântula Golias devorando lagarta e lagartinho pedaço por pedaço** com mastigação das quelíceras e descarte do *bolus*.
@@ -120,12 +130,12 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 ## Arquitetura, Performance e Verificação Automatizada
 
 - **Persistência dual com auto-reparo (`frontend/src/core/database.js`):**
-  - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL e suporte a Mini-Janela Sempre no Topo (`F10`).
-  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
+  - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local (incluindo tabela `preferencias` e endpoint `/api/preferencias` imunes à troca de porta) servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL, downloads incrementais seguros, confirmação de câmera para QR Sync, tamanho inicial limitado a `90%` da área útil do monitor e suporte a Mini-Janela Sempre no Topo (`F10`).
+  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`, além de layout responsivo validado em `360×800`, `390×844` e `420×580`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
 - **Otimização de Renderização (60+ FPS):**
-  - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: style`), `content-visibility: auto` nas grades/listas de cards (incluindo pastas de projeto), atualização preguiçosa (*lazy*) do Gerenciador de Projetos quando oculto, cache `public, max-age=86400` para assets estáticos no servidor local, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)) e pausa real do `requestAnimationFrame` quando a aba está oculta.
+  - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: style`), `content-visibility: auto` nas grades/listas de cards (incluindo pastas de projeto), atualização preguiçosa (*lazy*) do Gerenciador de Projetos quando oculto, cache `public, max-age=86400` para assets estáticos no servidor local, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)), modo adaptativo das aranhas no mobile (`<= 2` instâncias, `dpr <= 1.5`) e pausa real do `requestAnimationFrame` em Lousa, Editor de Gráficos e background.
 - **Verificação e Build Automatizados:**
-  - [`scripts/verificar-integridade.py`](scripts/verificar-integridade.py): valida compilação Python, referências de assets do `index.html` / `sw.js` e integridade dos módulos JS/CSS antes do empacotamento.
+  - [`scripts/verificar-integridade.py`](scripts/verificar-integridade.py): valida compilação Python, referências de assets do `index.html` / `sw.js`, integridade dos módulos JS/CSS, ausência de mojibake/BOM UTF-8, paridade com [`VERSION`](VERSION), ausência de `.db`/`.keystore` na área empacotada e contraste WCAG 2.1 AA (`>= 4.5:1`) em `temas.css` antes do empacotamento.
   - [`scripts/otimizar-build.py`](scripts/otimizar-build.py): minifica automaticamente HTML/CSS/JS (cerca de `-22%` no build validado) durante a geração do `.deb` e do `.apk`.
 
 ---
@@ -134,27 +144,28 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 ```text
 Ponto&Trama/
+├── VERSION                                  # Fonte única de versão (1.1.0) para Web, .deb e .apk
 ├── PontoETrama                              # Executável direto do App Desktop Ubuntu
-├── AGENTS.md                                # Diretriz de sincronização Web <-> Ubuntu <-> Android
+├── AGENTS.md                                # Diretriz de sincronização Web <-> Ubuntu (.deb) <-> Android (.apk)
 ├── README.md
 ├── scripts/
-│   ├── verificar-integridade.py             # Auditoria automatizada pré-build (Python, HTML, SW, JS/CSS)
+│   ├── verificar-integridade.py             # Auditoria pré-build (Python, HTML, SW, JS/CSS, UTF-8, VERSION, Higiene, WCAG AA)
 │   └── otimizar-build.py                    # Minificador de HTML/CSS/JS usado nos builds .deb e .apk
 ├── backend/
-│   ├── server.py                            # Servidor HTTP local (gzip/ETag) + API REST SQLite + hook Mini-Topo
+│   ├── server.py                            # Servidor HTTP local (gzip/ETag) + API REST SQLite (/api/preferencias) + hook Mini-Topo
 │   ├── sync_wifi.py                         # Sincronização Wi-Fi local (QR SVG offline, merge e rollback)
 │   └── database/
-│       └── schema.sql                       # Esquema SQL (fios, itens_biblioteca, banco_amostras, projetos)
+│       └── schema.sql                       # Esquema SQL (fios, itens_biblioteca, banco_amostras, projetos, preferencias)
 ├── desktop/
 │   ├── app.py                               # App nativo Ubuntu (GTK 3 + WebKit2GTK + SQLite + Mini-Topo F10)
 │   ├── instalador-gui.py                    # Instalador gráfico GTK para Ubuntu
-│   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.0.0_all.deb e lançadores .desktop
+│   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.1.0_all.deb e lançadores .desktop
 ├── dist/
-│   ├── ponto-e-trama_1.0.0_all.deb          # Instalador oficial Ubuntu (.deb — 462 KB)
+│   ├── ponto-e-trama_1.1.0_all.deb          # Instalador oficial Ubuntu (.deb)
 │   ├── Ponto & Trama.desktop                # Lançador clicável do app
 │   └── Instalar Ponto & Trama.desktop       # Lançador clicável do instalador gráfico
 ├── mobile/
-│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.0.4 (.apk — 1004 KB)
+│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.1.0 (.apk)
 │   ├── build-apk.sh                         # Compila (aapt2/javac/d8), alinha e assina o APK
 │   ├── README.md
 │   └── android/
@@ -165,7 +176,7 @@ Ponto&Trama/
 └── frontend/
     ├── index.html                           # SPA compartilhada entre Web, Ubuntu e Android
     ├── manifest.json                        # Manifesto PWA instalável offline
-    ├── sw.js                                # Service Worker offline-first (cache v58)
+    ├── sw.js                                # Service Worker offline-first (cache v1.1.0)
     ├── assets/images/logo.png               # Logo oficial otimizada (15 KB)
     ├── data/
     │   ├── dicionario-pontos.json           # Catálogo multilíngue de pontos (PT-BR, US, UK, ES)
@@ -175,11 +186,11 @@ Ponto&Trama/
     │   ├── layout/                          # barra-lateral.css, busca-global.css, identidade-artesanal.css, aranhas-atelie.css
     │   └── modules/                         # CSS modularizado das 13 ferramentas + ferramentas-atelie-pro.css
     └── src/
-        ├── main.js                          # Bootstrap com lazy init por ferramenta + registro SW
+        ├── main.js                          # Bootstrap com lazy init por ferramenta + gavetas mobile + registro SW
         ├── ai/                               # MicroActionController.js e SpiderBrain.js (IA comportamental)
         ├── core/                            # database.js, sync-reativo.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
         ├── entities/                        # Spider.js e GaitController.js (entidades e locomoção)
-        ├── modules/                         # JS das 13 ferramentas (lousa.js, settings/shortcuts/shortcuts.js, etc.)
+        ├── modules/                         # JS das 13 ferramentas (calculos-amostra.js, amostra-ui.js, amostra-exportacao.js, lousa.js, settings/shortcuts/shortcuts.js, etc.)
         └── world/                           # UIScanner.js e DOMPhysicsBridge.js (percepção e física na interface)
 ```
 

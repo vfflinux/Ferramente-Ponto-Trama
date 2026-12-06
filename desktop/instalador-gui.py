@@ -194,9 +194,11 @@ class InstaladorPontoTrama(Gtk.Window):
         # Status
         ja_instalado = DESKTOP_FILE.exists()
         msg_inicial = (
-            "Status: Ponto & Trama já está instalado no Menu de Aplicativos."
+            "Status: Ponto & Trama já está instalado no Menu de Aplicativos.\n"
+            "Recomendação: para instalação fixa no sistema (/opt/ponto-e-trama), prefira o pacote .deb oficial."
             if ja_instalado
-            else "Clique em Instalar para registrar o aplicativo com a logo oficial no Ubuntu."
+            else "Clique em Instalar para registrar o atalho local.\n"
+                 "Recomendação: prefira o pacote .deb para instalação fixa (o atalho manual depende de manter esta pasta no local atual)."
         )
         self.lbl_status = Gtk.Label(label=msg_inicial)
         self.lbl_status.set_line_wrap(True)
@@ -227,6 +229,12 @@ class InstaladorPontoTrama(Gtk.Window):
 
     def _instalar(self, _btn) -> None:
         try:
+            if not EXEC_PATH.exists():
+                self.lbl_status.set_text(f"❌ Executável não encontrado em: {EXEC_PATH}\nMantenha a pasta completa ou instale via pacote .deb.")
+                return
+            if not LOGO_SRC.exists():
+                self.lbl_status.set_text(f"❌ Ícone oficial não encontrado em: {LOGO_SRC}\nVerifique a integridade da pasta frontend/assets/images/.")
+                return
             os.chmod(EXEC_PATH, 0o755)
             ICONS_DIR.mkdir(parents=True, exist_ok=True)
             shutil.copy2(LOGO_SRC, ICON_FILE)
@@ -275,6 +283,9 @@ class InstaladorPontoTrama(Gtk.Window):
             self.lbl_status.set_text(f"❌ Erro ao desinstalar: {exc}")
 
     def _abrir_app(self, _btn) -> None:
+        if not EXEC_PATH.exists():
+            self.lbl_status.set_text(f"❌ Executável não encontrado em: {EXEC_PATH}")
+            return
         subprocess.Popen([str(EXEC_PATH)], start_new_session=True)
         Gtk.main_quit()
 

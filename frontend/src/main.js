@@ -69,6 +69,45 @@ document.addEventListener("DOMContentLoaded", () => {
     HistoricoAcoes.init();
   }
 
+  // 1b. Gavetas retráteis mobile para Lousa e Editor de Gráficos (maximiza canvas em <= 768px)
+  const btnLousaGaveta = document.getElementById("lousa-btn-gaveta-mob");
+  if (btnLousaGaveta) {
+    btnLousaGaveta.addEventListener("click", () => {
+      const hud = btnLousaGaveta.closest(".lousa-hud-topo");
+      if (!hud) return;
+      const aberta = hud.classList.toggle("gaveta-aberta");
+      btnLousaGaveta.setAttribute("aria-expanded", aberta ? "true" : "false");
+    });
+  }
+  const btnGrafTools = document.getElementById("btn-graf-toggle-tools-mob");
+  const btnGrafPaleta = document.getElementById("btn-graf-toggle-paleta-mob");
+  const painelGrafTools = document.getElementById("graf-barra-ferramentas");
+  const painelGrafPaleta = document.getElementById("graf-painel-paleta");
+  if (btnGrafTools && painelGrafTools) {
+    btnGrafTools.addEventListener("click", () => {
+      const aberta = painelGrafTools.classList.toggle("graf-gaveta-aberta");
+      btnGrafTools.classList.toggle("ativo", aberta);
+      btnGrafTools.setAttribute("aria-expanded", aberta ? "true" : "false");
+      if (aberta && painelGrafPaleta) {
+        painelGrafPaleta.classList.remove("graf-gaveta-aberta");
+        btnGrafPaleta?.classList.remove("ativo");
+        btnGrafPaleta?.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+  if (btnGrafPaleta && painelGrafPaleta) {
+    btnGrafPaleta.addEventListener("click", () => {
+      const aberta = painelGrafPaleta.classList.toggle("graf-gaveta-aberta");
+      btnGrafPaleta.classList.toggle("ativo", aberta);
+      btnGrafPaleta.setAttribute("aria-expanded", aberta ? "true" : "false");
+      if (aberta && painelGrafTools) {
+        painelGrafTools.classList.remove("graf-gaveta-aberta");
+        btnGrafTools?.classList.remove("ativo");
+        btnGrafTools?.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
   // 2. Inicializa imediatamente apenas a tela inicial visível (Home)
   PontoTramaApp.garantirModulo("home");
 

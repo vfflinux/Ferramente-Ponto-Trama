@@ -1047,8 +1047,11 @@ const AranhasCinematicaIK = (() => {
   function redimensionar(w, h) {
     larg = Math.max(320, w || window.innerWidth || 1200);
     alt = Math.max(320, h || window.innerHeight || 800);
+    const ehMobile =
+      typeof window !== "undefined" &&
+      (window.innerWidth < 768 || Boolean(window.PontoETramaAndroid));
     dpr = Math.min(
-      2,
+      ehMobile ? 1.5 : 2,
       (typeof window !== "undefined" && window.devicePixelRatio) || 1,
     );
     if (!canvasEl) return;

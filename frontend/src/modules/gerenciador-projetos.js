@@ -965,12 +965,21 @@ const GerenciadorProjetos = (() => {
     }
 
     const atual = projeto.contadores[contadorAtivoIdx];
+    const carrAtual = Math.max(0, parseInt(atual.carreiras, 10) || 0);
+    const metaAtual = Math.max(0, parseInt(atual.meta, 10) || 0);
+    const metaAtingida = metaAtual > 0 && carrAtual >= metaAtual;
     document.getElementById("ws-contador-nome").value = atual.nome || "";
-    document.getElementById("ws-contador-numero").textContent = String(atual.carreiras || 0);
+    document.getElementById("ws-contador-numero").textContent = String(carrAtual);
     document.getElementById("ws-contador-pts-carr").value = atual.pontosPorCarreira || 0;
-    document.getElementById("ws-contador-meta").value = atual.meta > 0 ? atual.meta : "";
-    const totalPts = (atual.carreiras || 0) * (atual.pontosPorCarreira || 0);
+    document.getElementById("ws-contador-meta").value = metaAtual > 0 ? metaAtual : "";
+    const totalPts = carrAtual * (atual.pontosPorCarreira || 0);
     document.getElementById("ws-contador-total-pts").textContent = `${totalPts.toLocaleString("pt-BR")} pts`;
+
+    const wsCard = document.getElementById("ws-contador-principal");
+    if (wsCard) {
+      wsCard.classList.toggle("meta-atingida", metaAtingida);
+      wsCard.classList.toggle("alarme-disparado", metaAtingida);
+    }
 
     const btnRem = document.getElementById("btn-ws-remover-contador");
     if (btnRem) btnRem.style.display = projeto.contadores.length > 1 ? "inline-flex" : "none";
@@ -2260,7 +2269,14 @@ const GerenciadorProjetos = (() => {
     document.getElementById("ws-contador-meta")?.addEventListener("input", (e) => {
       const p = obterProjetoPorId(projetoWorkspaceId);
       if (!p || !p.contadores[contadorAtivoIdx]) return;
-      p.contadores[contadorAtivoIdx].meta = Math.max(0, parseInt(e.target.value, 10) || 0);
+      const c = p.contadores[contadorAtivoIdx];
+      c.meta = Math.max(0, parseInt(e.target.value, 10) || 0);
+      const atingida = c.meta > 0 && (parseInt(c.carreiras, 10) || 0) >= c.meta;
+      const wsCard = document.getElementById("ws-contador-principal");
+      if (wsCard) {
+        wsCard.classList.toggle("meta-atingida", atingida);
+        wsCard.classList.toggle("alarme-disparado", atingida);
+      }
       sincronizarContadoresDoWorkspace(p);
     });
 

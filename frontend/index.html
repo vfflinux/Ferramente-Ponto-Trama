@@ -56,7 +56,9 @@
     <script src="src/modules/inventario-fios.js?v=17" defer></script>
     <script src="src/modules/planejador-manta.js?v=1" defer></script>
     <script src="src/modules/inventario-agulhas.js?v=13" defer></script>
-    <script src="src/modules/calculadora-amostra.js?v=2" defer></script>
+    <script src="src/modules/calculos-amostra.js?v=1" defer></script>
+    <script src="src/modules/amostra-exportacao.js?v=1" defer></script>
+    <script src="src/modules/amostra-ui.js?v=2" defer></script>
     <script src="src/modules/gerador-esfera-circulo.js?v=1" defer></script>
     <script src="src/modules/banco-amostras.js?v=14" defer></script>
     <script src="src/modules/editor-graficos.js?v=12" defer></script>
@@ -4750,6 +4752,10 @@
         <div class="conteiner-ferramenta conteiner-editor-graficos" id="conteiner-editor-graficos">
           <!-- Workspace em 3 colunas: Ferramentas | Canvas + Execução | Paleta & Fios -->
           <div class="layout-editor-graficos" id="layout-editor-graficos">
+            <div class="graf-barra-gavetas-mob" id="graf-barra-gavetas-mob">
+              <button type="button" class="btn-graf-gaveta-mob" id="btn-graf-toggle-tools-mob" aria-expanded="false" aria-controls="graf-barra-ferramentas">🛠️ Ferramentas</button>
+              <button type="button" class="btn-graf-gaveta-mob" id="btn-graf-toggle-paleta-mob" aria-expanded="false" aria-controls="graf-painel-paleta">🎨 Paleta &amp; Fios</button>
+            </div>
             <!-- 1. BARRA LATERAL DE FERRAMENTAS (MODO EDIÇÃO) -->
             <aside class="graf-barra-ferramentas" id="graf-barra-ferramentas" aria-label="Ferramentas de desenho">
               <div class="graf-grupo-tools">
@@ -5295,6 +5301,7 @@
                   </div>
                 </div>
                 <span class="lousa-status-salvo" id="lousa-status-salvo" aria-live="polite" title="Salvamento automático">● Salvo</span>
+                <button type="button" class="lousa-btn-gaveta-mob" id="lousa-btn-gaveta-mob" aria-expanded="false" title="Mostrar ou recolher controles secundários da Lousa">☰ Opções</button>
               </div>
 
               <!-- Ilha Central: Histórico, Grade, Snap e Guias -->
@@ -6364,7 +6371,7 @@
                 <div class="sobre-grid-cfg" data-busca="sobre versao offline ambiente ubuntu android web">
                   <div class="sobre-item-cfg">
                     <span>Versão</span>
-                    <strong>1.0.0</strong>
+                    <strong id="cfg-versao-app">1.1.0</strong>
                   </div>
                   <div class="sobre-item-cfg">
                     <span>Ambiente</span>

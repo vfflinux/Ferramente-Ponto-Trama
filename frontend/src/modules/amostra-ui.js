@@ -16,13 +16,8 @@ const CalculadoraAmostra = (() => {
   const STORAGE_SALVAS = "ponto_trama_amostras_salvas";
   const STORAGE_MODO_AVANCADO = "ponto_trama_amostra_modo_avancado";
   const STORAGE_PONTOS_CUSTOM = "ponto_trama_pontos_custom_amostra";
-  const CM_POR_POLEGADA = 2.54;
-
-  // Pontos-base padrão (Crochê -> Ponto Baixo | Tricô -> Ponto Malha)
-  const PONTOS_BASE_PADRAO = [
-    { id: "padrao:croche-ponto-baixo", nome: "Ponto Baixo (Base Crochê)", tecnica: "croche", fatorConsumo: 1.0, padrao: true },
-    { id: "padrao:trico-ponto-malha", nome: "Ponto Malha (Base Tricô)", tecnica: "trico", fatorConsumo: 0.78, padrao: true }
-  ];
+  const CM_POR_POLEGADA = CalculosAmostra.CM_POR_POLEGADA;
+  const PONTOS_BASE_PADRAO = CalculosAmostra.PONTOS_BASE_PADRAO;
 
   // Estado interno
   let modoAtual = "medida"; // 'medida' | 'receita'
@@ -398,152 +393,37 @@ const CalculadoraAmostra = (() => {
     return isNaN(val) ? NaN : val;
   }
 
-  function formatarDecimal(valor, casas = 2) {
-    const n = Number(valor) || 0;
-    return n.toLocaleString("pt-BR", {
-      minimumFractionDigits: casas,
-      maximumFractionDigits: casas
-    });
-  }
-
-  function formatarMedidaLimpa(valor) {
-    const n = Number(valor) || 0;
-    return Number(n.toFixed(2)).toString();
-  }
-
-  function escapeHtml(texto) {
-    if (texto === null || texto === undefined) return "";
-    return String(texto)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
-  }
+  const formatarDecimal = CalculosAmostra.formatarDecimal;
+  const formatarMedidaLimpa = CalculosAmostra.formatarMedidaLimpa;
+  const escapeHtml = CalculosAmostra.escapeHtml;
 
   function baseReferenciaReceita() {
-    return unidadeAtual === "cm" ? 10 : 4;
+    return CalculosAmostra.baseReferenciaReceita(unidadeAtual);
   }
 
   function obterObjetoPontoAtivo() {
-    return (
-      PONTOS_BASE_PADRAO.find((p) => p.id === pontoSelecionadoId) ||
-      pontosCustomLista.find((p) => p.id === pontoSelecionadoId) ||
-      PONTOS_BASE_PADRAO[0]
-    );
+    return CalculosAmostra.obterObjetoPontoAtivo(pontoSelecionadoId, pontosCustomLista);
   }
 
   function calcularEstimativaConsumoFio(largAm, altAm, ptsPorUn, carrPorUn, pontosExato, carreirasExato) {
-    const deveCalcular = modoAvancadoAtivo || Boolean(amostraBancoSelecionada);
-    if (!deveCalcular) return null;
-
-    const fatorCm = unidadeAtual === "pol" ? CM_POR_POLEGADA : 1;
-    const largAmCm = largAm * fatorCm;
-    const altAmCm = altAm * fatorCm;
-    const areaAmostraCm2 = largAmCm * altAmCm;
-
-    // Calcula área total da peça em cm²
-    let largPecaCm = 0;
-    let altPecaCm = 0;
-
-    if (modoAtual === "medida") {
-      largPecaCm = (lerNumero("meta-largura") || 0) * fatorCm;
-      altPecaCm = (lerNumero("meta-altura") || 0) * fatorCm;
-    } else {
-      if (ptsPorUn > 0 && pontosExato > 0) largPecaCm = (pontosExato / ptsPorUn) * fatorCm;
-      if (carrPorUn > 0 && carreirasExato > 0) altPecaCm = (carreirasExato / carrPorUn) * fatorCm;
-    }
-
-    const areaPecaCm2 = largPecaCm * altPecaCm;
-    if (!(areaPecaCm2 > 0) || !(areaAmostraCm2 > 0)) {
-      return { incompleto: true };
-    }
-
-    // Propriedades do fio selecionado no inventário
-    const pesoNovelo = Number(fioSelecionado?.peso_novelo_g) || 0;
-    const metragemNovelo = Number(fioSelecionado?.metragem_novelo_m) || 0;
-    const texFio =
-      Number(fioSelecionado?.tex) ||
-      (pesoNovelo > 0 && metragemNovelo > 0 ? (pesoNovelo / metragemNovelo) * 1000 : 500);
-
-    let gramas = 0;
-    let metros = 0;
-    let origem = "Estimativa pelo Ponto Base";
-
-    // Caso 1: Amostra do Banco possui peso (g) ou metragem (m) reais!
-    const temPesoReal = amostraBancoSelecionada && Number(amostraBancoSelecionada.peso_g) > 0;
-    const temMetrosReal = amostraBancoSelecionada && Number(amostraBancoSelecionada.metros) > 0;
-
-    if (temPesoReal || temMetrosReal) {
-      const fatorArea = areaPecaCm2 / areaAmostraCm2;
-      origem = `Amostra Real (${amostraBancoSelecionada.nome})`;
-      if (temPesoReal) gramas = Number(amostraBancoSelecionada.peso_g) * fatorArea;
-      if (temMetrosReal) metros = Number(amostraBancoSelecionada.metros) * fatorArea;
-
-      if (!temMetrosReal && gramas > 0 && texFio > 0) {
-        metros = (gramas * 1000) / texFio;
-      } else if (!temPesoReal && metros > 0 && texFio > 0) {
-        gramas = (metros * texFio) / 1000;
-      }
-    } else {
-      // Caso 2: Estimativa baseada no Fio (TEX), Agulha (mm) e Ponto Base (Crochê: Ponto Baixo | Tricô: Ponto Malha)
-      const pontoInfo = obterObjetoPontoAtivo();
-      const fatorPonto = Number(pontoInfo?.fatorConsumo) || 1.0;
-      const agulhaMm =
-        Number(agulhaSelecionada?.atributos?.espessura_mm) ||
-        Number(amostraBancoSelecionada?.agulha_mm) ||
-        4.0;
-
-      // Agulha mais grossa gera pontos mais abertos (menos metros por cm²); mais fina gera trama mais densa
-      const fatorAgulha = Math.pow(4.0 / Math.max(1.75, Math.min(12.0, agulhaMm)), 0.35);
-      // Referência têxtil: ~12m por 100cm² em Ponto Baixo (Crochê) com agulha 4.0mm
-      const metrosPor100cm2 = 12.0 * fatorPonto * fatorAgulha;
-
-      metros = (areaPecaCm2 / 100) * metrosPor100cm2;
-      gramas = (metros * texFio) / 1000;
-      origem = `${pontoInfo.nome.split(" (")[0]} • ${agulhaMm}mm`;
-    }
-
-    // Cálculo de novelos necessários (se fio selecionado tiver peso ou metragem por novelo)
-    let novelosExatos = 0;
-    if (pesoNovelo > 0 && gramas > 0) {
-      novelosExatos = gramas / pesoNovelo;
-    } else if (metragemNovelo > 0 && metros > 0) {
-      novelosExatos = metros / metragemNovelo;
-    } else if (gramas > 0) {
-      novelosExatos = gramas / 100; // referência padrão 100g
-    }
-
-    const novelosArredondados = novelosExatos > 0 ? Math.ceil(novelosExatos) : 0;
-
-    // Compara com o estoque atual do fio selecionado no inventário
-    let statusEstoque = null;
-    if (fioSelecionado && novelosExatos > 0) {
-      const disponivel = Number(fioSelecionado.quantidade) || 0;
-      if (disponivel >= novelosExatos) {
-        statusEstoque = {
-          ok: true,
-          texto: `✅ Estoque suficiente: você tem ${formatarDecimal(disponivel, 1)} nov. de ${fioSelecionado.nome} (${fioSelecionado.cor_nome || ""}).`
-        };
-      } else {
-        const falta = novelosExatos - disponivel;
-        statusEstoque = {
-          ok: false,
-          texto: `⚠️ Estoque insuficiente: você tem ${formatarDecimal(disponivel, 1)} nov. (faltam ~${formatarDecimal(falta, 1)} nov. de ${fioSelecionado.nome}).`
-        };
-      }
-    }
-
-    return {
-      incompleto: false,
-      gramas,
-      metros,
-      novelosExatos,
-      novelosArredondados,
-      usaNoveloPadrao100g: !(pesoNovelo > 0 || metragemNovelo > 0),
-      origem,
-      statusEstoque
-    };
+    return CalculosAmostra.calcularEstimativaConsumoFio({
+      largAm,
+      altAm,
+      ptsPorUn,
+      carrPorUn,
+      pontosExato,
+      carreirasExato,
+      modoAvancadoAtivo,
+      amostraBancoSelecionada,
+      unidadeAtual,
+      modoAtual,
+      metaLargura: lerNumero("meta-largura") || 0,
+      metaAltura: lerNumero("meta-altura") || 0,
+      fioSelecionado,
+      agulhaSelecionada,
+      pontoSelecionadoId,
+      pontosCustomLista
+    });
   }
 
   function calcularTensaodoPonto(dispararValidacao = false) {
@@ -928,27 +808,12 @@ const CalculadoraAmostra = (() => {
   }
 
   function carregarAmostrasSalvas() {
-    try {
-      const bruto = localStorage.getItem(STORAGE_SALVAS);
-      amostrasSalvas = bruto ? JSON.parse(bruto) : [];
-      if (!Array.isArray(amostrasSalvas)) amostrasSalvas = [];
-    } catch {
-      amostrasSalvas = [];
-    }
+    amostrasSalvas = AmostraExportacao.carregarAmostrasStorage(STORAGE_SALVAS);
     renderizarAmostrasSalvas();
   }
 
   function persistirAmostrasSalvas() {
-    try {
-      localStorage.setItem(STORAGE_SALVAS, JSON.stringify(amostrasSalvas));
-    } catch {
-      // ignora
-    }
-    window.dispatchEvent(
-      new CustomEvent("ponto-trama:amostra-salva", {
-        detail: { amostras: amostrasSalvas }
-      })
-    );
+    AmostraExportacao.persistirAmostrasStorage(STORAGE_SALVAS, amostrasSalvas);
   }
 
   // ==========================================================================
@@ -1191,38 +1056,19 @@ const CalculadoraAmostra = (() => {
   }
 
   function gerarTextoResumoResultado() {
-    const largAm = formatarMedidaLimpa(lerNumero("amostra-largura") || 0);
-    const altAm = formatarMedidaLimpa(lerNumero("amostra-altura") || 0);
-    const ptsAm = lerNumero("amostra-pontos") || 0;
-    const carrAm = lerNumero("amostra-carreiras") || 0;
-
-    const linhas = [
-      modoAtual === "medida"
-        ? "🧶 Calculadora de Amostra - Ponto & Trama"
-        : "🧶 Adaptação de Receita - Ponto & Trama",
-      `Amostra: ${ptsAm} pts × ${carrAm || "—"} carr em ${largAm} × ${altAm} ${unidadeAtual}`
-    ];
-
-    if (modoAtual === "medida") {
-      const metaL = formatarMedidaLimpa(lerNumero("meta-largura") || 0);
-      const metaA = formatarMedidaLimpa(lerNumero("meta-altura") || 0);
-      linhas.push(`Meta da peça: ${metaL} × ${metaA} ${unidadeAtual}`);
-      linhas.push(`Resultado: ${ultimoResultado.pontosInt} pontos iniciais × ${ultimoResultado.carreirasInt} carreiras`);
-    } else {
-      const recPts = lerNumero("receita-total-pontos") || 0;
-      const recCarr = lerNumero("receita-total-carreiras") || 0;
-      linhas.push(`Receita original: ${recPts} pts${recCarr > 0 ? ` × ${recCarr} carr` : ""}`);
-      linhas.push(`Adaptado: ${ultimoResultado.pontosInt} pontos × ${ultimoResultado.carreirasInt} carreiras`);
-    }
-
-    if (ultimoResultado.consumo && !ultimoResultado.consumo.incompleto) {
-      const c = ultimoResultado.consumo;
-      linhas.push(
-        `Consumo estimado (${c.origem}): ~${Math.round(c.gramas)}g / ~${Math.round(c.metros)}m (${c.novelosArredondados} novelo(s))`
-      );
-    }
-
-    return linhas.join("\n");
+    return AmostraExportacao.gerarTextoResumoResultado({
+      modoAtual,
+      unidadeAtual,
+      larguraAmostra: lerNumero("amostra-largura") || 0,
+      alturaAmostra: lerNumero("amostra-altura") || 0,
+      pontosAmostra: lerNumero("amostra-pontos") || 0,
+      carreirasAmostra: lerNumero("amostra-carreiras") || 0,
+      metaLargura: lerNumero("meta-largura") || 0,
+      metaAltura: lerNumero("meta-altura") || 0,
+      receitaTotalPontos: lerNumero("receita-total-pontos") || 0,
+      receitaTotalCarreiras: lerNumero("receita-total-carreiras") || 0,
+      ultimoResultado
+    });
   }
 
   function copiarResultado() {
@@ -1230,7 +1076,6 @@ const CalculadoraAmostra = (() => {
       calcularTensaodoPonto(true);
       return;
     }
-
     const texto = gerarTextoResumoResultado();
     const btn = document.getElementById("btn-copiar-amostra");
     const icone = document.getElementById("icone-copiar-amostra");
@@ -1245,7 +1090,6 @@ const CalculadoraAmostra = (() => {
         void icone.offsetWidth;
         icone.classList.add("animar-check");
         txtBtn.textContent = "Copiado!";
-
         setTimeout(() => {
           btn.classList.remove("copiado");
           icone.innerHTML = svgOriginal;
@@ -1256,23 +1100,7 @@ const CalculadoraAmostra = (() => {
       mostrarToast("✓ Resultado copiado para a área de transferência!");
     };
 
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(texto).then(aplicarAnimacaoCopiado).catch(aplicarAnimacaoCopiado);
-    } else {
-      const ta = document.createElement("textarea");
-      ta.value = texto;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        // ignora
-      }
-      ta.remove();
-      aplicarAnimacaoCopiado();
-    }
+    AmostraExportacao.copiarTextoParaClipboard(texto, aplicarAnimacaoCopiado);
   }
 
   function abrirModalSalvar() {
@@ -1777,97 +1605,7 @@ const CalculadoraAmostra = (() => {
     receitaTexto: ""
   };
 
-  function calcularDistribuicaoUniforme({ operacao, tecnica, tipo, atuais, qtd }) {
-    const base = Math.max(0, parseInt(atuais, 10) || 0);
-    const n = Math.max(0, parseInt(qtd, 10) || 0);
-
-    if (base < 2 || n < 1) {
-      return { erro: "Informe pelo menos 2 pontos atuais e 1 aumento/diminuição." };
-    }
-
-    const ptSimples = tecnica === "trico" ? "m" : "pb";
-    const ptAcao = operacao === "diminuir" ? (tecnica === "trico" ? "2jm" : "dim") : "aum";
-    const finais = operacao === "diminuir" ? base - n : base + n;
-
-    if (operacao === "diminuir" && n > Math.floor(base / 2)) {
-      return {
-        erro: `Com ${base} pontos atuais, o máximo de diminuições (2 pts juntos) nesta carreira é ${Math.floor(base / 2)}.`
-      };
-    }
-
-    // Crochê: aum usa 1 pt de base (2 pb no mesmo pt); Tricô: aum intercalado (M1) usa 0 pts de base; Dim usa 2 pts de base
-    const consumoPorAcao = operacao === "diminuir" ? 2 : tecnica === "croche" ? 1 : 0;
-    if (operacao === "aumentar" && tecnica === "croche" && n > base) {
-      return {
-        erro: `Em crochê (2 pb no mesmo ponto), o máximo de aumentos em ${base} pontos é ${base} (dobra a carreira).`
-      };
-    }
-
-    const simplesTotal = base - n * consumoPorAcao;
-    let receita = "";
-    let detalhe = "";
-
-    if (tipo === "circular" || n === 1) {
-      const q = Math.floor(simplesTotal / n);
-      const r = simplesTotal % n;
-      const qtdMenor = n - r;
-      const qtdMaior = r;
-
-      const partes = [];
-      if (qtdMenor > 0) {
-        partes.push(q > 0 ? `*${q} ${ptSimples}, 1 ${ptAcao}* ×${qtdMenor}` : `*1 ${ptAcao}* ×${qtdMenor}`);
-      }
-      if (qtdMaior > 0) {
-        partes.push(`*${q + 1} ${ptSimples}, 1 ${ptAcao}* ×${qtdMaior}`);
-      }
-      receita = partes.join("; ");
-      detalhe = `✓ Conferência: consome exatamente ${base} pts de base → termina com ${finais} pts (${tecnica === "trico" && operacao === "aumentar" ? "usando aumento intercalado M1/laç entre pontos" : operacao === "aumentar" ? "2 pontos no mesmo ponto de base" : "2 pontos fechados juntos"}).`;
-    } else {
-      // Modo Plano (Ida e Volta): divide os pontos simples em (n + 1) espaços para equilibrar as duas bordas
-      const espacos = n + 1;
-      const q = Math.floor(simplesTotal / espacos);
-      const r = simplesTotal % espacos;
-      const blocos = [];
-      for (let i = 0; i < espacos; i++) {
-        // Distribui o resto no centro para manter bordas simétricas
-        const inicioResto = Math.floor((espacos - r) / 2);
-        const extra = i >= inicioResto && i < inicioResto + r ? 1 : 0;
-        blocos.push(q + extra);
-      }
-      const bordaIni = blocos[0];
-      const bordaFim = blocos[blocos.length - 1];
-      const miolo = blocos.slice(1, -1); // n - 1 intervalos internos entre as n ações
-
-      // Agrupa intervalos internos contíguos ou por tamanho
-      const cont = new Map();
-      miolo.forEach((v) => cont.set(v, (cont.get(v) || 0) + 1));
-
-      const seq = [];
-      if (bordaIni > 0) seq.push(`${bordaIni} ${ptSimples}`);
-      seq.push(`1 ${ptAcao}`);
-      cont.forEach((vezes, pts) => {
-        if (vezes === 1) {
-          seq.push(pts > 0 ? `${pts} ${ptSimples}, 1 ${ptAcao}` : `1 ${ptAcao}`);
-        } else {
-          seq.push(pts > 0 ? `*${pts} ${ptSimples}, 1 ${ptAcao}* ×${vezes}` : `*1 ${ptAcao}* ×${vezes}`);
-        }
-      });
-      if (bordaFim > 0) seq.push(`${bordaFim} ${ptSimples}`);
-
-      receita = seq.join(", ");
-      detalhe = `✓ Simetria plana (ida e volta): ${bordaIni} ${ptSimples} no início e ${bordaFim} ${ptSimples} no fim • ${base} pts de base → ${finais} pts finais.`;
-    }
-
-    return {
-      erro: null,
-      base,
-      n,
-      finais,
-      receita,
-      detalhe,
-      resumo: `${base} → ${finais} pontos (${operacao === "diminuir" ? `−${n} diminuições` : `+${n} aumentos`})`
-    };
-  }
+  const calcularDistribuicaoUniforme = CalculosAmostra.calcularDistribuicaoUniforme;
 
   function atualizarCalcAumDim() {
     const inpAtuais = document.getElementById("input-ad-atuais");

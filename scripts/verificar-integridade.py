@@ -55,6 +55,9 @@ def verificar_modulos() -> None:
         "frontend/src/modules/gerenciador-projetos.js": ["btn-ws-ficha-pdf", "salvarSnapshotAutomatico"],
         "frontend/src/core/qr-sync.js": ["QRSyncPT", "gerarQrSvg", "lerQrDeFonte", "requisitarHttpLan", "interpretarLinkOuQrSync"],
         "frontend/src/modules/configuracoes.js": ["abrirModalSyncWifi", "processarQrCodeLido", "iniciarCameraScanner", "coletarExtrasFerramentasLocais"],
+        "frontend/src/modules/calculos-amostra.js": ["CalculosAmostra", "calcularEstimativaConsumoFio", "calcularDistribuicaoUniforme"],
+        "frontend/src/modules/amostra-exportacao.js": ["AmostraExportacao", "gerarTextoResumoResultado", "copiarTextoParaClipboard"],
+        "frontend/src/modules/amostra-ui.js": ["CalculadoraAmostra", "calcularTensaodoPonto", "obterDadosAmostraAtual"],
     }
     for rel, tokens in obrigatorios.items():
         p = ROOT / rel
@@ -64,11 +67,92 @@ def verificar_modulos() -> None:
             assert tok in conteudo, f"Token '{tok}' ausente em {rel}"
 
 
+def verificar_encoding_mojibake() -> None:
+    padrao = re.compile(r"ðŸ|Ã§|Ã£|Ã©|Ã¡|Ã³|Ãº|Ãª|Ã´|Ã¢|Ãµ|â€”|â€“|âœ|Â\xa0")
+    exts = {".md", ".py", ".js", ".css", ".html", ".json", ".sh", ".xml", ".sql"}
+    ignorar = {".git", ".app-webview-data", "__pycache__", "dist"}
+    for p in sorted(ROOT.rglob("*")):
+        if any(part in ignorar for part in p.parts):
+            continue
+        if "mobile/android/assets/frontend" in p.as_posix():
+            continue
+        if p.name == "verificar-integridade.py":
+            continue
+        if p.is_file() and p.suffix in exts:
+            raw = p.read_bytes()
+            assert not raw.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 detectado em {p.relative_to(ROOT)}"
+            txt = raw.decode("utf-8")
+            m = padrao.search(txt)
+            assert m is None, f"Mojibake '{m.group(0)}' detectado em {p.relative_to(ROOT)}"
+
+
+def verificar_versao_unica() -> None:
+    version_file = ROOT / "VERSION"
+    assert version_file.exists(), "Arquivo VERSION ausente na raiz do projeto"
+    versao = version_file.read_text(encoding="utf-8").strip()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", versao), f"Formato inválido em VERSION: {versao}"
+
+    sw = (FRONTEND / "sw.js").read_text(encoding="utf-8")
+    assert f'APP_VERSAO = "{versao}"' in sw, f"Divergência de versão em frontend/sw.js (esperado {versao})"
+
+    manifest = (ROOT / "mobile/android/AndroidManifest.xml").read_text(encoding="utf-8")
+    assert f'android:versionName="{versao}"' in manifest, f"Divergência de versão em AndroidManifest.xml (esperado {versao})"
+
+    html = (FRONTEND / "index.html").read_text(encoding="utf-8")
+    assert f'<strong id="cfg-versao-app">{versao}</strong>' in html, f"Divergência de versão em frontend/index.html (esperado {versao})"
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"ponto-e-trama_{versao}_all.deb" in readme and f"v{versao}" in readme, f"Divergência de versão em README.md (esperado {versao})"
+
+
+def verificar_higiene_empacotamento() -> None:
+    areas = [FRONTEND, ROOT / "mobile/android/assets/frontend"]
+    for area in areas:
+        if not area.exists():
+            continue
+        for p in area.rglob("*"):
+            if p.is_file() and p.suffix in (".db", ".keystore", ".db-wal", ".db-shm"):
+                raise AssertionError(f"Arquivo sensível encontrado na área empacotada: {p.relative_to(ROOT)}")
+
+
+def verificar_contraste_wcag_temas() -> None:
+    def hex_rgb(h: str) -> tuple[int, int, int]:
+        h = h.lstrip("#")
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+    def luminancia(rgb: tuple[int, int, int]) -> float:
+        def ch(v: int) -> float:
+            c = v / 255.0
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+
+    def razao(h1: str, h2: str) -> float:
+        l1, l2 = sorted((luminancia(hex_rgb(h1)), luminancia(hex_rgb(h2))), reverse=True)
+        return (l1 + 0.05) / (l2 + 0.05)
+
+    css = (FRONTEND / "styles/base/temas.css").read_text(encoding="utf-8")
+    blocos_validados = 0
+    for m in re.finditer(r'(:root\[data-tema="[^"]+"\][^{]*)\{([^}]+)\}', css):
+        sel, body = m.group(1).strip(), m.group(2)
+        vars_ = dict(re.findall(r"(--cor-[a-z-]+)\s*:\s*(#[0-9a-fA-F]{3,6})", body))
+        if "--cor-texto-principal" in vars_ and "--cor-fundo-principal" in vars_:
+            blocos_validados += 1
+            r = razao(vars_["--cor-texto-principal"], vars_["--cor-fundo-principal"])
+            assert r >= 4.5, f"Contraste WCAG AA reprovado ({r:.2f}:1 < 4.5:1) em {sel}"
+    assert blocos_validados > 0, "Nenhum bloco de tema encontrado em frontend/styles/base/temas.css"
+
+
 def main() -> int:
     verificar_python()
     verificar_referencias_html_sw()
     verificar_modulos()
-    print("✅ Verificação automatizada de integridade (Python + HTML + SW + Módulos JS/CSS) aprovada!")
+    verificar_encoding_mojibake()
+    verificar_versao_unica()
+    verificar_higiene_empacotamento()
+    verificar_contraste_wcag_temas()
+    print("✅ Verificação automatizada de integridade (Python + HTML + SW + Módulos + UTF-8 + VERSION + Higiene + WCAG AA) aprovada!")
     return 0
 
 

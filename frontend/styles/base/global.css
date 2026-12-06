@@ -25,6 +25,12 @@
   --cor-alerta-gradiente-1: #7a1212; /* Vermelho Escuro para gradiente do banner de alarme */
   --cor-alerta-gradiente-2: #a82020; /* Vermelho Médio para gradiente do banner de alarme */
 
+  /* Tokens semânticos independentes de tema para alerta visual de meta */
+  --alerta-meta-bg: rgba(185, 28, 28, 0.28);
+  --alerta-meta-bg-forte: rgba(220, 38, 38, 0.52);
+  --alerta-meta-borda: #ef4444;
+  --alerta-meta-texto: #ffffff;
+
   /* --- VARIAÇÕES COM TRANSPARÊNCIA (CREME - #FCF1D0) --- */
   --creme-opacidade-85: rgba(252, 241, 208, 0.85);
   --creme-opacidade-75: rgba(252, 241, 208, 0.75);

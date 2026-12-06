@@ -2262,12 +2262,21 @@ const AranhasAtelie = (() => {
     return lista[Math.floor(Math.random() * lista.length)];
   }
 
+  function ehAmbienteMobile() {
+    return typeof window !== "undefined" && (window.innerWidth < 768 || Boolean(window.PontoETramaAndroid));
+  }
+
+  function limiteInstanciasAtual() {
+    const base = MAX_INSTANCIAS[modoAtual] || 0;
+    return ehAmbienteMobile() ? Math.min(2, base) : base;
+  }
+
   function gerarAranha(especieForcada = null, movForcado = null, ignorarFoco = false, opcoesEstado = {}) {
     if (!ignorarFoco && (modoAtual === "desligado" || animacoesReduzidasAtivas() || emZonaDeFocoProtegida())) {
       return null;
     }
 
-    const limite = ignorarFoco ? Math.max(6, ativas.length + 2) : MAX_INSTANCIAS[modoAtual] || 0;
+    const limite = ignorarFoco ? Math.max(6, ativas.length + 2) : limiteInstanciasAtual();
     if (ativas.length >= limite) return null;
 
     garantirCamada();
@@ -3279,7 +3288,7 @@ const AranhasAtelie = (() => {
   // Escala de Raridade Natural Progressiva (caçadas menos frequentes e Tarântula Golias Lendária!)
   function dispararEventoNatural() {
     if (modoAtual === "desligado" || animacoesReduzidasAtivas() || emZonaDeFocoProtegida()) return;
-    if (ativas.length >= (MAX_INSTANCIAS[modoAtual] || 0)) return;
+    if (ativas.length >= limiteInstanciasAtual()) return;
 
     const probs = PROBABILIDADES_EVENTO[modoAtual] || PROBABILIDADES_EVENTO.discreto;
     const limLendario = 1 - probs.lendarioGolias;
@@ -8906,8 +8915,10 @@ const AranhasAtelie = (() => {
     }
   }
 
+  let pausadoPorFerramentaCanvas = false;
+
   function iniciarLoop() {
-    if (rafId) return;
+    if (rafId || pausadoPorFerramentaCanvas) return;
     ultimoFrameTs = 0;
     rafId = requestAnimationFrame(loopFrame);
   }
@@ -9280,6 +9291,7 @@ const AranhasAtelie = (() => {
     };
 
     const retomarCicloRender = () => {
+      if (pausadoPorFerramentaCanvas || document.hidden) return;
       ultimoFrameTs = 0;
       if (ativas.length > 0 || presasAtivas.length > 0) {
         iniciarLoop();
@@ -9287,6 +9299,17 @@ const AranhasAtelie = (() => {
       agendarProxima(false);
       agendarProximaTeia(true);
     };
+
+    window.addEventListener("ponto-trama:ferramenta-alterada", (e) => {
+      const f = e?.detail?.ferramenta;
+      const ehCanvas = f === "lousa" || f === "editor-graficos";
+      pausadoPorFerramentaCanvas = ehCanvas;
+      if (ehCanvas) {
+        pausarCicloRender();
+      } else {
+        retomarCicloRender();
+      }
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) pausarCicloRender();

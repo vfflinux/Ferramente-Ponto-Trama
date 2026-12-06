@@ -679,6 +679,18 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 self.enviar_json({"ok": True, "banco": "sqlite", "arquivo": str(DB_PATH.name)})
                 return
 
+            if path_limpo == "/api/preferencias":
+                with conectar_banco() as conn:
+                    rows = conn.execute("SELECT chave, valor_json FROM preferencias").fetchall()
+                    dados_prefs = {}
+                    for r in rows:
+                        try:
+                            dados_prefs[r["chave"]] = json.loads(r["valor_json"])
+                        except json.JSONDecodeError:
+                            dados_prefs[r["chave"]] = r["valor_json"]
+                    self.enviar_json({"ok": True, "preferencias": dados_prefs})
+                return
+
             if rota == "tudo":
                 with conectar_banco() as conn:
                     self.enviar_json({
@@ -720,6 +732,27 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 if callable(DESKTOP_MINI_TOPO_HOOK):
                     DESKTOP_MINI_TOPO_HOOK(ativo)
                 self.enviar_json({"ok": True, "ativo": ativo})
+                return
+
+            # Preferências persistidas no SQLite (imunes à troca de porta local)
+            if path_limpo == "/api/preferencias":
+                if not isinstance(corpo, dict):
+                    self.enviar_json({"erro": "JSON inválido"}, HTTPStatus.BAD_REQUEST)
+                    return
+                agora = agora_iso()
+                with conectar_banco() as conn:
+                    if "chave" in corpo and "valor" in corpo and len(corpo) <= 2:
+                        itens_pref = {str(corpo["chave"]): corpo["valor"]}
+                    else:
+                        itens_pref = {str(k): v for k, v in corpo.items()}
+                    for chave, valor in itens_pref.items():
+                        conn.execute(
+                            "INSERT INTO preferencias (chave, valor_json, atualizado_em) VALUES (?, ?, ?) "
+                            "ON CONFLICT(chave) DO UPDATE SET valor_json = excluded.valor_json, atualizado_em = excluded.atualizado_em",
+                            (chave, json.dumps(valor, ensure_ascii=False), agora),
+                        )
+                    conn.commit()
+                self.enviar_json({"ok": True})
                 return
 
             # Endpoints de Sincronização Wi-Fi Local (RF01-RF06, RNF01-RNF05)

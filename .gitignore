@@ -6,19 +6,30 @@ __pycache__/
 venv/
 
 # Banco de dados local do usuário (gerado automaticamente a partir de schema.sql)
+*.db
+*.db-wal
+*.db-shm
+.app-webview-data/
 backend/database/*.db
 backend/database/*.db-wal
 backend/database/*.db-shm
+backend/database/backup_pre_sync.json
 backend/database/.app-webview-data/
 
 # Chaves de assinatura locais e assets gerados no build Android
+*.keystore
+*.idsig
 mobile/*.keystore
 mobile/*.idsig
 mobile/android/assets/
+mobile/android/assets/frontend/
 
-# Sistema operacional e editores
+# Sistema operacional, editores e arquivos temporários
 .vscode/
 .DS_Store
 Thumbs.db
 *.swp
 *.swo
+*.tmp
+*.bak
+*~

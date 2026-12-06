@@ -12,7 +12,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
-VERSAO="1.0.0"
+VERSAO="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 PKG_NAME="ponto-e-trama"
 DEB_FILE="$DIST_DIR/${PKG_NAME}_${VERSAO}_all.deb"
 
@@ -112,12 +112,16 @@ fi
 EOF
 chmod 755 "$PKG_ROOT/DEBIAN/postrm"
 
+# Higiene e segurança: garante que nenhum .db, .keystore ou cache webview entre no pacote .deb
+find "$PKG_ROOT" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name ".app-webview-data" \) -exec rm -rf {} +
+
 # Ajusta permissões estritas exigidas pelo dpkg-deb (diretórios 755, control 644)
 find "$PKG_ROOT" -type d -exec chmod 755 {} +
 chmod 644 "$PKG_ROOT/DEBIAN/control" "$PKG_ROOT/usr/share/applications/${PKG_NAME}.desktop"
 chmod 755 "$PKG_ROOT/DEBIAN/postinst" "$PKG_ROOT/DEBIAN/postrm" "$PKG_ROOT/usr/bin/$PKG_NAME" "$OPT_DIR/desktop/app.py" "$OPT_DIR/backend/server.py"
 
-# Gera o pacote .deb oficial do Ubuntu (compressão xz nível 9)
+# Remove pacotes .deb de versões anteriores e gera o novo pacote .deb oficial do Ubuntu (compressão xz nível 9)
+rm -f "$DIST_DIR/${PKG_NAME}_"*"_all.deb"
 dpkg-deb -Zxz -z9 --build --root-owner-group "$PKG_ROOT" "$DEB_FILE"
 
 # Gera os dois lançadores clicáveis dentro de dist/ com a imagem da logo

@@ -119,3 +119,12 @@ CREATE TABLE IF NOT EXISTS projetos (
 CREATE INDEX IF NOT EXISTS idx_projetos_status    ON projetos (status);
 CREATE INDEX IF NOT EXISTS idx_projetos_categoria ON projetos (categoria);
 CREATE INDEX IF NOT EXISTS idx_projetos_nome      ON projetos (nome);
+
+-- ----------------------------------------------------------------------------
+-- 5. PREFERÊNCIAS GLOBAIS (Independentes de porta HTTP no Desktop Ubuntu)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS preferencias (
+    chave         TEXT PRIMARY KEY,
+    valor_json    TEXT NOT NULL DEFAULT '{}',
+    atualizado_em TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -258,7 +258,7 @@ const ContadorCarreiras = (() => {
 
   function dispararAlarmeCard(card, mensagem) {
     const jaDisparado = card.classList.contains("alarme-disparado");
-    card.classList.add("alarme-disparado");
+    card.classList.add("alarme-disparado", "meta-atingida");
     const visualAtivo = typeof Configuracoes === "undefined" || Configuracoes.obter("alertaVisual") !== false;
     if (visualAtivo) {
       Animacoes.dispararAlarmeVisual(mensagem);
@@ -270,7 +270,7 @@ const ContadorCarreiras = (() => {
   }
 
   function removerAlarmeCard(card) {
-    card.classList.remove("alarme-disparado");
+    card.classList.remove("alarme-disparado", "meta-atingida");
     const algumDisparado = document.querySelector(".card-contador.alarme-disparado");
     if (!algumDisparado) {
       Animacoes.silenciarAlarmeVisual();
@@ -734,7 +734,9 @@ const ContadorCarreiras = (() => {
     }
 
     if (ov) {
-      ov.classList.toggle("meta-atingida", meta > 0 && carreiras >= meta);
+      const metaAtingida = meta > 0 && carreiras >= meta;
+      ov.classList.toggle("meta-atingida", metaAtingida);
+      ov.classList.toggle("alarme-disparado", metaAtingida);
     }
   }
 

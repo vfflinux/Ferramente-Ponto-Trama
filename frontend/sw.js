@@ -6,7 +6,8 @@
 // imediatamente quando online/local e funcionar 100% offline sem rede.
 // ==========================================================================
 
-const CACHE_NOME = "ponto-e-trama-offline-v60";
+const APP_VERSAO = "1.1.0";
+const CACHE_NOME = `ponto-e-trama-offline-v${APP_VERSAO}`;
 
 const RECURSOS_ESSENCIAIS = [
   "./",
@@ -62,7 +63,9 @@ const RECURSOS_ESSENCIAIS = [
   "./src/modules/inventario-fios.js",
   "./src/modules/planejador-manta.js",
   "./src/modules/inventario-agulhas.js",
-  "./src/modules/calculadora-amostra.js",
+  "./src/modules/calculos-amostra.js",
+  "./src/modules/amostra-exportacao.js",
+  "./src/modules/amostra-ui.js",
   "./src/modules/gerador-esfera-circulo.js",
   "./src/modules/banco-amostras.js",
   "./src/modules/editor-graficos.js",

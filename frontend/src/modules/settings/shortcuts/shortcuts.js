@@ -68,6 +68,17 @@ const AtalhosConfig = (() => {
     } catch {
       // ignora
     }
+    if (typeof window !== "undefined" && window.__PONTO_TRAMA_DESKTOP__ === true) {
+      try {
+        fetch("/api/preferencias", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ atalhos_teclado: mapaAtual })
+        }).catch(() => {});
+      } catch {
+        // ignora
+      }
+    }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("pt:atalhos-atualizados", { detail: obterTodos() }));
     }

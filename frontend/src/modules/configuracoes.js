@@ -96,12 +96,27 @@ const Configuracoes = (() => {
     }
   }
 
+  function espelharPrefsSqlite(payload) {
+    if (typeof window === "undefined" || window.__PONTO_TRAMA_DESKTOP__ !== true) return;
+    try {
+      fetch("/api/preferencias", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    } catch {
+      // ignora
+    }
+  }
+
   function salvarPrefsStorage(notificar = true) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
     } catch {
       // ignora erro de quota
     }
+
+    espelharPrefsSqlite({ preferencias_app: prefs });
 
     if (notificar) {
       mostrarBadgeSalvo();
@@ -260,6 +275,37 @@ const Configuracoes = (() => {
     const chkMenu = document.getElementById("opcao-menu");
     if (chkMenu && window.innerWidth > 768) {
       chkMenu.checked = prefs.sidebarInicial === "recolhido";
+    }
+
+    // Desktop Ubuntu: hidrata/espelha preferências críticas no SQLite (imune à troca de porta 18420 -> 18421+)
+    if (typeof window !== "undefined" && window.__PONTO_TRAMA_DESKTOP__ === true) {
+      fetch("/api/preferencias")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((resp) => {
+          const mapa = resp && resp.preferencias && typeof resp.preferencias === "object" ? resp.preferencias : {};
+          const rawLocal = localStorage.getItem(STORAGE_KEY);
+          if (mapa.preferencias_app && typeof mapa.preferencias_app === "object" && !rawLocal) {
+            prefs = { ...PADROES, ...mapa.preferencias_app };
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+            } catch {}
+            aplicarNoDOM(null);
+            if (chkMenu && window.innerWidth > 768) {
+              chkMenu.checked = prefs.sidebarInicial === "recolhido";
+            }
+          } else if (rawLocal && !mapa.preferencias_app) {
+            espelharPrefsSqlite({ preferencias_app: prefs });
+          }
+          if (mapa.atalhos_teclado && typeof mapa.atalhos_teclado === "object" && !localStorage.getItem("ponto_trama_atalhos_v1")) {
+            try {
+              localStorage.setItem("ponto_trama_atalhos_v1", JSON.stringify(mapa.atalhos_teclado));
+              if (window.AtalhosPT && typeof window.AtalhosPT.recarregar === "function") {
+                window.AtalhosPT.recarregar();
+              }
+            } catch {}
+          }
+        })
+        .catch(() => {});
     }
   }
 

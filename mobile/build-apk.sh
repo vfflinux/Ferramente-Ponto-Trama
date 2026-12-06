@@ -13,6 +13,7 @@ ANDROID_DIR="$MOBILE_DIR/android"
 ASSETS_FRONTEND="$ANDROID_DIR/assets/frontend"
 KEYSTORE="$MOBILE_DIR/ponto-e-trama-debug.keystore"
 APK_SAIDA="$MOBILE_DIR/ponto-e-trama.apk"
+VERSAO="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 
 # Detecta SDK Android
 SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
@@ -48,6 +49,8 @@ echo "🔄 Sincronizando frontend/ -> mobile/android/assets/frontend/..."
 rm -rf "$ASSETS_FRONTEND"
 mkdir -p "$ASSETS_FRONTEND"
 cp -r "$ROOT_DIR/frontend/." "$ASSETS_FRONTEND/"
+# Higiene e segurança: garante que nenhum .db ou .keystore entre nos assets empacotados do APK
+find "$ASSETS_FRONTEND" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" \) -exec rm -rf {} +
 if [ -f "$ROOT_DIR/scripts/otimizar-build.py" ]; then
   python3 "$ROOT_DIR/scripts/otimizar-build.py" "$ASSETS_FRONTEND"
 fi
@@ -62,6 +65,7 @@ echo "📦 Compilando recursos Android (aapt2)..."
 "$AAPT2" link \
   -I "$ANDROID_JAR" \
   --manifest "$ANDROID_DIR/AndroidManifest.xml" \
+  --version-name "$VERSAO" \
   -A "$ANDROID_DIR/assets" \
   --java "$BUILD_TMP/gen" \
   -o "$BUILD_TMP/base.apk" \
