@@ -137,14 +137,23 @@ const ProjetoContexto = (() => {
         baixa_estoque_realizada: Boolean(materiaisOrig.baixa_estoque_realizada)
       },
       contadores: Array.isArray(p.contadores) && p.contadores.length > 0
-        ? p.contadores.map((c, idx) => ({
-            id: String(c.id || idx + 1),
-            nome: String(c.nome || `Contador ${idx + 1}`),
-            carreiras: Math.max(0, parseInt(c.carreiras, 10) || 0),
-            pontosPorCarreira: Math.max(0, parseInt(c.pontosPorCarreira, 10) || 0),
-            meta: Math.max(0, parseInt(c.meta, 10) || 0)
-          }))
-        : [{ id: "1", nome: "Carreiras", carreiras: 0, pontosPorCarreira: 0, meta: 0 }],
+        ? p.contadores.map((c, idx) => {
+            const carr = Math.max(0, parseInt(c.carreiras, 10) || 0);
+            const pn =
+              typeof SyncReativo !== "undefined" && SyncReativo.PNCounter
+                ? SyncReativo.PNCounter.garantir(c.pn_counter, carr)
+                : c.pn_counter;
+            return {
+              ...c,
+              id: String(c.id || idx + 1),
+              nome: String(c.nome || `Contador ${idx + 1}`),
+              carreiras: carr,
+              pontosPorCarreira: Math.max(0, parseInt(c.pontosPorCarreira, 10) || 0),
+              meta: Math.max(0, parseInt(c.meta, 10) || 0),
+              ...(pn ? { pn_counter: pn } : {})
+            };
+          })
+        : [{ id: "1", nome: "Carreiras", carreiras: 0, pontosPorCarreira: 0, meta: 0, pn_counter: { p: {}, n: {} } }],
       receita: {
         modo: receitaOrig.modo === "arquivo" ? "arquivo" : "texto",
         texto: String(receitaOrig.texto || ""),

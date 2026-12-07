@@ -129,7 +129,8 @@ def verificar_higiene_empacotamento() -> None:
                 raise AssertionError(f"Diretório __pycache__ encontrado na área empacotada: {p.relative_to(ROOT)}")
             if p.is_file() and (
                 p.suffix in (".db", ".keystore", ".db-wal", ".db-shm", ".pyc")
-                or p.name == "backup_pre_sync.json"
+                or p.name.startswith("backup_pre_sync")
+                or p.name == "sync_pair_config.json"
             ):
                 raise AssertionError(f"Arquivo sensível encontrado na área empacotada: {p.relative_to(ROOT)}")
 

@@ -10,12 +10,14 @@ venv/
 *.db
 *.db-wal
 *.db-shm
-backup_pre_sync.json
+backup_pre_sync*.json
+sync_pair_config.json
 .app-webview-data/
 backend/database/*.db
 backend/database/*.db-wal
 backend/database/*.db-shm
-backend/database/backup_pre_sync.json
+backend/database/backup_pre_sync*.json
+backend/database/sync_pair_config.json
 backend/database/.app-webview-data/
 
 # Chaves de assinatura locais, pacotes gerados e assets do build Android

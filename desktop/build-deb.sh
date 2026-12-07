@@ -115,7 +115,7 @@ EOF
 chmod 755 "$PKG_ROOT/DEBIAN/postrm"
 
 # Higiene e segurança: garante que nenhum .db, .keystore, backup ou __pycache__ entre no pacote .deb
-find "$PKG_ROOT" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
+find "$PKG_ROOT" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync*.json" -o -name "sync_pair_config.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
 
 # Ajusta permissões estritas exigidas pelo dpkg-deb (diretórios 755, control 644)
 find "$PKG_ROOT" -type d -exec chmod 755 {} +

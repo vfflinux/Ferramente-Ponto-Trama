@@ -51,29 +51,60 @@ const SyncReativo = (() => {
     return lamportClock;
   }
 
-  // PN-Counter (CRDT) para contagem de carreiras
+  // PN-Counter (CRDT) para contagem de carreiras por node_id
   const PNCounter = {
-    criar(valorInicial = 0) {
-      const id = obterNodeId();
+    criar(valorInicial = 0, chaveBase = "__base__") {
       const v = Math.max(0, parseInt(valorInicial, 10) || 0);
-      return { p: { [id]: v }, n: {} };
+      return { p: v > 0 ? { [chaveBase]: v } : {}, n: {} };
     },
-    incrementar(pn, delta = 1) {
+    garantir(pn, valorFallback = 0) {
+      if (pn && typeof pn === "object" && (pn.p || pn.n)) {
+        const pLimpo = {};
+        const nLimpo = {};
+        for (const [k, v] of Object.entries(pn.p || {})) {
+          const iv = Math.max(0, parseInt(v, 10) || 0);
+          if (iv > 0) pLimpo[k] = iv;
+        }
+        for (const [k, v] of Object.entries(pn.n || {})) {
+          const iv = Math.max(0, parseInt(v, 10) || 0);
+          if (iv > 0) nLimpo[k] = iv;
+        }
+        return { p: pLimpo, n: nLimpo };
+      }
+      return this.criar(valorFallback, "__base__");
+    },
+    incrementar(pn, delta = 1, valorFallback = 0) {
       const id = obterNodeId();
-      const estado = pn && typeof pn === "object" ? { p: { ...(pn.p || {}) }, n: { ...(pn.n || {}) } } : this.criar(0);
-      if (delta >= 0) {
-        estado.p[id] = (estado.p[id] || 0) + delta;
-      } else {
-        estado.n[id] = (estado.n[id] || 0) + Math.abs(delta);
+      const estado = this.garantir(pn, valorFallback);
+      const d = parseInt(delta, 10) || 0;
+      if (d > 0) {
+        estado.p[id] = (estado.p[id] || 0) + d;
+      } else if (d < 0) {
+        estado.n[id] = (estado.n[id] || 0) + Math.abs(d);
       }
       return estado;
     },
-    mesclar(a, b) {
-      const res = { p: { ...(a?.p || {}) }, n: { ...(a?.n || {}) } };
-      for (const [k, v] of Object.entries(b?.p || {})) {
+    definirValor(pn, novoValor, valorAnteriorFallback = 0) {
+      const estado = this.garantir(pn, valorAnteriorFallback);
+      const alvo = Math.max(0, parseInt(novoValor, 10) || 0);
+      const atual = this.valor(estado);
+      const delta = alvo - atual;
+      if (delta === 0) return estado;
+      return this.incrementar(estado, delta, valorAnteriorFallback);
+    },
+    mesclar(a, b, fallbackA = 0, fallbackB = 0, priorizarB = true) {
+      const temA = Boolean(a && typeof a === "object" && (a.p || a.n));
+      const temB = Boolean(b && typeof b === "object" && (b.p || b.n));
+      if (!temA && !temB) {
+        return this.criar(priorizarB ? fallbackB : fallbackA, "__base__");
+      }
+      const estA = this.garantir(a, fallbackA);
+      const estB = this.garantir(b, fallbackB);
+      const res = { p: { ...estA.p }, n: { ...estA.n } };
+      for (const [k, v] of Object.entries(estB.p)) {
         res.p[k] = Math.max(res.p[k] || 0, Number(v) || 0);
       }
-      for (const [k, v] of Object.entries(b?.n || {})) {
+      for (const [k, v] of Object.entries(estB.n)) {
         res.n[k] = Math.max(res.n[k] || 0, Number(v) || 0);
       }
       return res;
@@ -174,7 +205,20 @@ const SyncReativo = (() => {
     tickLamport,
     despacharDelta,
     aplicarDeltaRecebido,
+    obterLamportAtual: () => {
+      if (lamportClock === 0) {
+        try {
+          lamportClock = parseInt(localStorage.getItem(LAMPORT_KEY) || "0", 10) || 0;
+        } catch {
+          lamportClock = 0;
+        }
+      }
+      return lamportClock;
+    },
     obterVersionVector: () => ({ ...versionVector }),
     obterNodeId
   };
 })();
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { SyncReativo };
+}

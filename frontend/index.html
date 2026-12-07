@@ -6463,7 +6463,7 @@
                 <div class="sobre-grid-cfg" data-busca="sobre versao offline ambiente ubuntu android web">
                   <div class="sobre-item-cfg">
                     <span>Versão</span>
-                    <strong id="cfg-versao-app">1.1.0</strong>
+                    <strong id="cfg-versao-app">1.2.0</strong>
                   </div>
                   <div class="sobre-item-cfg">
                     <span>Ambiente</span>
@@ -6702,12 +6702,26 @@
                     </div>
                   </div>
 
+                  <!-- Pareamento persistente: Reconexão em 1 Toque na mesma rede Wi-Fi -->
+                  <div class="sync-pareado-card" id="sync-pareado-card" style="display: none">
+                    <div class="sync-pareado-info">
+                      <strong id="sync-pareado-nome">💻 Computador pareado</strong>
+                      <span id="sync-pareado-detalhe">Toque para reconectar sem escanear QR Code</span>
+                    </div>
+                    <div class="sync-pareado-acoes">
+                      <button type="button" class="btn-cfg-primario compacto" id="btn-sync-reconectar-pareado">⚡ Reconectar em 1 Toque</button>
+                      <button type="button" class="btn-cfg-suave compacto" id="btn-sync-esquecer-pareado" title="Remover pareamento salvo">✕</button>
+                    </div>
+                  </div>
+
                   <div class="sync-scanner-palco-wrap">
                     <div class="sync-camera-box" id="sync-camera-box">
                       <video id="sync-qr-video" playsinline muted autoplay></video>
+                      <span class="sync-cam-badge-lente" id="sync-cam-badge-lente" aria-live="polite">Câmera traseira • Foco contínuo</span>
                       <div class="sync-camera-mira" id="sync-camera-mira" aria-hidden="true">
                         <span class="sync-mira-linha"></span>
                       </div>
+                      <div class="sync-cam-foco-anel" id="sync-cam-foco-anel" aria-hidden="true"></div>
                       <div class="sync-camera-placeholder" id="sync-camera-placeholder">
                         <span class="sync-cam-ico" aria-hidden="true">📷</span>
                         <strong>Escanear QR Code do App Ubuntu (.deb) ou Site</strong>
@@ -6723,10 +6737,12 @@
                     </div>
 
                     <div class="sync-cam-barra-acoes" id="sync-cam-barra-acoes" style="display: none">
-                      <span class="sync-cam-dica">Centralize o QR Code no quadrado...</span>
-                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                      <span class="sync-cam-dica">Centralize o QR Code (toque no vídeo para refocar)</span>
+                      <div class="sync-cam-botoes-grupo">
+                        <button type="button" class="btn-cfg-suave compacto" id="btn-sync-trocar-camera">🔄 Câmera</button>
+                        <button type="button" class="btn-cfg-suave compacto" id="btn-sync-lanterna-camera" style="display: none">🔦 Luz</button>
                         <label class="btn-cfg-suave compacto" for="input-sync-ler-imagem-qr">🖼️ Foto</label>
-                        <button type="button" class="btn-cfg-suave compacto" id="btn-sync-parar-camera">✕ Parar Câmera</button>
+                        <button type="button" class="btn-cfg-suave compacto" id="btn-sync-parar-camera">✕ Parar</button>
                       </div>
                     </div>
                   </div>
@@ -6797,6 +6813,7 @@
                     <div class="sync-link-coluna">
                       <span class="sync-rotulo">2. Sincronização automática por QR Code</span>
                       <p class="sync-instrucao-curta" id="sync-instrucao-curta-pc">No celular, abra o <strong>Ponto &amp; Trama → Configurações → Escanear QR Code</strong> (ou acesse o link abaixo pelo navegador na mesma rede Wi-Fi):</p>
+                      <div class="sync-ips-candidatos" id="sync-ips-candidatos" style="display: none" role="group" aria-label="Selecionar interface de rede LAN"></div>
                       <div class="sync-url-box">
                         <code id="sync-url-texto">—</code>
                         <button type="button" class="btn-cfg-suave" id="btn-sync-copiar-url">📋 Copiar</button>
@@ -6812,8 +6829,8 @@
                     <strong>⚠️ Demorando para conectar? Verifique a rede e o firewall:</strong>
                     <ul>
                       <li>Confirme que ambos os aparelhos estão na <strong>mesma rede Wi-Fi</strong> (desative dados móveis 4G/5G durante o sync).</li>
-                      <li>Se o firewall do Ubuntu (UFW) estiver ativo, libere temporariamente a porta:
-                        <code id="sync-cmd-ufw">sudo ufw allow 0/tcp</code>
+                      <li>Se o firewall do Ubuntu (UFW) estiver ativo, libere a porta preferencial fixa:
+                        <code id="sync-cmd-ufw">sudo ufw allow 18421/tcp</code>
                         <button type="button" class="btn-sync-mini-copiar" id="btn-sync-copiar-ufw">Copiar</button>
                       </li>
                     </ul>

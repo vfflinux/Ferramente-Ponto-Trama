@@ -51,7 +51,7 @@ rm -rf "$ASSETS_FRONTEND"
 mkdir -p "$ASSETS_FRONTEND"
 cp -r "$ROOT_DIR/frontend/." "$ASSETS_FRONTEND/"
 # Higiene e segurança: garante que nenhum .db, .keystore, backup ou __pycache__ entre nos assets empacotados do APK
-find "$ASSETS_FRONTEND" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
+find "$ASSETS_FRONTEND" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync*.json" -o -name "sync_pair_config.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
 if [ -f "$ROOT_DIR/scripts/otimizar-build.py" ]; then
   python3 "$ROOT_DIR/scripts/otimizar-build.py" "$ASSETS_FRONTEND"
 fi

@@ -16,7 +16,8 @@ coverage/
 *.db-shm
 *.keystore
 *.jks
-backup_pre_sync.json
+backup_pre_sync*.json
+sync_pair_config.json
 backend/database/.app-webview-data/
 
 # Artefatos gerados de empacotamento e cópias espelhadas

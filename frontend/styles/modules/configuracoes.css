@@ -1266,6 +1266,32 @@
   line-height: 1.45;
 }
 
+.sync-ips-candidatos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn-sync-ip-cand {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--creme-opacidade-20);
+  background: rgba(34, 57, 111, 0.34);
+  color: var(--cor-texto-principal);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 100%;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.btn-sync-ip-cand.ativo {
+  background: var(--azul-medio, #2c4a91);
+  border-color: var(--cor-texto-principal);
+}
+
 .sync-url-box {
   display: flex;
   align-items: center;
@@ -1397,6 +1423,48 @@
   gap: 12px;
 }
 
+.sync-pareado-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(61, 214, 140, 0.14);
+  border: 1.5px solid rgba(61, 214, 140, 0.48);
+  max-width: 100%;
+}
+
+.sync-pareado-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.sync-pareado-info strong {
+  font-size: 13px;
+  color: var(--cor-texto-principal);
+}
+
+.sync-pareado-info span {
+  font-size: 11.5px;
+  color: var(--creme-opacidade-75);
+}
+
+.sync-pareado-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sync-pareado-acoes button {
+  min-height: 44px;
+}
+
 .sync-scanner-palco-wrap {
   display: flex;
   flex-direction: column;
@@ -1431,6 +1499,68 @@
 
 .sync-camera-box.camera-ativa .sync-camera-placeholder {
   display: none;
+}
+
+.sync-cam-badge-lente {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(1, 7, 36, 0.72);
+  border: 1px solid rgba(252, 241, 208, 0.25);
+  color: #fcf1d0;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.sync-camera-box.camera-ativa .sync-cam-badge-lente {
+  display: inline-flex;
+  align-items: center;
+}
+
+.sync-camera-box.camera-qr-detectado {
+  border-color: #3dd68c;
+  box-shadow: 0 0 0 3px rgba(61, 214, 140, 0.38);
+}
+
+.sync-camera-box.camera-qr-detectado .sync-camera-mira {
+  border-color: #ffffff;
+  transform: scale(0.95);
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.sync-cam-foco-anel {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid #fcf1d0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(1.25);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+  z-index: 4;
+}
+
+.sync-cam-foco-anel.ativo {
+  opacity: 0.95;
+  transform: translate(-50%, -50%) scale(0.92);
+}
+
+.sync-cam-botoes-grupo {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sync-cam-botoes-grupo button,
+.sync-cam-botoes-grupo label {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .sync-camera-mira {

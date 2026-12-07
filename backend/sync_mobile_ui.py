@@ -201,9 +201,9 @@ def renderizar_pagina_mobile(token: str, direcao: str, resumo_pc: dict) -> bytes
       direcao = btn.dataset.dir;
       atualizarUI();
       try {{
-        await fetch("/sync/direcao?token=" + encodeURIComponent(TOKEN), {{
+        await fetch("/sync/direcao", {{
           method: "POST",
-          headers: {{ "Content-Type": "application/json" }},
+          headers: {{ "Content-Type": "application/json", "X-Sync-Token": TOKEN }},
           body: JSON.stringify({{ direcao }})
         }});
       }} catch (_e) {{}}
@@ -219,7 +219,9 @@ def renderizar_pagina_mobile(token: str, direcao: str, resumo_pc: dict) -> bytes
     btnBaixarPc.disabled = true;
     setStatus("info", "Baixando backup do PC...");
     try {{
-      const resp = await fetch("/sync/download?token=" + encodeURIComponent(TOKEN));
+      const resp = await fetch("/sync/download", {{
+        headers: {{ "X-Sync-Token": TOKEN }}
+      }});
       if (!resp.ok) {{
         const err = await resp.json().catch(() => ({{}}));
         throw new Error(err.erro || "Falha ao baixar backup.");
@@ -248,9 +250,9 @@ def renderizar_pagina_mobile(token: str, direcao: str, resumo_pc: dict) -> bytes
     try {{
       const texto = await arquivoSelecionado.text();
       JSON.parse(texto); // pré-validação rápida no navegador
-      const resp = await fetch("/sync/upload?token=" + encodeURIComponent(TOKEN) + "&direcao=" + encodeURIComponent(direcao), {{
+      const resp = await fetch("/sync/upload?direcao=" + encodeURIComponent(direcao), {{
         method: "POST",
-        headers: {{ "Content-Type": "application/json" }},
+        headers: {{ "Content-Type": "application/json", "X-Sync-Token": TOKEN }},
         body: texto
       }});
       const res = await resp.json();

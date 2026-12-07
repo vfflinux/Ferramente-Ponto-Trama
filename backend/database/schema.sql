@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS fios (
     id                INTEGER PRIMARY KEY AUTOINCREMENT,
     uuid              TEXT    UNIQUE,
     lamport_ts        INTEGER NOT NULL DEFAULT 0,
+    deleted_at        TEXT    NOT NULL DEFAULT '',
     nome              TEXT    NOT NULL,
     marca             TEXT    NOT NULL DEFAULT '',
     cor_nome          TEXT    NOT NULL DEFAULT '',
@@ -49,6 +50,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_fios_uuid ON fios (uuid);
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS itens_biblioteca (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid           TEXT    UNIQUE,
+    lamport_ts     INTEGER NOT NULL DEFAULT 0,
+    deleted_at     TEXT    NOT NULL DEFAULT '',
     nome           TEXT    NOT NULL,
     categoria      TEXT    NOT NULL CHECK (categoria IN ('agulha', 'ferramenta', 'aviamento')),
     foto_url       TEXT    DEFAULT '',
@@ -60,12 +64,16 @@ CREATE TABLE IF NOT EXISTS itens_biblioteca (
 
 CREATE INDEX IF NOT EXISTS idx_biblioteca_categoria ON itens_biblioteca (categoria);
 CREATE INDEX IF NOT EXISTS idx_biblioteca_nome      ON itens_biblioteca (nome);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_biblioteca_uuid ON itens_biblioteca (uuid);
 
 -- ----------------------------------------------------------------------------
 -- 3. BANCO DE AMOSTRAS (MODELOS DE PONTOS)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS banco_amostras (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid            TEXT    UNIQUE,
+    lamport_ts      INTEGER NOT NULL DEFAULT 0,
+    deleted_at      TEXT    NOT NULL DEFAULT '',
     nome            TEXT    NOT NULL,
     tecnica         TEXT    NOT NULL DEFAULT 'croche' CHECK (tecnica IN ('croche', 'trico')),
     categoria       TEXT    NOT NULL DEFAULT 'basico',
@@ -89,6 +97,7 @@ CREATE TABLE IF NOT EXISTS banco_amostras (
 CREATE INDEX IF NOT EXISTS idx_amostras_categoria ON banco_amostras (categoria);
 CREATE INDEX IF NOT EXISTS idx_amostras_favorito  ON banco_amostras (favorito);
 CREATE INDEX IF NOT EXISTS idx_amostras_nome      ON banco_amostras (nome);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_amostras_uuid ON banco_amostras (uuid);
 
 -- ----------------------------------------------------------------------------
 -- 4. PROJETOS (Gerenciador de Projetos integrado às ferramentas)
@@ -97,6 +106,9 @@ CREATE INDEX IF NOT EXISTS idx_amostras_nome      ON banco_amostras (nome);
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS projetos (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    uuid             TEXT    UNIQUE,
+    lamport_ts       INTEGER NOT NULL DEFAULT 0,
+    deleted_at       TEXT    NOT NULL DEFAULT '',
     nome             TEXT    NOT NULL,
     categoria        TEXT    NOT NULL DEFAULT 'amigurumi',
     cliente          TEXT    DEFAULT '',
@@ -121,6 +133,7 @@ CREATE TABLE IF NOT EXISTS projetos (
 CREATE INDEX IF NOT EXISTS idx_projetos_status    ON projetos (status);
 CREATE INDEX IF NOT EXISTS idx_projetos_categoria ON projetos (categoria);
 CREATE INDEX IF NOT EXISTS idx_projetos_nome      ON projetos (nome);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_projetos_uuid ON projetos (uuid);
 
 -- ----------------------------------------------------------------------------
 -- 5. PREFERÊNCIAS GLOBAIS (Independentes de porta HTTP no Desktop Ubuntu)

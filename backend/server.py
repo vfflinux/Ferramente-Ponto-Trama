@@ -12,6 +12,7 @@ Acesse no navegador:
 from __future__ import annotations
 
 import gzip
+import io
 import json
 import mimetypes
 import os
@@ -19,6 +20,7 @@ import queue
 import sqlite3
 import sys
 import threading
+import uuid as _uuid_mod
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,7 +70,30 @@ PORT = int(os.environ.get("PONTO_TRAMA_PORT", "8080"))
 
 COLECOES_PERMITIDAS = {"fios", "itens_biblioteca", "banco_amostras", "projetos"}
 DESKTOP_MINI_TOPO_HOOK = None
-MAX_JSON_PAYLOAD_BYTES = 20 * 1024 * 1024
+MAX_JSON_PAYLOAD_BYTES = sync_wifi.MAX_JSON_PAYLOAD_BYTES
+_LAMPORT_LOCK = threading.Lock()
+_LAMPORT_MEM: dict[str, int] = {}
+
+
+def _avancar_lamport_local(conn: sqlite3.Connection, candidato: int = 0, incrementar: bool = True) -> int:
+    """Mantém relógio lógico de Lamport monotônico por arquivo SQLite."""
+    db_key = str(DB_PATH)
+    with _LAMPORT_LOCK:
+        atual = _LAMPORT_MEM.get(db_key)
+        if atual is None:
+            maior = 0
+            for col in ("fios", "itens_biblioteca", "banco_amostras", "projetos"):
+                try:
+                    row = conn.execute(f"SELECT COALESCE(MAX(lamport_ts), 0) AS m FROM {col}").fetchone()
+                    if row and int(row["m"] or 0) > maior:
+                        maior = int(row["m"])
+                except sqlite3.Error:
+                    pass
+            atual = maior
+        base = max(atual, max(0, int(candidato or 0)))
+        novo = base + 1 if incrementar else base
+        _LAMPORT_MEM[db_key] = novo
+        return novo
 
 
 class PayloadTooLargeError(Exception):
@@ -152,14 +177,19 @@ def conectar_banco() -> sqlite3.Connection:
 
 def inicializar_banco() -> None:
     DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+    SYNC_MANAGER.database_dir = DATABASE_DIR
+    SYNC_MANAGER.backup_path = DATABASE_DIR / "backup_pre_sync.json"
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
     with conectar_banco() as conn:
-        # Migração segura ANTES do schema.sql para bancos SQLite antigos que já possuem `projetos`
+        # Migração segura ANTES do schema.sql para bancos SQLite legados (v1.0.x / v1.1.0)
         cols_existentes = {
             row["name"] for row in conn.execute("PRAGMA table_info(projetos)").fetchall()
         }
         if cols_existentes:
-            colunas_migracao = [
+            colunas_migracao_proj = [
+                ("uuid", "TEXT"),
+                ("lamport_ts", "INTEGER NOT NULL DEFAULT 0"),
+                ("deleted_at", "TEXT NOT NULL DEFAULT ''"),
                 ("categoria", "TEXT NOT NULL DEFAULT 'amigurumi'"),
                 ("foto_capa", "TEXT DEFAULT ''"),
                 ("link_tutorial", "TEXT DEFAULT ''"),
@@ -171,27 +201,59 @@ def inicializar_banco() -> None:
                 ("arquivado", "INTEGER NOT NULL DEFAULT 0"),
                 ("dados_json", "TEXT NOT NULL DEFAULT '{}'"),
             ]
-            for nome_col, definicao in colunas_migracao:
+            for nome_col, definicao in colunas_migracao_proj:
                 if nome_col not in cols_existentes:
                     conn.execute(f"ALTER TABLE projetos ADD COLUMN {nome_col} {definicao}")
             conn.commit()
+
         cols_fios = {
             row["name"] for row in conn.execute("PRAGMA table_info(fios)").fetchall()
         }
         if cols_fios:
-            if "cor_hex" not in cols_fios:
-                conn.execute("ALTER TABLE fios ADD COLUMN cor_hex TEXT DEFAULT ''")
-            if "uuid" not in cols_fios:
-                conn.execute("ALTER TABLE fios ADD COLUMN uuid TEXT")
-            if "lamport_ts" not in cols_fios:
-                conn.execute("ALTER TABLE fios ADD COLUMN lamport_ts INTEGER NOT NULL DEFAULT 0")
-            if "agulha_croche" not in cols_fios:
-                conn.execute("ALTER TABLE fios ADD COLUMN agulha_croche TEXT DEFAULT ''")
-            if "agulha_trico" not in cols_fios:
-                conn.execute("ALTER TABLE fios ADD COLUMN agulha_trico TEXT DEFAULT ''")
+            for nome_col, definicao in (
+                ("cor_hex", "TEXT DEFAULT ''"),
+                ("uuid", "TEXT"),
+                ("lamport_ts", "INTEGER NOT NULL DEFAULT 0"),
+                ("deleted_at", "TEXT NOT NULL DEFAULT ''"),
+                ("agulha_croche", "TEXT DEFAULT ''"),
+                ("agulha_trico", "TEXT DEFAULT ''"),
+            ):
+                if nome_col not in cols_fios:
+                    conn.execute(f"ALTER TABLE fios ADD COLUMN {nome_col} {definicao}")
             conn.commit()
+
+        for tab_aux in ("itens_biblioteca", "banco_amostras"):
+            cols_aux = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({tab_aux})").fetchall()
+            }
+            if cols_aux:
+                for nome_col, definicao in (
+                    ("uuid", "TEXT"),
+                    ("lamport_ts", "INTEGER NOT NULL DEFAULT 0"),
+                    ("deleted_at", "TEXT NOT NULL DEFAULT ''"),
+                ):
+                    if nome_col not in cols_aux:
+                        conn.execute(f"ALTER TABLE {tab_aux} ADD COLUMN {nome_col} {definicao}")
+                conn.commit()
+
+        # Preenche UUID em registros legados ANTES de criar índices UNIQUE do schema.sql
+        for tab_u in ("fios", "itens_biblioteca", "banco_amostras", "projetos"):
+            cols_atuais = {r["name"] for r in conn.execute(f"PRAGMA table_info({tab_u})").fetchall()}
+            if "uuid" in cols_atuais:
+                sem_uuid = conn.execute(
+                    f"SELECT id FROM {tab_u} WHERE uuid IS NULL OR trim(uuid) = ''"
+                ).fetchall()
+                for row_u in sem_uuid:
+                    conn.execute(
+                        f"UPDATE {tab_u} SET uuid = ? WHERE id = ?",
+                        (str(_uuid_mod.uuid4()), row_u["id"]),
+                    )
+        conn.commit()
+
         conn.executescript(schema_sql)
         conn.commit()
+    with _LAMPORT_LOCK:
+        _LAMPORT_MEM.pop(str(DB_PATH), None)
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +298,10 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
         except json.JSONDecodeError:
             extras = {}
         d["tecnica"] = extras.get("tecnica") if extras.get("tecnica") in ("croche", "trico", "misto") else "croche"
+        if extras.get("agulha_uuid"):
+            d["agulha_uuid"] = str(extras["agulha_uuid"])
+        if extras.get("amostra_uuid"):
+            d["amostra_uuid"] = str(extras["amostra_uuid"])
         link_legado = str(d.get("link_tutorial") or extras.get("link_tutorial") or "").strip()
         links_tut = _normalizar_links_tutoriais(extras.get("links_tutoriais"), link_legado)
         d["links_tutoriais"] = links_tut
@@ -252,8 +318,20 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
     return d
 
 
-def listar_colecao(conn: sqlite3.Connection, colecao: str) -> list[dict]:
-    rows = conn.execute(f"SELECT * FROM {colecao} ORDER BY id DESC").fetchall()
+def listar_colecao(conn: sqlite3.Connection, colecao: str, incluir_excluidos: bool = False) -> list[dict]:
+    if incluir_excluidos:
+        rows = conn.execute(f"SELECT * FROM {colecao} ORDER BY id DESC").fetchall()
+    else:
+        rows = conn.execute(
+            f"SELECT * FROM {colecao} WHERE deleted_at IS NULL OR deleted_at = '' ORDER BY id DESC"
+        ).fetchall()
+    return [linha_para_dict(colecao, r) for r in rows]
+
+
+def listar_tombstones_colecao(conn: sqlite3.Connection, colecao: str) -> list[dict]:
+    rows = conn.execute(
+        f"SELECT * FROM {colecao} WHERE deleted_at IS NOT NULL AND deleted_at != '' ORDER BY id DESC"
+    ).fetchall()
     return [linha_para_dict(colecao, r) for r in rows]
 
 
@@ -267,24 +345,48 @@ def exportar_todas_colecoes() -> dict:
         }
 
 
-def substituir_todas_colecoes(dados: dict) -> dict:
-    """Substitui ou atualiza atomicamente todas as coleções no SQLite preservando IDs existentes e remapeando FKs."""
+def exportar_tombstones_todas_colecoes() -> dict:
+    with conectar_banco() as conn:
+        return {
+            "fios": listar_tombstones_colecao(conn, "fios"),
+            "itens_biblioteca": listar_tombstones_colecao(conn, "itens_biblioteca"),
+            "banco_amostras": listar_tombstones_colecao(conn, "banco_amostras"),
+            "projetos": listar_tombstones_colecao(conn, "projetos"),
+        }
+
+
+def substituir_todas_colecoes(dados: dict, tombstones: dict | None = None) -> dict:
+    """Substitui ou atualiza atomicamente todas as coleções no SQLite preservando UUIDs/IDs, tombstones e FKs."""
     resumo = {"fios": 0, "itens_biblioteca": 0, "banco_amostras": 0, "projetos": 0}
     mapa_fios: dict[int, int] = {}
     mapa_bib: dict[int, int] = {}
     mapa_amostras: dict[int, int] = {}
+    uuid_para_id: dict[str, dict[str, int]] = {"fios": {}, "itens_biblioteca": {}, "banco_amostras": {}}
+    id_para_uuid: dict[str, dict[int, str]] = {"fios": {}, "itens_biblioteca": {}, "banco_amostras": {}}
+    tomb_dict = tombstones if isinstance(tombstones, dict) else {}
 
     with conectar_banco() as conn:
         for col in ("fios", "itens_biblioteca", "banco_amostras"):
             itens = dados.get(col) if isinstance(dados.get(col), list) else []
+            itens_tomb = tomb_dict.get(col) if isinstance(tomb_dict.get(col), list) else []
             ids_mantidos: set[int] = set()
             for item in itens:
                 if isinstance(item, dict):
                     old_id = item.get("id")
-                    salvo = inserir_ou_atualizar(conn, col, dict(item), None)
+                    copia_viva = dict(item)
+                    if not sync_wifi.eh_tombstone_item(copia_viva):
+                        copia_viva["deleted_at"] = ""
+                    salvo = inserir_ou_atualizar(conn, col, copia_viva, None, preservar_lamport_remoto=True)
                     novo_id = salvo.get("id")
+                    novo_uuid = str(salvo.get("uuid") or "").strip()
                     if novo_id not in ("", None):
-                        ids_mantidos.add(int(novo_id))
+                        nid_int = int(novo_id)
+                        ids_mantidos.add(nid_int)
+                        if not sync_wifi.eh_tombstone_item(copia_viva):
+                            if novo_uuid:
+                                uuid_para_id[col][novo_uuid] = nid_int
+                                id_para_uuid[col][nid_int] = novo_uuid
+                            resumo[col] += 1
                     if old_id not in ("", None) and novo_id not in ("", None):
                         try:
                             oid = int(old_id)
@@ -297,7 +399,27 @@ def substituir_todas_colecoes(dados: dict) -> dict:
                                 mapa_amostras[oid] = nid
                         except (TypeError, ValueError):
                             pass
-                    resumo[col] += 1
+
+            for tb in itens_tomb:
+                if not isinstance(tb, dict):
+                    continue
+                u_tb = str(tb.get("uuid") or "").strip()
+                del_at = str(tb.get("deleted_at") or "").strip() or agora_iso()
+                l_tb = _avancar_lamport_local(conn, int(tb.get("lamport_ts") or 0), incrementar=False)
+                row_ex = conn.execute(f"SELECT id FROM {col} WHERE uuid = ?", (u_tb,)).fetchone() if u_tb else None
+                if row_ex:
+                    tid = int(row_ex["id"])
+                    conn.execute(
+                        f"UPDATE {col} SET deleted_at = ?, lamport_ts = ?, atualizado_em = ? WHERE id = ?",
+                        (del_at, l_tb, del_at, tid),
+                    )
+                    ids_mantidos.add(tid)
+                elif str(tb.get("nome") or "").strip():
+                    copia_tb = {**tb, "deleted_at": del_at, "lamport_ts": l_tb}
+                    salvo_tb = inserir_ou_atualizar(conn, col, copia_tb, None, preservar_lamport_remoto=True)
+                    if salvo_tb.get("id") not in ("", None):
+                        ids_mantidos.add(int(salvo_tb["id"]))
+
             if ids_mantidos:
                 ph = ", ".join("?" for _ in ids_mantidos)
                 conn.execute(f"DELETE FROM {col} WHERE id NOT IN ({ph})", tuple(ids_mantidos))
@@ -305,60 +427,103 @@ def substituir_todas_colecoes(dados: dict) -> dict:
                 conn.execute(f"DELETE FROM {col}")
 
         projetos = dados.get("projetos") if isinstance(dados.get("projetos"), list) else []
+        projetos_tomb = tomb_dict.get("projetos") if isinstance(tomb_dict.get("projetos"), list) else []
         ids_proj_mantidos: set[int] = set()
+
+        def _remapear_fk(col_alvo: str, val_id, val_uuid, mapa_num: dict[int, int]):
+            u_str = str(val_uuid or "").strip()
+            if u_str and u_str in uuid_para_id[col_alvo]:
+                nid = uuid_para_id[col_alvo][u_str]
+                return nid, u_str
+            if val_id not in ("", None):
+                try:
+                    iid = int(val_id)
+                    nid = mapa_num.get(iid, iid)
+                    return nid, id_para_uuid[col_alvo].get(nid, u_str)
+                except (TypeError, ValueError):
+                    pass
+            return None, ""
+
         for item in projetos:
             if not isinstance(item, dict):
                 continue
             copia = dict(item)
-            if copia.get("agulha_id") not in ("", None):
-                try:
-                    aid = int(copia["agulha_id"])
-                    copia["agulha_id"] = mapa_bib.get(aid, aid)
-                except (TypeError, ValueError):
-                    pass
-            if copia.get("amostra_id") not in ("", None):
-                try:
-                    amid = int(copia["amostra_id"])
-                    copia["amostra_id"] = mapa_amostras.get(amid, amid)
-                except (TypeError, ValueError):
-                    pass
+            if not sync_wifi.eh_tombstone_item(copia):
+                copia["deleted_at"] = ""
+
+            ag_id, ag_u = _remapear_fk("itens_biblioteca", copia.get("agulha_id"), copia.get("agulha_uuid"), mapa_bib)
+            copia["agulha_id"] = ag_id
+            if ag_u:
+                copia["agulha_uuid"] = ag_u
+
+            am_id, am_u = _remapear_fk("banco_amostras", copia.get("amostra_id"), copia.get("amostra_uuid"), mapa_amostras)
+            copia["amostra_id"] = am_id
+            if am_u:
+                copia["amostra_uuid"] = am_u
+
             mat = copia.get("materiais")
             if isinstance(mat, dict):
                 mat_copia = dict(mat)
-                if mat_copia.get("agulha_id") not in ("", None):
-                    try:
-                        maid = int(mat_copia["agulha_id"])
-                        mat_copia["agulha_id"] = mapa_bib.get(maid, maid)
-                    except (TypeError, ValueError):
-                        pass
-                if mat_copia.get("agulha_secundaria_id") not in ("", None):
-                    try:
-                        msid = int(mat_copia["agulha_secundaria_id"])
-                        mat_copia["agulha_secundaria_id"] = mapa_bib.get(msid, msid)
-                    except (TypeError, ValueError):
-                        pass
+                mag_id, mag_u = _remapear_fk(
+                    "itens_biblioteca", mat_copia.get("agulha_id"), mat_copia.get("agulha_uuid") or ag_u, mapa_bib
+                )
+                mat_copia["agulha_id"] = mag_id
+                if mag_u:
+                    mat_copia["agulha_uuid"] = mag_u
+
+                if mat_copia.get("agulha_secundaria_id") not in ("", None) or mat_copia.get("agulha_secundaria_uuid"):
+                    ms_id, ms_u = _remapear_fk(
+                        "itens_biblioteca", mat_copia.get("agulha_secundaria_id"), mat_copia.get("agulha_secundaria_uuid"), mapa_bib
+                    )
+                    mat_copia["agulha_secundaria_id"] = ms_id
+                    if ms_u:
+                        mat_copia["agulha_secundaria_uuid"] = ms_u
+
                 fios_mat = mat_copia.get("fios")
                 if isinstance(fios_mat, list):
                     novos_fios = []
                     for f in fios_mat:
                         if isinstance(f, dict):
                             fc = dict(f)
-                            for k_fio in ("fio_id", "id"):
-                                if fc.get(k_fio) not in ("", None):
-                                    try:
-                                        fid = int(fc[k_fio])
-                                        if fid in mapa_fios:
-                                            fc[k_fio] = mapa_fios[fid]
-                                    except (TypeError, ValueError):
-                                        pass
+                            raw_fid = fc.get("fio_id") if fc.get("fio_id") not in ("", None) else fc.get("id")
+                            raw_fu = fc.get("fio_uuid") or fc.get("uuid")
+                            nf_id, nf_u = _remapear_fk("fios", raw_fid, raw_fu, mapa_fios)
+                            if nf_id is not None:
+                                if "fio_id" in fc or "id" not in fc:
+                                    fc["fio_id"] = nf_id
+                                if "id" in fc:
+                                    fc["id"] = nf_id
+                                if nf_u:
+                                    fc["fio_uuid"] = nf_u
                             novos_fios.append(fc)
                     mat_copia["fios"] = novos_fios
                 copia["materiais"] = mat_copia
 
-            salvo_p = inserir_ou_atualizar(conn, "projetos", copia, None)
+            salvo_p = inserir_ou_atualizar(conn, "projetos", copia, None, preservar_lamport_remoto=True)
             if salvo_p.get("id") not in ("", None):
                 ids_proj_mantidos.add(int(salvo_p["id"]))
-            resumo["projetos"] += 1
+            if not sync_wifi.eh_tombstone_item(copia):
+                resumo["projetos"] += 1
+
+        for tb_p in projetos_tomb:
+            if not isinstance(tb_p, dict):
+                continue
+            u_tbp = str(tb_p.get("uuid") or "").strip()
+            del_at_p = str(tb_p.get("deleted_at") or "").strip() or agora_iso()
+            l_tbp = _avancar_lamport_local(conn, int(tb_p.get("lamport_ts") or 0), incrementar=False)
+            row_exp = conn.execute("SELECT id FROM projetos WHERE uuid = ?", (u_tbp,)).fetchone() if u_tbp else None
+            if row_exp:
+                tpid = int(row_exp["id"])
+                conn.execute(
+                    "UPDATE projetos SET deleted_at = ?, lamport_ts = ?, atualizado_em = ? WHERE id = ?",
+                    (del_at_p, l_tbp, del_at_p, tpid),
+                )
+                ids_proj_mantidos.add(tpid)
+            elif str(tb_p.get("nome") or "").strip():
+                copia_tbp = {**tb_p, "deleted_at": del_at_p, "lamport_ts": l_tbp}
+                salvo_tbp = inserir_ou_atualizar(conn, "projetos", copia_tbp, None, preservar_lamport_remoto=True)
+                if salvo_tbp.get("id") not in ("", None):
+                    ids_proj_mantidos.add(int(salvo_tbp["id"]))
 
         if ids_proj_mantidos:
             ph_p = ", ".join("?" for _ in ids_proj_mantidos)
@@ -370,14 +535,111 @@ def substituir_todas_colecoes(dados: dict) -> dict:
     return resumo
 
 
+def aplicar_delta_remoto_sqlite(delta: dict) -> dict | None:
+    """Aplica um delta incremental recebido na LAN (CRDT PNCounter + LWW Lamport + Tombstone) e publica no SSE."""
+    store = str(delta.get("store") or "")
+    patch = delta.get("patch_set")
+    if store not in COLECOES_PERMITIDAS or not isinstance(patch, dict):
+        return None
+
+    u_alvo = str(patch.get("uuid") or delta.get("entity_id") or "").strip()
+    lamport_rem = max(0, int(delta.get("lamport_ts") or patch.get("lamport_ts") or 0))
+    agora = agora_iso()
+
+    with conectar_banco() as conn:
+        row_atual = None
+        if u_alvo:
+            row_atual = conn.execute(f"SELECT * FROM {store} WHERE uuid = ?", (u_alvo,)).fetchone()
+        if not row_atual and str(delta.get("entity_id") or "").isdigit():
+            row_atual = conn.execute(f"SELECT * FROM {store} WHERE id = ?", (int(delta["entity_id"]),)).fetchone()
+
+        eh_exclusao = sync_wifi.eh_tombstone_item(patch) or patch.get("_acao") == "excluir"
+        if eh_exclusao:
+            del_ts = str(patch.get("deleted_at") or "").strip() or agora
+            if row_atual:
+                lamport_loc = int(row_atual["lamport_ts"] or 0)
+                if lamport_rem >= lamport_loc or lamport_loc == 0:
+                    novo_l = _avancar_lamport_local(conn, max(lamport_loc, lamport_rem), incrementar=(lamport_rem == 0))
+                    u_final = str(row_atual["uuid"] or u_alvo or _uuid_mod.uuid4())
+                    conn.execute(
+                        f"UPDATE {store} SET uuid = ?, deleted_at = ?, lamport_ts = ?, atualizado_em = ? WHERE id = ?",
+                        (u_final, del_ts, novo_l, del_ts, int(row_atual["id"])),
+                    )
+                    if store == "itens_biblioteca":
+                        conn.execute("UPDATE projetos SET agulha_id = NULL WHERE agulha_id = ?", (int(row_atual["id"]),))
+                    elif store == "banco_amostras":
+                        conn.execute("UPDATE projetos SET amostra_id = NULL WHERE amostra_id = ?", (int(row_atual["id"]),))
+                    conn.commit()
+                    delta_out = {
+                        **delta,
+                        "entity_id": u_final,
+                        "lamport_ts": novo_l,
+                        "patch_set": {"uuid": u_final, "deleted_at": del_ts, "lamport_ts": novo_l, "_acao": "excluir"},
+                    }
+                    CANAL_SSE.publicar(delta_out)
+                    return delta_out
+            return delta
+
+        limpo = {k: v for k, v in patch.items() if k != "_acao"}
+        if u_alvo:
+            limpo["uuid"] = u_alvo
+        limpo["deleted_at"] = ""
+
+        if row_atual:
+            dict_atual = linha_para_dict(store, row_atual)
+            lamport_loc = int(dict_atual.get("lamport_ts") or 0)
+            rem_vence = lamport_rem >= lamport_loc or bool(dict_atual.get("deleted_at"))
+            if store == "projetos":
+                vencedor = {**dict_atual, **limpo} if rem_vence else {**limpo, **dict_atual}
+                vencedor = sync_wifi._enriquecer_projeto_mesclado(
+                    vencedor,
+                    dict_atual if rem_vence else limpo,
+                    0.0,
+                    1.0 if rem_vence else 0.0,
+                    dict_atual,
+                    limpo,
+                )
+                vencedor["id"] = int(dict_atual["id"])
+                vencedor["uuid"] = str(dict_atual.get("uuid") or u_alvo)
+                vencedor["lamport_ts"] = max(lamport_loc, lamport_rem)
+                salvo = inserir_ou_atualizar(conn, store, vencedor, int(dict_atual["id"]), preservar_lamport_remoto=True)
+            elif rem_vence:
+                combinado = {**dict_atual, **limpo, "id": int(dict_atual["id"]), "lamport_ts": max(lamport_loc, lamport_rem)}
+                salvo = inserir_ou_atualizar(conn, store, combinado, int(dict_atual["id"]), preservar_lamport_remoto=True)
+            else:
+                salvo = dict_atual
+        else:
+            if lamport_rem > 0:
+                limpo["lamport_ts"] = lamport_rem
+            salvo = inserir_ou_atualizar(conn, store, limpo, None, preservar_lamport_remoto=True)
+
+        conn.commit()
+        delta_out = {
+            **delta,
+            "entity_id": salvo.get("uuid") or salvo.get("id"),
+            "lamport_ts": int(salvo.get("lamport_ts") or lamport_rem),
+            "patch_set": salvo,
+        }
+        CANAL_SSE.publicar(delta_out)
+        return delta_out
+
+
 SYNC_MANAGER = sync_wifi.GerenciadorSyncWifi(
     database_dir=DATABASE_DIR,
     exportar_fn=exportar_todas_colecoes,
     aplicar_fn=substituir_todas_colecoes,
+    exportar_tombstones_fn=exportar_tombstones_todas_colecoes,
+    aplicar_delta_fn=aplicar_delta_remoto_sqlite,
 )
 
 
-def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id_url: int | None = None) -> dict:
+def inserir_ou_atualizar(
+    conn: sqlite3.Connection,
+    colecao: str,
+    dados: dict,
+    id_url: int | None = None,
+    preservar_lamport_remoto: bool = False,
+) -> dict:
     agora = agora_iso()
     item_id = id_url if id_url is not None else dados.get("id")
     if item_id in ("", None):
@@ -385,22 +647,38 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
     else:
         item_id = int(item_id)
 
+    reg_uuid = str(dados.get("uuid") or "").strip() or None
+    if not reg_uuid and item_id is not None:
+        row_u = conn.execute(f"SELECT uuid FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
+        if row_u and row_u["uuid"]:
+            reg_uuid = str(row_u["uuid"])
+
+    # Upsert estrito prioritariamente por UUID em todas as 4 coleções
+    if reg_uuid:
+        row_by_uuid = conn.execute(f"SELECT id FROM {colecao} WHERE uuid = ?", (reg_uuid,)).fetchone()
+        if row_by_uuid:
+            item_id = int(row_by_uuid["id"])
+
+    if not reg_uuid:
+        reg_uuid = str(_uuid_mod.uuid4())
+
+    lamport_recebido = max(0, int(dados.get("lamport_ts") or 0))
+    if preservar_lamport_remoto and lamport_recebido > 0:
+        lamport_ts = _avancar_lamport_local(conn, lamport_recebido, incrementar=False)
+    elif lamport_recebido > 0:
+        lamport_ts = _avancar_lamport_local(conn, lamport_recebido, incrementar=False)
+        if item_id is not None:
+            row_lt = conn.execute(f"SELECT lamport_ts FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
+            if row_lt and int(row_lt["lamport_ts"] or 0) >= lamport_ts:
+                lamport_ts = _avancar_lamport_local(conn, int(row_lt["lamport_ts"] or 0), incrementar=True)
+    else:
+        lamport_ts = _avancar_lamport_local(conn, 0, incrementar=True)
+
+    deleted_at = str(dados.get("deleted_at") or "").strip() if sync_wifi.eh_tombstone_item(dados) else ""
+
     if colecao == "fios":
-        import uuid as _uuid_mod
-        fio_uuid = str(dados.get("uuid") or "").strip() or None
-        if not fio_uuid and item_id is not None:
-            row_u = conn.execute("SELECT uuid FROM fios WHERE id = ?", (item_id,)).fetchone()
-            if row_u and row_u["uuid"]:
-                fio_uuid = row_u["uuid"]
-        if not fio_uuid:
-            fio_uuid = str(_uuid_mod.uuid4())
-        lamport_ts = int(dados.get("lamport_ts") or 0)
-        if item_id is None and fio_uuid:
-            row_by_uuid = conn.execute("SELECT id FROM fios WHERE uuid = ?", (fio_uuid,)).fetchone()
-            if row_by_uuid:
-                item_id = int(row_by_uuid["id"])
         colunas = [
-            "uuid", "lamport_ts",
+            "uuid", "lamport_ts", "deleted_at",
             "nome", "marca", "cor_nome", "cor_codigo", "cor_hex", "lote", "imagem_url",
             "tex", "composicao", "peso_novelo_g", "metragem_novelo_m",
             "agulha", "agulha_croche", "agulha_trico",
@@ -408,9 +686,10 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             "atualizado_em",
         ]
         valores = [
-            fio_uuid,
+            reg_uuid,
             lamport_ts,
-            str(dados.get("nome") or "").strip(),
+            deleted_at,
+            str(dados.get("nome") or "Fio").strip() or "Fio",
             str(dados.get("marca") or "").strip(),
             str(dados.get("cor_nome") or "").strip(),
             str(dados.get("cor_codigo") or "").strip(),
@@ -438,9 +717,12 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         atributos = dados.get("atributos")
         if not isinstance(atributos, dict):
             atributos = {}
-        colunas = ["nome", "categoria", "foto_url", "observacoes", "atributos_json", "atualizado_em"]
+        colunas = ["uuid", "lamport_ts", "deleted_at", "nome", "categoria", "foto_url", "observacoes", "atributos_json", "atualizado_em"]
         valores = [
-            str(dados.get("nome") or "").strip(),
+            reg_uuid,
+            lamport_ts,
+            deleted_at,
+            str(dados.get("nome") or "Item").strip() or "Item",
             categoria,
             dados.get("foto_url") or "",
             str(dados.get("observacoes") or "").strip(),
@@ -455,12 +737,16 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         if tensao not in ("apertado", "medio", "solto"):
             tensao = "medio"
         colunas = [
+            "uuid", "lamport_ts", "deleted_at",
             "nome", "tecnica", "categoria", "tensao", "fio", "agulha_mm",
             "largura_cm", "altura_cm", "pontos", "carreiras", "peso_g", "metros",
             "foto_url", "link_referencia", "anotacoes", "favorito", "atualizado_em",
         ]
         valores = [
-            str(dados.get("nome") or "").strip(),
+            reg_uuid,
+            lamport_ts,
+            deleted_at,
+            str(dados.get("nome") or "Amostra").strip() or "Amostra",
             tecnica,
             str(dados.get("categoria") or "basico").strip(),
             tensao,
@@ -487,27 +773,61 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         if progresso_modo not in ("auto", "manual"):
             progresso_modo = "auto"
 
+        agulha_uuid = str(dados.get("agulha_uuid") or "").strip()
         agulha_id = dados.get("agulha_id")
-        if agulha_id in ("", None):
-            agulha_id = None
-        else:
+        if agulha_uuid:
+            r_ag = conn.execute(
+                "SELECT id, uuid FROM itens_biblioteca WHERE uuid = ? AND (deleted_at IS NULL OR deleted_at = '')",
+                (agulha_uuid,),
+            ).fetchone()
+            if r_ag:
+                agulha_id = int(r_ag["id"])
+            else:
+                agulha_id = None
+                agulha_uuid = ""
+        elif agulha_id not in ("", None):
             try:
                 agulha_id = int(agulha_id)
-                if not conn.execute("SELECT 1 FROM itens_biblioteca WHERE id = ?", (agulha_id,)).fetchone():
+                r_ag = conn.execute(
+                    "SELECT id, uuid FROM itens_biblioteca WHERE id = ? AND (deleted_at IS NULL OR deleted_at = '')",
+                    (agulha_id,),
+                ).fetchone()
+                if r_ag:
+                    agulha_uuid = str(r_ag["uuid"] or "")
+                else:
                     agulha_id = None
             except (TypeError, ValueError):
                 agulha_id = None
-
-        amostra_id = dados.get("amostra_id")
-        if amostra_id in ("", None):
-            amostra_id = None
         else:
+            agulha_id = None
+
+        amostra_uuid = str(dados.get("amostra_uuid") or "").strip()
+        amostra_id = dados.get("amostra_id")
+        if amostra_uuid:
+            r_am = conn.execute(
+                "SELECT id, uuid FROM banco_amostras WHERE uuid = ? AND (deleted_at IS NULL OR deleted_at = '')",
+                (amostra_uuid,),
+            ).fetchone()
+            if r_am:
+                amostra_id = int(r_am["id"])
+            else:
+                amostra_id = None
+                amostra_uuid = ""
+        elif amostra_id not in ("", None):
             try:
                 amostra_id = int(amostra_id)
-                if not conn.execute("SELECT 1 FROM banco_amostras WHERE id = ?", (amostra_id,)).fetchone():
+                r_am = conn.execute(
+                    "SELECT id, uuid FROM banco_amostras WHERE id = ? AND (deleted_at IS NULL OR deleted_at = '')",
+                    (amostra_id,),
+                ).fetchone()
+                if r_am:
+                    amostra_uuid = str(r_am["uuid"] or "")
+                else:
                     amostra_id = None
             except (TypeError, ValueError):
                 amostra_id = None
+        else:
+            amostra_id = None
 
         links_tut = _normalizar_links_tutoriais(
             dados.get("links_tutoriais"), str(dados.get("link_tutorial") or "").strip()
@@ -517,6 +837,8 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         tecnica_proj = tecnica_raw if tecnica_raw in ("croche", "trico", "misto") else "croche"
         extras_obj = {
             "tecnica": tecnica_proj,
+            "agulha_uuid": agulha_uuid,
+            "amostra_uuid": amostra_uuid,
             "link_tutorial": link_tutorial,
             "links_tutoriais": links_tut,
             "etapas": dados.get("etapas") if isinstance(dados.get("etapas"), list) else [],
@@ -532,13 +854,17 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
 
         prazo = str(dados.get("prazo_estimado") or dados.get("data_entrega") or "").strip()
         colunas = [
+            "uuid", "lamport_ts", "deleted_at",
             "nome", "categoria", "cliente", "status", "foto_capa", "link_tutorial",
             "data_inicio", "prazo_estimado", "data_entrega",
             "progresso_modo", "progresso_manual", "tempo_gasto_seg", "arquivado",
             "agulha_id", "amostra_id", "observacoes", "dados_json", "atualizado_em",
         ]
         valores = [
-            str(dados.get("nome") or "").strip(),
+            reg_uuid,
+            lamport_ts,
+            deleted_at,
+            str(dados.get("nome") or "Projeto").strip() or "Projeto",
             categoria_val,
             str(dados.get("cliente") or "").strip(),
             status_val,
@@ -561,22 +887,21 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         raise ValueError(f"Coleção desconhecida: {colecao}")
 
     if item_id is not None:
-        existe = conn.execute(f"SELECT id FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
-        if not existe:
-            # Se o ID veio de uma referência antiga pré-sincronização/substituição,
-            # localiza o registro correspondente pela chave natural para não clonar!
+        existe = conn.execute(f"SELECT id, uuid FROM {colecao} WHERE id = ?", (item_id,)).fetchone()
+        if not existe and not dados.get("uuid"):
+            # Fallback por chave natural apenas quando o registro recebido não possuía UUID próprio
             if colecao == "projetos":
                 nome_alvo = str(dados.get("nome") or "").strip()
                 cat_alvo = str(dados.get("categoria") or "").strip()
                 criado_alvo = str(dados.get("criado_em") or "").strip()[:19]
                 if nome_alvo and criado_alvo:
                     existe = conn.execute(
-                        "SELECT id FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND substr(criado_em, 1, 19) = ? ORDER BY id DESC LIMIT 1",
+                        "SELECT id, uuid FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND substr(criado_em, 1, 19) = ? ORDER BY id DESC LIMIT 1",
                         (nome_alvo, criado_alvo),
                     ).fetchone()
                 if not existe and nome_alvo and cat_alvo:
                     existe = conn.execute(
-                        "SELECT id FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        "SELECT id, uuid FROM projetos WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
                         (nome_alvo, cat_alvo),
                     ).fetchone()
             elif colecao == "fios":
@@ -586,7 +911,7 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
                 lote_alvo = str(dados.get("lote") or "").strip()
                 if nome_alvo:
                     existe = conn.execute(
-                        "SELECT id FROM fios WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(marca)) = lower(trim(?)) AND lower(trim(cor_nome)) = lower(trim(?)) AND lower(trim(lote)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        "SELECT id, uuid FROM fios WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(marca)) = lower(trim(?)) AND lower(trim(cor_nome)) = lower(trim(?)) AND lower(trim(lote)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
                         (nome_alvo, marca_alvo, cor_alvo, lote_alvo),
                     ).fetchone()
             elif colecao == "itens_biblioteca":
@@ -594,7 +919,7 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
                 cat_alvo = str(dados.get("categoria") or "agulha").strip()
                 if nome_alvo:
                     existe = conn.execute(
-                        "SELECT id FROM itens_biblioteca WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        "SELECT id, uuid FROM itens_biblioteca WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(categoria)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
                         (nome_alvo, cat_alvo),
                     ).fetchone()
             elif colecao == "banco_amostras":
@@ -603,12 +928,14 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
                 fio_alvo = str(dados.get("fio") or "").strip()
                 if nome_alvo:
                     existe = conn.execute(
-                        "SELECT id FROM banco_amostras WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(tecnica)) = lower(trim(?)) AND lower(trim(fio)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
+                        "SELECT id, uuid FROM banco_amostras WHERE lower(trim(nome)) = lower(trim(?)) AND lower(trim(tecnica)) = lower(trim(?)) AND lower(trim(fio)) = lower(trim(?)) ORDER BY id DESC LIMIT 1",
                         (nome_alvo, tec_alvo, fio_alvo),
                     ).fetchone()
 
         if existe:
             alvo_id = int(existe["id"])
+            if not dados.get("uuid") and existe["uuid"]:
+                valores[0] = str(existe["uuid"])
             sets = ", ".join(f"{c} = ?" for c in colunas)
             conn.execute(f"UPDATE {colecao} SET {sets} WHERE id = ?", (*valores, alvo_id))
             row = conn.execute(f"SELECT * FROM {colecao} WHERE id = ?", (alvo_id,)).fetchone()
@@ -674,6 +1001,11 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         if tamanho <= 0:
             return {}
         bruto = self.rfile.read(tamanho)
+        if (self.headers.get("Content-Encoding") or "").strip().lower() == "gzip":
+            with gzip.GzipFile(fileobj=io.BytesIO(bruto)) as gz:
+                bruto = gz.read(MAX_JSON_PAYLOAD_BYTES + 1)
+            if len(bruto) > MAX_JSON_PAYLOAD_BYTES:
+                raise PayloadTooLargeError(f"Payload descomprimido excede o limite de {MAX_JSON_PAYLOAD_BYTES} bytes")
         return json.loads(bruto.decode("utf-8"))
 
     def servir_arquivo_estatico(self, caminho_url: str) -> None:
@@ -837,7 +1169,10 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                         if item_id < 0:
                             self.enviar_json({"erro": "ID inválido"}, HTTPStatus.BAD_REQUEST)
                             return
-                        row = conn.execute(f"SELECT * FROM {rota} WHERE id = ?", (item_id,)).fetchone()
+                        row = conn.execute(
+                            f"SELECT * FROM {rota} WHERE id = ? AND (deleted_at IS NULL OR deleted_at = '')",
+                            (item_id,),
+                        ).fetchone()
                         if not row:
                             self.enviar_json({"erro": "Registro não encontrado"}, HTTPStatus.NOT_FOUND)
                             return
@@ -894,14 +1229,21 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 extras_pc = corpo.get("extras") if isinstance(corpo, dict) else None
                 pacote_cliente = corpo.get("pacote_cliente") if isinstance(corpo, dict) else None
                 origem_sessao = corpo.get("origem_sessao", "sqlite") if isinstance(corpo, dict) else "sqlite"
+                ip_pref = corpo.get("ip_preferido") if isinstance(corpo, dict) else None
                 status_sync = SYNC_MANAGER.iniciar(
                     direcao=str(direcao),
                     preferencias_pc=prefs_pc,
                     extras_pc=extras_pc,
                     pacote_cliente=pacote_cliente,
                     origem_sessao=str(origem_sessao or "sqlite"),
+                    ip_preferido=str(ip_pref).strip() if ip_pref else None,
                 )
                 self.enviar_json(status_sync)
+                return
+
+            if path_limpo == "/api/sync/ip":
+                novo_ip = corpo.get("ip", "") if isinstance(corpo, dict) else ""
+                self.enviar_json(SYNC_MANAGER.selecionar_ip(str(novo_ip)))
                 return
 
             if path_limpo == "/api/sync/substituir":
@@ -909,7 +1251,8 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                     self.enviar_json({"erro": "JSON inválido"}, HTTPStatus.BAD_REQUEST)
                     return
                 dados_novos = corpo.get("dados") if isinstance(corpo.get("dados"), dict) else corpo
-                resumo_sub = substituir_todas_colecoes(dados_novos)
+                tomb_novos = corpo.get("tombstones") if isinstance(corpo.get("tombstones"), dict) else None
+                resumo_sub = substituir_todas_colecoes(dados_novos, tomb_novos)
                 with conectar_banco() as conn:
                     self.enviar_json({
                         "ok": True,
@@ -934,6 +1277,7 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 delta_obj = corpo if isinstance(corpo, dict) else {}
                 if delta_obj:
                     CANAL_SSE.publicar(delta_obj)
+                    SYNC_MANAGER.registrar_delta_local(delta_obj)
                 self.enviar_json({"ok": True, "delta": delta_obj})
                 return
 
@@ -946,7 +1290,8 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 return
 
             if path_limpo == "/api/sync/rollback":
-                ok, msg, extra = SYNC_MANAGER.executar_rollback()
+                indice_rb = int(corpo.get("indice") or 0) if isinstance(corpo, dict) else 0
+                ok, msg, extra = SYNC_MANAGER.executar_rollback(indice_rb)
                 if not ok:
                     self.enviar_json({"ok": False, "erro": msg}, HTTPStatus.BAD_REQUEST)
                     return
@@ -1051,9 +1396,29 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                     conn.commit()
                     self.enviar_json({"ok": True, "limpo": rota})
                 else:
-                    conn.execute(f"DELETE FROM {rota} WHERE id = ?", (item_id,))
+                    row_alvo = conn.execute(f"SELECT id, uuid, lamport_ts FROM {rota} WHERE id = ?", (item_id,)).fetchone()
+                    if not row_alvo:
+                        self.enviar_json({"ok": True, "id": item_id})
+                        return
+                    agora = agora_iso()
+                    u_alvo = str(row_alvo["uuid"] or "").strip() or str(_uuid_mod.uuid4())
+                    novo_ts = _avancar_lamport_local(conn, int(row_alvo["lamport_ts"] or 0), incrementar=True)
+                    conn.execute(
+                        f"UPDATE {rota} SET uuid = ?, deleted_at = ?, lamport_ts = ?, atualizado_em = ? WHERE id = ?",
+                        (u_alvo, agora, novo_ts, agora, item_id),
+                    )
+                    if rota == "itens_biblioteca":
+                        conn.execute("UPDATE projetos SET agulha_id = NULL WHERE agulha_id = ?", (item_id,))
+                    elif rota == "banco_amostras":
+                        conn.execute("UPDATE projetos SET amostra_id = NULL WHERE amostra_id = ?", (item_id,))
                     conn.commit()
-                    self.enviar_json({"ok": True, "id": item_id})
+                    self.enviar_json({
+                        "ok": True,
+                        "id": item_id,
+                        "uuid": u_alvo,
+                        "lamport_ts": novo_ts,
+                        "deleted_at": agora,
+                    })
         except Exception as exc:
             self.enviar_json({"erro": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 

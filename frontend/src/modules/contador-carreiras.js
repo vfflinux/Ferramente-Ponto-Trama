@@ -107,6 +107,9 @@ const ContadorCarreiras = (() => {
       carreiras = 0;
       inputCarreiras.value = 0;
     }
+    if (typeof SyncReativo !== "undefined" && SyncReativo.PNCounter) {
+      card._pnCounter = SyncReativo.PNCounter.definirValor(card._pnCounter, carreiras, carreiras);
+    }
 
     let pontosPorCarreira = parseInt(inputPontos?.value, 10);
     if (isNaN(pontosPorCarreira) || pontosPorCarreira < 0) {
@@ -448,6 +451,12 @@ const ContadorCarreiras = (() => {
       const motivoCiclo = parseInt(card.querySelector(".input-motivo-ciclo")?.value, 10) || 0;
       const motivoTexto = (card.querySelector(".input-motivo-texto")?.value || "").trim();
 
+      const pnCounter =
+        typeof SyncReativo !== "undefined" && SyncReativo.PNCounter
+          ? SyncReativo.PNCounter.definirValor(card._pnCounter, carreiras, carreiras)
+          : card._pnCounter;
+      card._pnCounter = pnCounter;
+
       dados.push({
         id,
         tipo,
@@ -457,7 +466,8 @@ const ContadorCarreiras = (() => {
         meta,
         motivoCada,
         motivoCiclo,
-        motivoTexto
+        motivoTexto,
+        ...(pnCounter ? { pn_counter: pnCounter } : {})
       });
     });
 
@@ -538,7 +548,13 @@ const ContadorCarreiras = (() => {
       if (inputNome && item.nome) inputNome.value = item.nome;
 
       const inputCarreiras = card.querySelector(".input-carreiras");
-      if (inputCarreiras) inputCarreiras.value = item.carreiras || 0;
+      const carrInicial = Math.max(0, parseInt(item.carreiras, 10) || 0);
+      if (inputCarreiras) inputCarreiras.value = carrInicial;
+      if (typeof SyncReativo !== "undefined" && SyncReativo.PNCounter) {
+        card._pnCounter = SyncReativo.PNCounter.garantir(item.pn_counter, carrInicial);
+      } else if (item.pn_counter) {
+        card._pnCounter = item.pn_counter;
+      }
 
       const inputPontos = card.querySelector(".input-pontos-carreira");
       if (inputPontos) inputPontos.value = item.pontosPorCarreira || 0;

@@ -263,7 +263,11 @@ const ProjetosWorkspace = (() => {
     const c = p.contadores[contadorAtivoIdx];
     if (!c) return;
 
-    c.carreiras = Math.max(0, (parseInt(c.carreiras, 10) || 0) + delta);
+    const carrAnterior = Math.max(0, parseInt(c.carreiras, 10) || 0);
+    c.carreiras = Math.max(0, carrAnterior + delta);
+    if (typeof SyncReativo !== "undefined" && SyncReativo.PNCounter) {
+      c.pn_counter = SyncReativo.PNCounter.definirValor(c.pn_counter, c.carreiras, carrAnterior);
+    }
     renderizarContadoresWorkspace(p);
     if (typeof Configuracoes !== "undefined") {
       Configuracoes.vibrar(delta > 0 ? 18 : 12);
@@ -942,7 +946,12 @@ const ProjetosWorkspace = (() => {
     document.getElementById("btn-ws-cont-zerar")?.addEventListener("click", () => {
       const p = obterProjetoPorId(projetoWorkspaceId);
       if (!p || !p.contadores[contadorAtivoIdx]) return;
-      p.contadores[contadorAtivoIdx].carreiras = 0;
+      const c = p.contadores[contadorAtivoIdx];
+      const ant = Math.max(0, parseInt(c.carreiras, 10) || 0);
+      c.carreiras = 0;
+      if (typeof SyncReativo !== "undefined" && SyncReativo.PNCounter) {
+        c.pn_counter = SyncReativo.PNCounter.definirValor(c.pn_counter, 0, ant);
+      }
       renderizarContadoresWorkspace(p);
       sincronizarContadoresDoWorkspace(p);
     });

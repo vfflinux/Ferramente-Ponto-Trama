@@ -6,7 +6,7 @@
 // imediatamente quando online/local e funcionar 100% offline sem rede.
 // ==========================================================================
 
-const APP_VERSAO = "1.1.0";
+const APP_VERSAO = "1.2.0";
 const CACHE_NOME = `ponto-e-trama-offline-v${APP_VERSAO}`;
 
 const RECURSOS_ESSENCIAIS = [

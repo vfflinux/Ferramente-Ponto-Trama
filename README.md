@@ -10,8 +10,8 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.1.0`) | `1000 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.1.0_all.deb` | `459 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.1.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.1.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.1.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.2.0`) | `1013 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.2.0_all.deb` | `479 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.2.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.2.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.2.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
 | **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
 
@@ -19,7 +19,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 ## Histórico de Versões
 
-Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novidades, correções e melhorias da versão `v1.1.0` e anteriores.
+Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novidades, correções e melhorias da versão `v1.2.0` e anteriores.
 
 ---
 
@@ -117,10 +117,10 @@ Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novid
   - **IA comportamental e interação com a interface:** `SpiderBrain` decide ações e reações; `MicroActionController` coordena gestos e deslocamentos; `UIScanner` identifica obstáculos e pontos de fuga; `DOMPhysicsBridge` conecta as interações físicas aos elementos da página.
   - **Comportamentos Etológicos Reais:** ritual completo de cortejo *Salticidae* em 5 fases e 3 desfechos reais; **disputa agonística por presa em 5 estágios** (*Modelo de Avaliação Sequencial*: convergência, avaliação em círculo, esgrima de patas dianteiras, clímax por bote de intimidação ou engalfinhamento giratório, vigilância da vencedora e fuga específica da espécie — exceto Golias); encontros interespecíficos reais (fugas distintas por espécie diante da Golias e intimidação/avaliação entre as demais); e **Tarântula Golias devorando lagarta e lagartinho pedaço por pedaço** com mastigação das quelíceras e descarte do *bolus*.
 - **Sincronização entre Web, Ubuntu e Android por QR Code/Wi-Fi (`frontend/src/core/qr-sync.js`, `backend/sync_wifi.py`):**
-  - Gere um QR Code no PC/Site e leia pela câmera ou por uma imagem no celular; o QR pode também transportar um pacote compacto diretamente, para transferência sem rede.
-  - Pela rede Wi-Fi local, transfira em qualquer direção (**PC → Celular**, **Celular → PC**) ou escolha **Mesclar**. A sessão usa token temporário e conexão local; não requer serviço externo nem internet.
-  - A sincronização inclui projetos, fios, agulhas/acessórios, amostras, preferências e dados avulsos das ferramentas (contadores, receitas, lousa, gráficos e símbolos). A mesclagem preserva dados locais/remotos e combina contadores e etapas de projeto.
-  - Antes de substituir ou mesclar dados no Ubuntu, é criado backup pré-sincronização com opção de rollback. A substituição remapeia referências entre projetos, agulhas, amostras e fios para manter os vínculos.
+  - Gere um QR Code no PC/Site e leia pelo scanner integrado no WebView (foco contínuo, troca de câmera, lanterna condicional e leitura de imagem, sem depender de apps externos); após o primeiro pareamento, reconecte em **1 toque** via descoberta UDP (`18422`) + autenticação HMAC-SHA256.
+  - Pela rede Wi-Fi local (porta preferencial fixa `18421` para facilitar regra no UFW, filtro automático contra interfaces virtuais `docker*`/`tun*` e seletor manual de IP), transfira em qualquer direção (**PC → Celular**, **Celular → PC**) ou escolha **Mesclar** com modo **Ao Vivo** baseado em deltas incrementais (`rev`), compressão **Gzip bidirecional** e teto unificado de **30 MB**.
+  - A sincronização cobre projetos, fios, agulhas/acessórios, amostras, preferências e extras das ferramentas, casando registros por **`uuid`** + relógio de **Lamport** (`lamport_ts`), propagando exclusões via **tombstones** (`deleted_at`) e somando contadores de carreira comutativamente via **`PNCounter`** (CRDT).
+  - Token de sessão via cabeçalho `X-Sync-Token` com vinculação ao primeiro IP cliente autenticado (`HTTP 403` para outros IPs), rotação automática de até **3 backups pré-sincronização** tanto no Ubuntu (`backup_pre_sync*.json`) quanto no Android (IndexedDB `backups_pre_sync`) com rollback em 1 clique.
 
 ---
 
@@ -128,7 +128,7 @@ Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novid
 
 - **Persistência dual com auto-reparo (`frontend/src/core/database.js`):**
   - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local (incluindo tabela `preferencias` e endpoint `/api/preferencias` imunes à troca de porta) servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL, downloads incrementais seguros, confirmação de câmera para QR Sync, tamanho inicial limitado a `90%` da área útil do monitor e suporte a Mini-Janela Sempre no Topo (`F10`).
-  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`LruCache` 6 MB), `network_security_config.xml`, Predictive Back (API 33+), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`, além de layout responsivo validado em `360×800`, `390×844` e `420×580`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
+  - **Versão Web (PWA) e App Android:** **IndexedDB (`v5`, com stores `sync_tombstones` e `backups_pre_sync`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`LruCache` 6 MB), streaming em disco (`/__lan_resp/`) para respostas LAN acima de 256 KB, Gzip + retry exponencial, `FLAG_KEEP_SCREEN_ON` temporário durante transferências/sessão ao vivo, `network_security_config.xml`, Predictive Back (API 33+), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`, além de layout responsivo validado em `360×800`, `390×844` e `420×580`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
 - **Otimização de Renderização (60+ FPS):**
   - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: style`), `content-visibility: auto` nas grades/listas de cards (incluindo pastas de projeto), atualização preguiçosa (*lazy*) do Gerenciador de Projetos quando oculto, cache `public, max-age=86400` para assets estáticos no servidor local, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)), modo adaptativo das aranhas no mobile (`<= 2` instâncias, `dpr <= 1.5`) e pausa real do `requestAnimationFrame` em Lousa, Editor de Gráficos e background.
 - **Verificação e Build Automatizados:**
@@ -141,7 +141,7 @@ Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novid
 
 ```text
 Ponto&Trama/
-├── VERSION                                  # Fonte única de versão (1.1.0) para Web, .deb e .apk
+├── VERSION                                  # Fonte única de versão (1.2.0) para Web, .deb e .apk
 ├── PontoETrama                              # Executável direto do App Desktop Ubuntu
 ├── AGENTS.md                                # Diretriz de sincronização Web <-> Ubuntu (.deb) <-> Android (.apk)
 ├── README.md
@@ -158,13 +158,13 @@ Ponto&Trama/
 ├── desktop/
 │   ├── app.py                               # App nativo Ubuntu (GTK 3 + WebKit2GTK + SQLite + Mini-Topo F10)
 │   ├── instalador-gui.py                    # Instalador gráfico GTK para Ubuntu
-│   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.1.0_all.deb e lançadores .desktop
+│   └── build-deb.sh                         # Gera dist/ponto-e-trama_1.2.0_all.deb e lançadores .desktop
 ├── dist/
-│   ├── ponto-e-trama_1.1.0_all.deb          # Instalador oficial Ubuntu (.deb)
+│   ├── ponto-e-trama_1.2.0_all.deb          # Instalador oficial Ubuntu (.deb)
 │   ├── Ponto & Trama.desktop                # Lançador clicável do app
 │   └── Instalar Ponto & Trama.desktop       # Lançador clicável do instalador gráfico
 ├── mobile/
-│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.1.0 (.apk)
+│   ├── ponto-e-trama.apk                    # Aplicativo Android v1.2.0 (.apk)
 │   ├── build-apk.sh                         # Compila (aapt2/javac/d8), alinha e assina o APK
 │   ├── README.md
 │   └── android/
@@ -175,7 +175,7 @@ Ponto&Trama/
 └── frontend/
     ├── index.html                           # SPA compartilhada entre Web, Ubuntu e Android
     ├── manifest.json                        # Manifesto PWA instalável offline
-    ├── sw.js                                # Service Worker offline-first (cache v1.1.0)
+    ├── sw.js                                # Service Worker offline-first (cache v1.2.0)
     ├── assets/images/logo.png               # Logo oficial otimizada (15 KB)
     ├── data/
     │   ├── dicionario-pontos.json           # Catálogo multilíngue de pontos (PT-BR, US, UK, ES)

@@ -8,6 +8,7 @@ const ConfiguracoesSyncBackup = (() => {
     let backupPendente = null;
   // Estado da Sincronização via QR Code & Wi-Fi (App .deb <-> Site <-> Mobile)
   const STORAGE_ROLLBACK_LOCAL = "ponto_trama_backup_pre_sync_v1";
+  const STORAGE_PAREAMENTO_LAN = "ponto_trama_pareamentos_lan_v1";
   let syncDirecaoSelecionada = "mesclar";
   let syncScanDirecao = "mesclar";
   let syncAbaAtiva = "exibir"; // 'escanear' | 'exibir'
@@ -20,6 +21,10 @@ const ConfiguracoesSyncBackup = (() => {
   let syncScanIntervalId = null;
   let syncScanEmAndamento = false;
   let syncCanvasAuxiliar = null;
+  let syncFacingMode = "environment"; // "environment" (traseira) | "user" (frontal)
+  let syncLanternaAtiva = false;
+  let syncDispositivosVideo = [];
+  let syncIndiceDispositivoVideo = -1;
 
   // Estado da Sincronização em Tempo Real (Live Sync após "Sincronizar Tudo")
   let syncAoVivoAtivo = false;
@@ -33,6 +38,23 @@ const ConfiguracoesSyncBackup = (() => {
   let syncPushEmVoo = false;
   let syncPushPendente = false;
   let ultimoExtrasFingerprint = "";
+  let filaDeltasAoVivo = [];
+  let syncIpSelecionado = "";
+  let syncReconectandoResume = false;
+
+  function notificarSyncNativoAtivo(ativo) {
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.PontoETramaAndroid &&
+        typeof window.PontoETramaAndroid.definirSyncAtivo === "function"
+      ) {
+        window.PontoETramaAndroid.definirSyncAtivo(Boolean(ativo));
+      }
+    } catch {
+      // ignora
+    }
+  }
 
 
     const {
@@ -114,7 +136,13 @@ const ConfiguracoesSyncBackup = (() => {
       if (unidos.length > 0) out[chaveLista] = unidos;
     }
 
-    for (const k of ["contadores_avulsos", "receita_avulsa", "lousa_avulsa", "editor_graficos_autosave", "simbolos_croche", "projeto_ativo_nome"]) {
+    const lContLoc = Array.isArray(el.contadores_avulsos) ? el.contadores_avulsos : [];
+    const lContRem = Array.isArray(er.contadores_avulsos) ? er.contadores_avulsos : [];
+    if (lContLoc.length || lContRem.length) {
+      out.contadores_avulsos = mesclarListaContadoresPn(lContLoc, lContRem, priorizarRemoto);
+    }
+
+    for (const k of ["receita_avulsa", "lousa_avulsa", "editor_graficos_autosave", "simbolos_croche", "projeto_ativo_nome"]) {
       const v1 = prim[k];
       const v2 = sec[k];
       const temV1 = v1 !== undefined && v1 !== null && v1 !== "" && !(Array.isArray(v1) && v1.length === 0);
@@ -170,17 +198,31 @@ const ConfiguracoesSyncBackup = (() => {
     }
   }
 
+  function obterVersaoAppDOM() {
+    if (typeof document !== "undefined") {
+      const el = document.getElementById("cfg-versao-app");
+      const txt = (el?.textContent || "").trim();
+      if (txt) return txt;
+    }
+    return "1.1.0";
+  }
+
   async function montarPacoteCompletoLocal() {
     const dados = typeof BancoDadosPT !== "undefined"
       ? await BancoDadosPT.exportarTudo()
       : { projetos: [], fios: [], itens_biblioteca: [], banco_amostras: [] };
+    const tombstones =
+      typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.exportarTombstones === "function"
+        ? await BancoDadosPT.exportarTombstones()
+        : { projetos: [], fios: [], itens_biblioteca: [], banco_amostras: [] };
     return {
       app: "Ponto & Trama",
-      versao: "1.1.0",
+      versao: obterVersaoAppDOM(),
       exportado_em: new Date().toISOString(),
       preferencias: { ...deps.getPrefs() },
       extras: coletarExtrasFerramentasLocais(),
-      dados
+      dados,
+      tombstones
     };
   }
 
@@ -237,6 +279,89 @@ const ConfiguracoesSyncBackup = (() => {
     return 0;
   }
 
+  function ehTombstoneItem(item) {
+    if (!item || typeof item !== "object") return false;
+    return Boolean(String(item.deleted_at || "").trim() || item.excluido);
+  }
+
+  function compararVersaoItem(itemRem, itemLoc) {
+    const lRem = Math.max(0, parseInt(itemRem?.lamport_ts, 10) || 0);
+    const lLoc = Math.max(0, parseInt(itemLoc?.lamport_ts, 10) || 0);
+    if (lRem > 0 || lLoc > 0) {
+      if (lRem !== lLoc) return lRem > lLoc ? 1 : -1;
+    }
+    const tsRem = extrairTimestampMs(itemRem);
+    const tsLoc = extrairTimestampMs(itemLoc);
+    if (tsRem !== tsLoc) return tsRem > tsLoc ? 1 : -1;
+    const tRem = ehTombstoneItem(itemRem);
+    const tLoc = ehTombstoneItem(itemLoc);
+    if (tRem !== tLoc) return tRem ? 1 : -1;
+    return 0;
+  }
+
+  function mesclarListaContadoresPn(cLoc, cRem, priorizarRemoto = true) {
+    const locVal = (Array.isArray(cLoc) ? cLoc : []).filter((c) => c && typeof c === "object");
+    const remVal = (Array.isArray(cRem) ? cRem : []).filter((c) => c && typeof c === "object");
+    const garantirPn = (pn, fb) =>
+      typeof SyncReativo !== "undefined" && SyncReativo.PNCounter
+        ? SyncReativo.PNCounter.garantir(pn, fb)
+        : pn || { p: fb > 0 ? { __base__: fb } : {}, n: {} };
+    const valorPn = (pn, fb) =>
+      typeof SyncReativo !== "undefined" && SyncReativo.PNCounter
+        ? SyncReativo.PNCounter.valor(pn)
+        : fb;
+    const mesclarPn = (a, b, fbA, fbB) =>
+      typeof SyncReativo !== "undefined" && SyncReativo.PNCounter
+        ? SyncReativo.PNCounter.mesclar(a, b, fbA, fbB, priorizarRemoto)
+        : garantirPn(priorizarRemoto ? b : a, priorizarRemoto ? fbB : fbA);
+
+    if (!locVal.length) {
+      return remVal.map((c) => {
+        const fb = Math.max(0, parseInt(c.carreiras, 10) || 0);
+        const pn = garantirPn(c.pn_counter, fb);
+        return { ...c, pn_counter: pn, carreiras: valorPn(pn, fb) };
+      });
+    }
+    if (!remVal.length) {
+      return locVal.map((c) => {
+        const fb = Math.max(0, parseInt(c.carreiras, 10) || 0);
+        const pn = garantirPn(c.pn_counter, fb);
+        return { ...c, pn_counter: pn, carreiras: valorPn(pn, fb) };
+      });
+    }
+
+    const chaveC = (c) => String(c.id || c.nome || "").trim().toLowerCase();
+    const mapL = new Map(locVal.filter(chaveC).map((c) => [chaveC(c), c]));
+    const mapR = new Map(remVal.filter(chaveC).map((c) => [chaveC(c), c]));
+    const prim = priorizarRemoto ? remVal : locVal;
+    const sec = priorizarRemoto ? locVal : remVal;
+    const ordem = [];
+    for (const c of [...prim, ...sec]) {
+      const k = chaveC(c);
+      if (k && !ordem.includes(k)) ordem.push(k);
+    }
+
+    return ordem.map((k) => {
+      const cl = mapL.get(k);
+      const cr = mapR.get(k);
+      if (cl && cr) {
+        const base = { ...(priorizarRemoto ? cr : cl) };
+        const fbL = Math.max(0, parseInt(cl.carreiras, 10) || 0);
+        const fbR = Math.max(0, parseInt(cr.carreiras, 10) || 0);
+        const pnUnido = mesclarPn(cl.pn_counter, cr.pn_counter, fbL, fbR);
+        base.pn_counter = pnUnido;
+        base.carreiras = valorPn(pnUnido, priorizarRemoto ? fbR : fbL);
+        return base;
+      }
+      const unico = { ...(cr || cl) };
+      const fb = Math.max(0, parseInt(unico.carreiras, 10) || 0);
+      const pn = garantirPn(unico.pn_counter, fb);
+      unico.pn_counter = pn;
+      unico.carreiras = valorPn(pn, fb);
+      return unico;
+    });
+  }
+
   function validarSchemaBackupJson(json) {
     if (!json || typeof json !== "object" || Array.isArray(json)) {
       return { ok: false, erro: "O arquivo não contém um objeto JSON válido." };
@@ -253,7 +378,7 @@ const ConfiguracoesSyncBackup = (() => {
     const dados = ehEnvelope ? json.dados : json;
     const colecoes = ["projetos", "fios", "itens_biblioteca", "banco_amostras"];
     const temAlguma = colecoes.some((c) => c in dados);
-    if (!temAlguma && !json.preferencias && !json.extras) {
+    if (!temAlguma && !json.preferencias && !json.extras && !json.tombstones) {
       return { ok: false, erro: "Arquivo JSON não pertence ao formato do Ponto & Trama." };
     }
 
@@ -267,6 +392,12 @@ const ConfiguracoesSyncBackup = (() => {
         const it = lista[i];
         if (!it || typeof it !== "object" || Array.isArray(it)) {
           return { ok: false, erro: `Registro #${i + 1} em '${col}' inválido.` };
+        }
+        if (ehTombstoneItem(it)) {
+          if (!String(it.uuid || it.nome || "").trim()) {
+            return { ok: false, erro: `Tombstone #${i + 1} em '${col}' inválido.` };
+          }
+          continue;
         }
         if (typeof it.nome !== "string" || !it.nome.trim()) {
           return { ok: false, erro: `Registro #${i + 1} em '${col}' está sem nome obrigatório.` };
@@ -300,11 +431,12 @@ const ConfiguracoesSyncBackup = (() => {
       ok: true,
       pacote: {
         app: "Ponto & Trama",
-        versao: String(json.versao || "1.0.0"),
+        versao: String(json.versao || obterVersaoAppDOM()),
         exportado_em: String(json.exportado_em || new Date().toISOString()),
         preferencias: json.preferencias && typeof json.preferencias === "object" ? json.preferencias : null,
         extras: json.extras && typeof json.extras === "object" ? json.extras : null,
-        dados: dadosNorm
+        dados: dadosNorm,
+        tombstones: json.tombstones && typeof json.tombstones === "object" ? json.tombstones : null
       }
     };
   }
@@ -327,24 +459,11 @@ const ConfiguracoesSyncBackup = (() => {
 
   function mesclarProjetoDetalhado(vencedor, outro, locP, remP, tsLoc, tsRem) {
     const p = { ...vencedor };
-    // Contadores
+    const remMaisRecente = compararVersaoItem(remP, locP) >= 0;
     const cLoc = Array.isArray(locP.contadores) ? locP.contadores : [];
     const cRem = Array.isArray(remP.contadores) ? remP.contadores : [];
-    if (cLoc.length && cRem.length) {
-      const prim = tsRem >= tsLoc ? cRem : cLoc;
-      const sec = tsRem >= tsLoc ? cLoc : cRem;
-      const resC = prim.map((c) => ({ ...c }));
-      const chaves = new Set(resC.map((c) => String(c.id || c.nome || "").trim().toLowerCase()));
-      for (const c of sec) {
-        const k = String(c?.id || c?.nome || "").trim().toLowerCase();
-        if (k && !chaves.has(k)) {
-          chaves.add(k);
-          resC.push({ ...c });
-        }
-      }
-      p.contadores = resC;
-    } else if (cRem.length || cLoc.length) {
-      p.contadores = (cRem.length ? cRem : cLoc).map((c) => ({ ...c }));
+    if (cLoc.length || cRem.length) {
+      p.contadores = mesclarListaContadoresPn(cLoc, cRem, remMaisRecente);
     }
 
     // Etapas
@@ -401,97 +520,186 @@ const ConfiguracoesSyncBackup = (() => {
     return p;
   }
 
-  function mesclarDadosComEstatisticas(dadosLocais, dadosRemotos) {
+  function mesclarDadosComEstatisticas(dadosLocais, dadosRemotos, tombLocais = null, tombRemotos = null) {
     const saida = {};
-    const stats = { adicionados: 0, atualizados: 0, mantidos: 0, porColecao: {} };
+    const tombstonesSaida = {};
+    const stats = { adicionados: 0, atualizados: 0, mantidos: 0, excluidos: 0, porColecao: {} };
     const mapLoc = { fios: new Map(), itens_biblioteca: new Map(), banco_amostras: new Map() };
     const mapRem = { fios: new Map(), itens_biblioteca: new Map(), banco_amostras: new Map() };
+    const uuidParaId = { fios: new Map(), itens_biblioteca: new Map(), banco_amostras: new Map() };
+    const uuidsExcluidos = { fios: new Set(), itens_biblioteca: new Set(), banco_amostras: new Set(), projetos: new Set() };
+    const gerarUuidFn = () =>
+      typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.gerarUuid === "function"
+        ? BancoDadosPT.gerarUuid()
+        : `uuid-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
     for (const col of ["fios", "itens_biblioteca", "banco_amostras", "projetos"]) {
       const mapa = new Map();
+      const indiceNat = new Map();
       const ordem = [];
-      let cAdd = 0, cUpd = 0, cKeep = 0;
+      let cAdd = 0, cUpd = 0, cKeep = 0, cDel = 0;
 
-      for (const it of dadosLocais[col] || []) {
+      const listaLocTodos = [
+        ...(dadosLocais[col] || []),
+        ...(Array.isArray(tombLocais?.[col]) ? tombLocais[col] : [])
+      ];
+      for (const it of listaLocTodos) {
         if (!it || typeof it !== "object") continue;
-        const ch = chaveNaturalItem(col, it);
-        const ts = extrairTimestampMs(it);
-        const lid = it.id !== undefined && it.id !== null ? Number(it.id) : null;
+        const u = String(it.uuid || "").trim();
+        const nat = it.nome ? chaveNaturalItem(col, it) : "";
+        const ch = u ? `uuid|${u}` : (indiceNat.get(nat) || `nat|${nat}`);
+        const lid = it.id !== undefined && it.id !== null && Number(it.id) > 0 ? Number(it.id) : null;
         if (!mapa.has(ch)) {
           ordem.push(ch);
-          mapa.set(ch, { item: { ...it, _venc: "loc" }, ts, lid, rid: null });
-        } else if (ts >= mapa.get(ch).ts) {
-          mapa.set(ch, { item: { ...it, _venc: "loc" }, ts, lid, rid: null });
+          mapa.set(ch, { item: { ...it, _venc: "loc" }, lid, rid: null });
+          if (nat && !ehTombstoneItem(it)) indiceNat.set(nat, ch);
+        } else if (compararVersaoItem(it, mapa.get(ch).item) >= 0) {
+          const ant = mapa.get(ch);
+          mapa.set(ch, { item: { ...it, uuid: u || ant.item.uuid, _venc: "loc" }, lid: lid ?? ant.lid, rid: ant.rid });
         }
       }
 
-      for (const it of dadosRemotos[col] || []) {
+      const listaRemTodos = [
+        ...(dadosRemotos[col] || []),
+        ...(Array.isArray(tombRemotos?.[col]) ? tombRemotos[col] : [])
+      ];
+      for (const it of listaRemTodos) {
         if (!it || typeof it !== "object") continue;
-        const ch = chaveNaturalItem(col, it);
-        const tsRem = extrairTimestampMs(it);
-        const rid = it.id !== undefined && it.id !== null ? Number(it.id) : null;
-        if (!mapa.has(ch)) {
-          ordem.push(ch);
-          mapa.set(ch, { item: { ...it, _venc: "rem" }, ts: tsRem, lid: null, rid });
-          stats.adicionados++;
-          cAdd++;
+        const uRem = String(it.uuid || "").trim();
+        const natRem = it.nome ? chaveNaturalItem(col, it) : "";
+        const rid = it.id !== undefined && it.id !== null && Number(it.id) > 0 ? Number(it.id) : null;
+
+        let chMatch = null;
+        if (uRem && mapa.has(`uuid|${uRem}`)) {
+          chMatch = `uuid|${uRem}`;
+        } else if (natRem && indiceNat.has(natRem)) {
+          const cand = indiceNat.get(natRem);
+          const uExist = String(mapa.get(cand)?.item?.uuid || "").trim();
+          if (!uRem || !uExist || uRem === uExist) chMatch = cand;
+        }
+
+        if (!chMatch) {
+          const novaCh = uRem ? `uuid|${uRem}` : `nat|${natRem || gerarUuidFn()}`;
+          ordem.push(novaCh);
+          mapa.set(novaCh, { item: { ...it, _venc: "rem" }, lid: null, rid });
+          if (natRem && !ehTombstoneItem(it)) indiceNat.set(natRem, novaCh);
+          if (ehTombstoneItem(it)) cDel++;
+          else { stats.adicionados++; cAdd++; }
         } else {
-          const prev = mapa.get(ch);
-          if (tsRem > prev.ts) {
+          const prev = mapa.get(chMatch);
+          const tsLoc = extrairTimestampMs(prev.item);
+          const tsRem = extrairTimestampMs(it);
+          const uuidComum = uRem || String(prev.item.uuid || "").trim();
+          const lamportMax = Math.max(Number(prev.item.lamport_ts) || 0, Number(it.lamport_ts) || 0);
+          if (compararVersaoItem(it, prev.item) > 0) {
             let venc = { ...it };
-            if (col === "projetos") {
-              venc = mesclarProjetoDetalhado(venc, prev.item, prev.item, it, prev.ts, tsRem);
+            if (!ehTombstoneItem(venc) && !ehTombstoneItem(prev.item) && col === "projetos") {
+              venc = mesclarProjetoDetalhado(venc, prev.item, prev.item, it, tsLoc, tsRem);
             }
+            if (uuidComum) venc.uuid = uuidComum;
+            if (lamportMax > 0) venc.lamport_ts = lamportMax;
             venc._venc = "rem";
-            mapa.set(ch, { item: venc, ts: tsRem, lid: prev.lid, rid });
-            stats.atualizados++;
-            cUpd++;
+            mapa.set(chMatch, { item: venc, lid: prev.lid, rid });
+            if (ehTombstoneItem(venc)) cDel++;
+            else { stats.atualizados++; cUpd++; }
           } else {
             let vencLoc = { ...prev.item };
-            if (col === "projetos") {
-              vencLoc = mesclarProjetoDetalhado(vencLoc, it, prev.item, it, prev.ts, tsRem);
+            if (!ehTombstoneItem(vencLoc) && !ehTombstoneItem(it) && col === "projetos") {
+              vencLoc = mesclarProjetoDetalhado(vencLoc, it, prev.item, it, tsLoc, tsRem);
             }
+            if (uuidComum) vencLoc.uuid = uuidComum;
+            if (lamportMax > 0) vencLoc.lamport_ts = lamportMax;
             vencLoc._venc = "loc";
-            mapa.set(ch, { item: vencLoc, ts: prev.ts, lid: prev.lid, rid });
-            stats.mantidos++;
-            cKeep++;
+            mapa.set(chMatch, { item: vencLoc, lid: prev.lid, rid });
+            if (ehTombstoneItem(vencLoc)) cDel++;
+            else { stats.mantidos++; cKeep++; }
           }
         }
       }
 
+      const idsUsados = new Set();
+      ordem.forEach((k) => {
+        const ent = mapa.get(k);
+        if (!ehTombstoneItem(ent.item) && ent.lid !== null) idsUsados.add(ent.lid);
+      });
+      let proxId = idsUsados.size > 0 ? Math.max(...idsUsados) + 1 : 1;
+
       const listaCol = [];
-      ordem.forEach((k, idx) => {
-        const novoId = idx + 1;
+      const listaTomb = [];
+      ordem.forEach((k) => {
         const { item, lid, rid } = mapa.get(k);
         const origem = item._venc || "loc";
         const limpo = { ...item };
         delete limpo._venc;
-        limpo.id = novoId;
+        const uFinal = String(limpo.uuid || "").trim() || gerarUuidFn();
+        limpo.uuid = uFinal;
+
+        if (ehTombstoneItem(limpo)) {
+          limpo.deleted_at = String(limpo.deleted_at || "").trim() || new Date().toISOString();
+          delete limpo.excluido;
+          uuidsExcluidos[col].add(uFinal);
+          listaTomb.push(limpo);
+          stats.excluidos++;
+          return;
+        }
+
+        limpo.deleted_at = "";
+        delete limpo.excluido;
+
+        let idFinal;
+        if (lid !== null) {
+          idFinal = lid;
+        } else if (rid !== null && !idsUsados.has(rid)) {
+          idFinal = rid;
+          idsUsados.add(idFinal);
+          proxId = Math.max(proxId, idFinal + 1);
+        } else {
+          while (idsUsados.has(proxId)) proxId++;
+          idFinal = proxId++;
+          idsUsados.add(idFinal);
+        }
+        limpo.id = idFinal;
 
         if (col !== "projetos") {
-          if (lid !== null && !Number.isNaN(lid)) mapLoc[col].set(lid, novoId);
-          if (rid !== null && !Number.isNaN(rid)) mapRem[col].set(rid, novoId);
+          uuidParaId[col].set(uFinal, idFinal);
+          if (lid !== null && !Number.isNaN(lid)) mapLoc[col].set(lid, idFinal);
+          if (rid !== null && !Number.isNaN(rid)) mapRem[col].set(rid, idFinal);
         } else {
           const mBib = origem === "rem" ? mapRem.itens_biblioteca : mapLoc.itens_biblioteca;
           const mAm = origem === "rem" ? mapRem.banco_amostras : mapLoc.banco_amostras;
           const mFi = origem === "rem" ? mapRem.fios : mapLoc.fios;
-          if (limpo.agulha_id !== undefined && limpo.agulha_id !== null && mBib.has(Number(limpo.agulha_id))) {
-            limpo.agulha_id = mBib.get(Number(limpo.agulha_id));
-          }
-          if (limpo.amostra_id !== undefined && limpo.amostra_id !== null && mAm.has(Number(limpo.amostra_id))) {
-            limpo.amostra_id = mAm.get(Number(limpo.amostra_id));
-          }
+
+          const resolver = (colRef, valId, valUuid, mapaNum) => {
+            const uStr = String(valUuid || "").trim();
+            if (uStr) {
+              if (uuidsExcluidos[colRef].has(uStr)) return null;
+              if (uuidParaId[colRef].has(uStr)) return uuidParaId[colRef].get(uStr);
+            }
+            if (valId !== undefined && valId !== null && valId !== "") {
+              const n = Number(valId);
+              if (mapaNum.has(n)) return mapaNum.get(n);
+              return n;
+            }
+            return null;
+          };
+
+          limpo.agulha_id = resolver("itens_biblioteca", limpo.agulha_id, limpo.agulha_uuid, mBib);
+          limpo.amostra_id = resolver("banco_amostras", limpo.amostra_id, limpo.amostra_uuid, mAm);
           if (limpo.materiais && typeof limpo.materiais === "object") {
             const mat = { ...limpo.materiais };
-            if (mat.agulha_id !== undefined && mat.agulha_id !== null && mBib.has(Number(mat.agulha_id))) {
-              mat.agulha_id = mBib.get(Number(mat.agulha_id));
+            mat.agulha_id = resolver("itens_biblioteca", mat.agulha_id, mat.agulha_uuid || limpo.agulha_uuid, mBib);
+            if (mat.agulha_secundaria_id || mat.agulha_secundaria_uuid) {
+              mat.agulha_secundaria_id = resolver("itens_biblioteca", mat.agulha_secundaria_id, mat.agulha_secundaria_uuid, mBib);
             }
             if (Array.isArray(mat.fios)) {
               mat.fios = mat.fios.map((f) => {
                 if (!f || typeof f !== "object") return f;
                 const fc = { ...f };
-                if (fc.fio_id !== undefined && fc.fio_id !== null && mFi.has(Number(fc.fio_id))) fc.fio_id = mFi.get(Number(fc.fio_id));
-                if (fc.id !== undefined && fc.id !== null && mFi.has(Number(fc.id))) fc.id = mFi.get(Number(fc.id));
+                const nid = resolver("fios", fc.fio_id ?? fc.id, fc.fio_uuid || fc.uuid, mFi);
+                if (nid !== null) {
+                  if (fc.fio_id !== undefined || fc.id === undefined) fc.fio_id = nid;
+                  if (fc.id !== undefined) fc.id = nid;
+                }
                 return fc;
               });
             }
@@ -502,10 +710,11 @@ const ConfiguracoesSyncBackup = (() => {
       });
 
       saida[col] = listaCol;
-      stats.porColecao[col] = { novos: cAdd, atualizados: cUpd, mantidos: cKeep, total: listaCol.length };
+      if (listaTomb.length > 0) tombstonesSaida[col] = listaTomb;
+      stats.porColecao[col] = { novos: cAdd, atualizados: cUpd, mantidos: cKeep, excluidos: cDel, total: listaCol.length };
     }
 
-    return { dados: saida, stats };
+    return { dados: saida, tombstones: tombstonesSaida, stats };
   }
 
   function mesclarDadosPorData(dadosLocais, dadosRemotos) {
@@ -516,19 +725,28 @@ const ConfiguracoesSyncBackup = (() => {
     if (typeof BancoDadosPT === "undefined") return;
     try {
       const dados = await BancoDadosPT.exportarTudo();
+      const tombstones =
+        typeof BancoDadosPT.exportarTombstones === "function"
+          ? await BancoDadosPT.exportarTombstones()
+          : null;
       const snap = {
         app: "Ponto & Trama",
-        versao: "1.1.0",
+        versao: obterVersaoAppDOM(),
         tipo: "backup_pre_sync",
         origem_acao: origem,
         criado_em: new Date().toISOString(),
         preferencias: { ...deps.getPrefs() },
         extras: coletarExtrasFerramentasLocais(),
-        dados
+        dados,
+        tombstones
       };
-      localStorage.setItem(STORAGE_ROLLBACK_LOCAL, JSON.stringify(snap));
+      if (typeof BancoDadosPT.salvarBackupPreSync === "function") {
+        await BancoDadosPT.salvarBackupPreSync(snap);
+      } else {
+        localStorage.setItem(STORAGE_ROLLBACK_LOCAL, JSON.stringify(snap));
+      }
     } catch {
-      // ignora se exceder quota do localStorage
+      // ignora se exceder quota
     }
   }
 
@@ -584,6 +802,22 @@ const ConfiguracoesSyncBackup = (() => {
       }
     }
 
+    if (!info && typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.listarBackupsPreSync === "function") {
+      try {
+        const listaIdb = await BancoDadosPT.listarBackupsPreSync();
+        if (Array.isArray(listaIdb) && listaIdb.length > 0) {
+          info = {
+            origem: "idb",
+            criado_em: listaIdb[0].criado_em,
+            contagem: listaIdb[0].contagem,
+            total_backups: listaIdb.length
+          };
+        }
+      } catch {
+        info = null;
+      }
+    }
+
     if (!info) {
       try {
         const raw = localStorage.getItem(STORAGE_ROLLBACK_LOCAL);
@@ -598,7 +832,8 @@ const ConfiguracoesSyncBackup = (() => {
                 fios: (parsed.dados.fios || []).length,
                 itens_biblioteca: (parsed.dados.itens_biblioteca || []).length,
                 banco_amostras: (parsed.dados.banco_amostras || []).length
-              }
+              },
+              total_backups: 1
             };
           }
         }
@@ -616,14 +851,19 @@ const ConfiguracoesSyncBackup = (() => {
       ? new Date(info.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
       : "recente";
     const c = info.contagem || {};
-    txt.textContent = `backup_pre_sync.json (${dtStr}) — ${c.projetos || 0} proj., ${c.fios || 0} fios, ${c.itens_biblioteca || 0} acess., ${c.banco_amostras || 0} amostras`;
+    const sufixoQtd = Number(info.total_backups) > 1 ? ` [${info.total_backups} pontos]` : "";
+    txt.textContent = `Ponto pré-sync (${dtStr})${sufixoQtd} — ${c.projetos || 0} proj., ${c.fios || 0} fios, ${c.itens_biblioteca || 0} acess., ${c.banco_amostras || 0} amostras`;
     linha.style.display = "flex";
   }
 
   async function executarRollbackSync() {
     if (temBackendLocalSync() && typeof BancoDadosPT !== "undefined" && BancoDadosPT.obterModo() === "sqlite") {
       try {
-        const r = await fetch("/api/sync/rollback", { method: "POST" });
+        const r = await fetch("/api/sync/rollback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ indice: 0 })
+        });
         const j = await r.json();
         if (r.ok && j.ok) {
           if (j.preferencias && typeof j.preferencias === "object") {
@@ -634,6 +874,7 @@ const ConfiguracoesSyncBackup = (() => {
           }
           if (typeof BancoDadosPT !== "undefined") BancoDadosPT.invalidarCache();
           await atualizarDiagnosticoBanco();
+          await atualizarEstadoRollbackUI();
           await recarregarModulosAposDados();
           mostrarToast("↩️ Sincronização desfeita! Dados restaurados de backup_pre_sync.json.");
           return;
@@ -644,18 +885,27 @@ const ConfiguracoesSyncBackup = (() => {
     }
 
     try {
-      const raw = localStorage.getItem(STORAGE_ROLLBACK_LOCAL);
-      if (!raw) {
+      let parsed = null;
+      if (typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.consumirBackupPreSync === "function") {
+        parsed = await BancoDadosPT.consumirBackupPreSync(0);
+      }
+      if (!parsed) {
+        const raw = localStorage.getItem(STORAGE_ROLLBACK_LOCAL);
+        if (raw) {
+          parsed = JSON.parse(raw);
+          localStorage.removeItem(STORAGE_ROLLBACK_LOCAL);
+        }
+      }
+      if (!parsed) {
         mostrarToast("Nenhum backup pré-sincronização disponível.");
         return;
       }
-      const parsed = JSON.parse(raw);
       const val = validarSchemaBackupJson(parsed);
       if (!val.ok) {
         mostrarToast(`Rollback inválido: ${val.erro}`);
         return;
       }
-      await BancoDadosPT.importarTudo(val.pacote.dados, "substituir");
+      await BancoDadosPT.importarTudo(val.pacote.dados, "substituir", { tombstones: val.pacote.tombstones });
       if (val.pacote.preferencias) {
         deps.aplicarPreferenciasRecebidas(val.pacote.preferencias, false);
       }
@@ -663,6 +913,7 @@ const ConfiguracoesSyncBackup = (() => {
         await aplicarExtrasFerramentasLocais(val.pacote.extras);
       }
       await atualizarDiagnosticoBanco();
+      await atualizarEstadoRollbackUI();
       await recarregarModulosAposDados();
       mostrarToast("↩️ Sincronização desfeita! Versão anterior restaurada.");
     } catch (err) {
@@ -738,11 +989,124 @@ const ConfiguracoesSyncBackup = (() => {
     card.style.display = "flex";
   }
 
+  function obterDispositivoPareadoSalvo() {
+    try {
+      const raw = localStorage.getItem(STORAGE_PAREAMENTO_LAN);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return obj && obj.instance_id && obj.pair_key ? obj : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function salvarDispositivoPareado(infoPareamento, hostIp, porta) {
+    if (!infoPareamento || !infoPareamento.instance_id || !infoPareamento.pair_key) return;
+    try {
+      const registro = {
+        instance_id: String(infoPareamento.instance_id),
+        nome_host: String(infoPareamento.nome_host || "Ponto & Trama PC"),
+        pair_key: String(infoPareamento.pair_key),
+        ultimo_ip: String(hostIp || ""),
+        ultima_porta: Number(infoPareamento.porta_sync || porta) || 18421,
+        pareado_em: new Date().toISOString()
+      };
+      localStorage.setItem(STORAGE_PAREAMENTO_LAN, JSON.stringify(registro));
+      atualizarCardPareamentoUI();
+    } catch {
+      // ignora
+    }
+  }
+
+  function atualizarCardPareamentoUI() {
+    const card = document.getElementById("sync-pareado-card");
+    const nomeEl = document.getElementById("sync-pareado-nome");
+    const detEl = document.getElementById("sync-pareado-detalhe");
+    if (!card) return;
+    const par = obterDispositivoPareadoSalvo();
+    if (!par) {
+      card.style.display = "none";
+      return;
+    }
+    if (nomeEl) nomeEl.textContent = `💻 ${par.nome_host || "Computador pareado"}`;
+    if (detEl) {
+      const ipTxt = par.ultimo_ip ? `${par.ultimo_ip}:${par.ultima_porta || 18421}` : "mesma rede Wi-Fi";
+      detEl.textContent = `Pareado (${ipTxt}) • Abra Sincronizar no PC e toque ao lado`;
+    }
+    card.style.display = "flex";
+  }
+
+  async function reconectarDispositivoPareado() {
+    const par = obterDispositivoPareadoSalvo();
+    if (!par || typeof QRSyncPT === "undefined" || syncScanEmAndamento) return;
+    setStatusScanner("info", `Procurando ${par.nome_host} na rede Wi-Fi local...`);
+    try {
+      const descobertos =
+        typeof QRSyncPT.descobrirHostsLan === "function"
+          ? await QRSyncPT.descobrirHostsLan(par.instance_id, 1600)
+          : [];
+      const candidatos = [];
+      for (const h of descobertos || []) {
+        if (h && h.ip && h.porta) candidatos.push({ ip: h.ip, porta: Number(h.porta) });
+      }
+      if (par.ultimo_ip) {
+        const pUlt = Number(par.ultima_porta) || 18421;
+        if (!candidatos.some((c) => c.ip === par.ultimo_ip && c.porta === pUlt)) {
+          candidatos.push({ ip: par.ultimo_ip, porta: pUlt });
+        }
+        if (pUlt !== 18421 && !candidatos.some((c) => c.ip === par.ultimo_ip && c.porta === 18421)) {
+          candidatos.push({ ip: par.ultimo_ip, porta: 18421 });
+        }
+      }
+      if (candidatos.length === 0) {
+        setStatusScanner("erro", "Nenhum computador pareado encontrado no Wi-Fi. Abra 'Sincronizar' no PC ou escaneie o QR Code.");
+        return;
+      }
+
+      const ts = Math.floor(Date.now() / 1000);
+      const assinatura = await QRSyncPT.calcularHmacSha256Hex(par.pair_key, `${par.instance_id}:${ts}`);
+      let autenticado = null;
+      let ultimoErro = "";
+      for (const cand of candidatos) {
+        try {
+          const resp = await QRSyncPT.requisitarHttpLan(`http://${cand.ip}:${cand.porta}/sync/pareado/autenticar`, {
+            method: "POST",
+            body: { instance_id: par.instance_id, timestamp: ts, assinatura },
+            timeoutMs: 4500
+          });
+          if (resp.ok && resp.json && resp.json.ok && resp.json.token) {
+            autenticado = { ip: cand.ip, porta: cand.porta, token: resp.json.token };
+            break;
+          }
+          if (resp.json && resp.json.erro) ultimoErro = resp.json.erro;
+        } catch {
+          // tenta próximo candidato
+        }
+      }
+
+      if (!autenticado) {
+        setStatusScanner(
+          "erro",
+          ultimoErro || "Não foi possível reconectar automaticamente. Confirme que a janela de Sincronização está aberta no PC na mesma rede Wi-Fi."
+        );
+        return;
+      }
+      par.ultimo_ip = autenticado.ip;
+      par.ultima_porta = autenticado.porta;
+      localStorage.setItem(STORAGE_PAREAMENTO_LAN, JSON.stringify(par));
+      atualizarCardPareamentoUI();
+      await processarQrCodeLido(`http://${autenticado.ip}:${autenticado.porta}/sync?token=${encodeURIComponent(autenticado.token)}`);
+    } catch (err) {
+      setStatusScanner("erro", err.message || "Falha na reconexão rápida. Tente escanear o QR Code.");
+    }
+  }
+
   function pararCameraScanner() {
     if (syncScanIntervalId) {
       clearInterval(syncScanIntervalId);
       syncScanIntervalId = null;
     }
+    syncLanternaAtiva = false;
     if (syncStreamCamera) {
       try {
         syncStreamCamera.getTracks().forEach((t) => t.stop());
@@ -760,12 +1124,36 @@ const ConfiguracoesSyncBackup = (() => {
         // ignora
       }
     }
-    document.getElementById("sync-camera-box")?.classList.remove("camera-ativa");
+    const boxCam = document.getElementById("sync-camera-box");
+    boxCam?.classList.remove("camera-ativa", "camera-qr-detectado");
     const barra = document.getElementById("sync-cam-barra-acoes");
     if (barra) barra.style.display = "none";
+    const btnLuz = document.getElementById("btn-sync-lanterna-camera");
+    if (btnLuz) {
+      btnLuz.style.display = "none";
+      btnLuz.classList.remove("ativo");
+    }
   }
 
-  async function iniciarCameraScanner() {
+  async function aplicarFocoContinuoTrack(trilhaVideo, dispararPulso = false) {
+    if (!trilhaVideo || typeof trilhaVideo.applyConstraints !== "function") return false;
+    try {
+      const caps = typeof trilhaVideo.getCapabilities === "function" ? trilhaVideo.getCapabilities() : {};
+      const modos = Array.isArray(caps?.focusMode) ? caps.focusMode : [];
+      if (dispararPulso && modos.includes("single-shot")) {
+        await trilhaVideo.applyConstraints({ advanced: [{ focusMode: "single-shot" }] }).catch(() => {});
+      }
+      if (!modos.length || modos.includes("continuous")) {
+        await trilhaVideo.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+        return true;
+      }
+    } catch {
+      // ignora hardware sem controle de foco
+    }
+    return false;
+  }
+
+  async function iniciarCameraScanner(usarDeviceId = "") {
     pararCameraScanner();
     setStatusScanner("info", "Solicitando acesso à câmera para ler o QR Code...");
 
@@ -793,13 +1181,28 @@ const ConfiguracoesSyncBackup = (() => {
 
     try {
       let stream;
+      const restricaoVideo = usarDeviceId
+        ? { deviceId: { exact: usarDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        : { facingMode: { ideal: syncFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } };
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }
-        });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: restricaoVideo });
       } catch {
         stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+      }
+
+      const trilhaVideo = stream.getVideoTracks ? stream.getVideoTracks()[0] : null;
+      const focoContinuoOk = await aplicarFocoContinuoTrack(trilhaVideo, false);
+
+      // Enumera câmeras disponíveis após permissão concedida para troca limpa
+      try {
+        if (typeof navigator.mediaDevices.enumerateDevices === "function") {
+          const devs = await navigator.mediaDevices.enumerateDevices();
+          syncDispositivosVideo = devs.filter((d) => d.kind === "videoinput");
+          const atualId = trilhaVideo?.getSettings?.()?.deviceId || usarDeviceId;
+          syncIndiceDispositivoVideo = syncDispositivosVideo.findIndex((d) => d.deviceId === atualId);
+        }
+      } catch {
+        syncDispositivosVideo = [];
       }
 
       syncStreamCamera = stream;
@@ -811,7 +1214,21 @@ const ConfiguracoesSyncBackup = (() => {
       video.srcObject = stream;
       await video.play().catch(() => {});
 
-      document.getElementById("sync-camera-box")?.classList.add("camera-ativa");
+      const badgeLente = document.getElementById("sync-cam-badge-lente");
+      if (badgeLente) {
+        const rotuloLente = syncFacingMode === "user" ? "Câmera frontal" : "Câmera traseira";
+        badgeLente.textContent = focoContinuoOk ? `${rotuloLente} • Foco contínuo` : rotuloLente;
+      }
+
+      const btnLuz = document.getElementById("btn-sync-lanterna-camera");
+      if (btnLuz && trilhaVideo && typeof trilhaVideo.getCapabilities === "function") {
+        const caps = trilhaVideo.getCapabilities() || {};
+        btnLuz.style.display = caps.torch ? "inline-flex" : "none";
+      }
+
+      const boxCam = document.getElementById("sync-camera-box");
+      boxCam?.classList.remove("camera-qr-detectado");
+      boxCam?.classList.add("camera-ativa");
       const barra = document.getElementById("sync-cam-barra-acoes");
       if (barra) barra.style.display = "flex";
       setStatusScanner("info", "Aponte a câmera para o QR Code do App Ubuntu (.deb) ou do Site...");
@@ -827,9 +1244,12 @@ const ConfiguracoesSyncBackup = (() => {
           if (typeof QRSyncPT !== "undefined" && typeof QRSyncPT.lerQrDeFonte === "function") {
             const textoLido = await QRSyncPT.lerQrDeFonte(video, syncCanvasAuxiliar);
             if (textoLido) {
+              boxCam?.classList.add("camera-qr-detectado");
               vibrar([40, 30, 60]);
-              pararCameraScanner();
-              await processarQrCodeLido(textoLido);
+              setTimeout(async () => {
+                pararCameraScanner();
+                await processarQrCodeLido(textoLido);
+              }, 160);
             }
           }
         } catch {
@@ -837,22 +1257,40 @@ const ConfiguracoesSyncBackup = (() => {
         } finally {
           lendoFrame = false;
         }
-      }, 240);
-    } catch (err) {
+      }, 220);
+    } catch {
       pararCameraScanner();
-      if (
-        typeof window !== "undefined" &&
-        window.PontoETramaAndroid &&
-        typeof window.PontoETramaAndroid.abrirScannerExternoSeDisponivel === "function" &&
-        window.PontoETramaAndroid.abrirScannerExternoSeDisponivel()
-      ) {
-        setStatusScanner("info", "Abrindo leitor de QR Code do sistema...");
-        return;
-      }
       setStatusScanner(
         "erro",
-        "Não foi possível acessar a câmera (verifique a permissão de câmera ou tire uma foto do QR Code em '🖼️ Ler Foto do QR')."
+        "Não foi possível acessar a câmera (verifique a permissão de câmera do app ou use '🖼️ Ler Foto do QR')."
       );
+    }
+  }
+
+  function trocarCameraScanner() {
+    if (syncDispositivosVideo.length > 1) {
+      syncIndiceDispositivoVideo = (syncIndiceDispositivoVideo + 1) % syncDispositivosVideo.length;
+      const prox = syncDispositivosVideo[syncIndiceDispositivoVideo];
+      const lbl = String(prox?.label || "").toLowerCase();
+      syncFacingMode = lbl.includes("front") || lbl.includes("user") ? "user" : "environment";
+      iniciarCameraScanner(prox?.deviceId || "");
+      return;
+    }
+    syncFacingMode = syncFacingMode === "environment" ? "user" : "environment";
+    iniciarCameraScanner();
+  }
+
+  async function alternarLanternaScanner() {
+    if (!syncStreamCamera) return;
+    const trilha = syncStreamCamera.getVideoTracks ? syncStreamCamera.getVideoTracks()[0] : null;
+    if (!trilha || typeof trilha.applyConstraints !== "function") return;
+    const prox = !syncLanternaAtiva;
+    try {
+      await trilha.applyConstraints({ advanced: [{ torch: prox }] });
+      syncLanternaAtiva = prox;
+      document.getElementById("btn-sync-lanterna-camera")?.classList.toggle("ativo", syncLanternaAtiva);
+    } catch {
+      mostrarToast("Lanterna não suportada nesta câmera.");
     }
   }
 
@@ -864,15 +1302,19 @@ const ConfiguracoesSyncBackup = (() => {
     }
 
     let dadosParaGravar = pkg.dados;
+    let tombParaGravar = pkg.tombstones || null;
     let statsMerge = null;
     if (modoAplicacao === "mesclar") {
       const atuais = await BancoDadosPT.exportarTudo();
-      const resM = mesclarDadosComEstatisticas(atuais, pkg.dados);
+      const tombAtuais =
+        typeof BancoDadosPT.exportarTombstones === "function" ? await BancoDadosPT.exportarTombstones() : null;
+      const resM = mesclarDadosComEstatisticas(atuais, pkg.dados, tombAtuais, pkg.tombstones);
       dadosParaGravar = resM.dados;
+      tombParaGravar = resM.tombstones;
       statsMerge = resM.stats;
     }
 
-    const resumo = await BancoDadosPT.importarTudo(dadosParaGravar, "substituir");
+    const resumo = await BancoDadosPT.importarTudo(dadosParaGravar, "substituir", { tombstones: tombParaGravar });
 
     if (pkg.preferencias && typeof pkg.preferencias === "object") {
       deps.aplicarPreferenciasRecebidas(pkg.preferencias, modoAplicacao === "mesclar");
@@ -901,6 +1343,7 @@ const ConfiguracoesSyncBackup = (() => {
     }
 
     syncScanEmAndamento = true;
+    notificarSyncNativoAtivo(true);
     const cardRes = document.getElementById("sync-resumo-card");
     if (cardRes) cardRes.style.display = "none";
 
@@ -931,26 +1374,35 @@ const ConfiguracoesSyncBackup = (() => {
 
       setStatusScanner("info", `Conectando a ${interpretado.host}:${interpretado.porta} na rede Wi-Fi...`);
 
-      // 1. Handshake opcional com /sync/info para avisar conexão e consultar direção sugerida
+      // 1. Handshake opcional com /sync/info usando cabeçalho X-Sync-Token
       try {
-        const infoResp = await QRSyncPT.requisitarHttpLan(`${baseOrigin}/sync/info?token=${encodeURIComponent(token)}`, {
+        const infoResp = await QRSyncPT.requisitarHttpLan(`${baseOrigin}/sync/info`, {
           method: "GET",
+          token,
           timeoutMs: 6000
         });
         if (!infoResp.ok && infoResp.status === 401) {
           throw new Error("Este QR Code já foi utilizado ou expirou (5 min). Clique em '🔄 Novo QR Code' no PC/Site.");
         }
+        if (!infoResp.ok && infoResp.status === 403) {
+          throw new Error(infoResp.json?.erro || "Sessão vinculada a outro dispositivo na rede local.");
+        }
+        if (infoResp.ok && infoResp.json && infoResp.json.pareamento) {
+          salvarDispositivoPareado(infoResp.json.pareamento, interpretado.host, interpretado.porta);
+        }
       } catch (errInfo) {
-        if (String(errInfo.message || "").includes("expirou")) throw errInfo;
+        const msgErrInfo = String(errInfo.message || "");
+        if (msgErrInfo.includes("expirou") || msgErrInfo.includes("vinculada")) throw errInfo;
       }
 
       const direcaoEfetiva = syncScanDirecao || "mesclar";
 
       if (direcaoEfetiva === "pc_para_celular") {
         setStatusScanner("info", "Baixando projetos, bibliotecas e preferências do PC / Site...");
-        const dl = await QRSyncPT.requisitarHttpLan(`${baseOrigin}/sync/download?token=${encodeURIComponent(token)}`, {
+        const dl = await QRSyncPT.requisitarHttpLan(`${baseOrigin}/sync/download`, {
           method: "GET",
-          timeoutMs: 22000
+          token,
+          timeoutMs: 48000
         });
         if (!dl.ok || !dl.json) {
           throw new Error(dl.json?.erro || "Falha ao receber pacote do PC / Site.");
@@ -982,11 +1434,12 @@ const ConfiguracoesSyncBackup = (() => {
       const pacoteLocal = await montarPacoteCompletoLocal();
       const qsManter = direcaoEfetiva === "mesclar" ? "&manter_ativo=1" : "";
       const up = await QRSyncPT.requisitarHttpLan(
-        `${baseOrigin}/sync/upload?token=${encodeURIComponent(token)}&direcao=${encodeURIComponent(direcaoEfetiva)}${qsManter}`,
+        `${baseOrigin}/sync/upload?direcao=${encodeURIComponent(direcaoEfetiva)}${qsManter}`,
         {
           method: "POST",
+          token,
           body: pacoteLocal,
-          timeoutMs: 25000
+          timeoutMs: 48000
         }
       );
 
@@ -1041,6 +1494,7 @@ const ConfiguracoesSyncBackup = (() => {
       setStatusScanner("erro", `⚠️ ${err.message || "Não foi possível sincronizar pelo QR Code."}`);
     } finally {
       syncScanEmAndamento = false;
+      if (!syncAoVivoAtivo) notificarSyncNativoAtivo(false);
     }
   }
 
@@ -1087,6 +1541,50 @@ const ConfiguracoesSyncBackup = (() => {
     }
   }
 
+  function renderizarCandidatosIpLan(st) {
+    const box = document.getElementById("sync-ips-candidatos");
+    if (!box) return;
+    const candidatos = Array.isArray(st?.ips_candidatos) ? st.ips_candidatos : [];
+    if (!st?.ativo || candidatos.length <= 1) {
+      box.style.display = "none";
+      box.innerHTML = "";
+      return;
+    }
+    const assinatura = `${st.ip}|${candidatos.map((c) => `${c.interface}:${c.ip}`).join(",")}`;
+    if (box.dataset.sig === assinatura) {
+      box.style.display = "flex";
+      return;
+    }
+    box.dataset.sig = assinatura;
+    box.innerHTML = "";
+    candidatos.forEach((cand) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `btn-sync-ip-cand ${cand.ip === st.ip ? "ativo" : ""}`;
+      const ico = cand.tipo === "wifi" ? "📶" : cand.tipo === "ethernet" ? "🔌" : "🌐";
+      btn.textContent = `${ico} ${cand.interface}: ${cand.ip}`;
+      btn.addEventListener("click", async () => {
+        if (cand.ip === st.ip) return;
+        syncIpSelecionado = cand.ip;
+        try {
+          const r = await fetch("/api/sync/ip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ip: cand.ip })
+          });
+          if (r.ok) {
+            await renderizarEstadoSyncPC(await r.json());
+            mostrarToast(`🌐 Endereço LAN alterado para ${cand.ip}`);
+          }
+        } catch {
+          // ignora
+        }
+      });
+      box.appendChild(btn);
+    });
+    box.style.display = "flex";
+  }
+
   async function renderizarEstadoSyncPC(st) {
     if (!st) return;
     syncServidorAtivo = Boolean(st.ativo);
@@ -1094,6 +1592,7 @@ const ConfiguracoesSyncBackup = (() => {
     syncPortaAtual = Number(st.porta) || 0;
 
     if (st.direcao) atualizarBotoesDirecaoSync(st.direcao);
+    renderizarCandidatosIpLan(st);
 
     const barra = document.getElementById("sync-status-barra");
     const txt = document.getElementById("sync-status-texto");
@@ -1139,6 +1638,8 @@ const ConfiguracoesSyncBackup = (() => {
         await atualizarEstadoRollbackUI();
         vibrar([40, 30, 60]);
         mostrarToast("🔄 Ambos os aparelhos salvos! Sincronização em tempo real ativada.");
+      } else if (Array.isArray(st.deltas_live) && st.deltas_live.length > 0 && Number(st.rev) > syncAoVivoRev && !syncPushEmVoo) {
+        await aplicarDeltasRemotosAoVivo(st.deltas_live, Number(st.rev));
       } else if (st.pacote_live && Number(st.rev) > syncAoVivoRev && !syncPushEmVoo) {
         await aplicarPacoteRemotoAoVivo(st.pacote_live, Number(st.rev), false);
       }
@@ -1239,6 +1740,90 @@ const ConfiguracoesSyncBackup = (() => {
     }, 220);
   }
 
+  async function aplicarDeltasRemotosAoVivo(deltas, novoRev) {
+    if (!Array.isArray(deltas) || deltas.length === 0) return;
+    syncAplicandoRemoto = true;
+    try {
+      const modoBanco = typeof BancoDadosPT !== "undefined" ? BancoDadosPT.obterModo() : "indexeddb";
+      const lojasTocadas = new Set();
+      const aplicarInterno = async () => {
+        for (const d of deltas) {
+          if (!d || typeof d !== "object" || !d.store || !d.patch_set) continue;
+          const store = String(d.store);
+          if (!["fios", "itens_biblioteca", "banco_amostras", "projetos"].includes(store)) continue;
+          lojasTocadas.add(store);
+          if (typeof SyncReativo !== "undefined" && typeof SyncReativo.aplicarDeltaRecebido === "function") {
+            SyncReativo.aplicarDeltaRecebido(d);
+          }
+          if (syncAoVivoPapel === "host" && modoBanco === "sqlite") {
+            continue;
+          }
+          if (typeof BancoDadosPT === "undefined") continue;
+
+          const patch = { ...d.patch_set };
+          const uuidAlvo = String(patch.uuid || d.entity_id || "").trim();
+          const atuais = await BancoDadosPT.obterTodos(store);
+          const existente = atuais.find(
+            (it) =>
+              it &&
+              ((uuidAlvo && String(it.uuid || "") === uuidAlvo) ||
+                String(it.id) === String(d.entity_id))
+          );
+
+          if (ehTombstoneItem(patch) || patch._acao === "excluir") {
+            if (existente && existente.id !== undefined) {
+              await BancoDadosPT.excluir(store, existente.id);
+            }
+            if (uuidAlvo && typeof BancoDadosPT.importarTombstones === "function") {
+              await BancoDadosPT.importarTombstones({
+                [store]: [
+                  {
+                    uuid: uuidAlvo,
+                    nome: patch.nome || store,
+                    lamport_ts: Number(d.lamport_ts || patch.lamport_ts) || 0,
+                    deleted_at: patch.deleted_at || new Date().toISOString()
+                  }
+                ]
+              });
+            }
+          } else {
+            delete patch._acao;
+            const paraSalvar = existente ? { ...existente, ...patch, id: existente.id } : { ...patch };
+            if (!existente) delete paraSalvar.id;
+            if (uuidAlvo) paraSalvar.uuid = uuidAlvo;
+            if (store === "projetos" && existente) {
+              paraSalvar.contadores = mesclarListaContadoresPn(
+                existente.contadores,
+                patch.contadores,
+                compararVersaoItem(patch, existente) >= 0
+              );
+            }
+            await BancoDadosPT.salvar(store, paraSalvar);
+          }
+        }
+        if (syncAoVivoPapel === "host" && modoBanco === "sqlite" && typeof BancoDadosPT !== "undefined") {
+          for (const stName of lojasTocadas) {
+            BancoDadosPT.invalidarCache(stName);
+            await BancoDadosPT.obterTodos(stName, true);
+          }
+        }
+      };
+
+      if (typeof BancoDadosPT !== "undefined" && typeof BancoDadosPT.executarSemEventos === "function") {
+        await BancoDadosPT.executarSemEventos(aplicarInterno);
+      } else {
+        await aplicarInterno();
+      }
+
+      syncAoVivoRev = Math.max(syncAoVivoRev, Number(novoRev) || syncAoVivoRev);
+      await atualizarDiagnosticoBanco();
+      await recarregarModulosAposDados();
+      atualizarUISyncAoVivo("✓ Delta sincronizado em tempo real");
+    } finally {
+      syncAplicandoRemoto = false;
+    }
+  }
+
   async function enviarAlteracaoLocalAoVivo() {
     if (!syncAoVivoAtivo || syncAplicandoRemoto) return;
     if (syncPushEmVoo) {
@@ -1247,35 +1832,57 @@ const ConfiguracoesSyncBackup = (() => {
     }
     syncPushEmVoo = true;
     try {
-      ultimoExtrasFingerprint = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+      const extrasAtuais = coletarExtrasFerramentasLocais();
+      const fpNovo = JSON.stringify(extrasAtuais || null);
+      const extrasMudou = fpNovo !== ultimoExtrasFingerprint;
+      ultimoExtrasFingerprint = fpNovo;
+
       if (syncAoVivoPapel === "cliente") {
-        const pacoteLocal = await montarPacoteCompletoLocal();
+        const deltasEnviar = filaDeltasAoVivo.splice(0, filaDeltasAoVivo.length);
+        const corpoEnvio =
+          deltasEnviar.length > 0 || extrasMudou
+            ? {
+                deltas: deltasEnviar,
+                base_rev: syncAoVivoRev,
+                ...(extrasMudou ? { extras: extrasAtuais } : {})
+              }
+            : {
+                pacote: await montarPacoteCompletoLocal(),
+                base_rev: syncAoVivoRev
+              };
+
         const resp = await QRSyncPT.requisitarHttpLan(
-          `${syncAoVivoBaseOrigin}/sync/live/atualizar?token=${encodeURIComponent(syncAoVivoToken)}`,
+          `${syncAoVivoBaseOrigin}/sync/live/atualizar`,
           {
             method: "POST",
-            body: { pacote: pacoteLocal, base_rev: syncAoVivoRev },
-            timeoutMs: 15000
+            token: syncAoVivoToken,
+            body: corpoEnvio,
+            timeoutMs: 25000
           }
         );
-        if (resp.status === 401) {
+        if (resp.status === 401 || resp.status === 403) {
           pararSincronizacaoAoVivo(false, "Sincronização encerrada pelo outro aparelho.");
           return;
         }
         if (resp.ok && resp.json && resp.json.ok) {
           const revResp = Number(resp.json.rev) || syncAoVivoRev;
-          if (revResp > syncAoVivoRev + 1 && resp.json.pacote) {
+          if (resp.json.modo === "deltas" && Array.isArray(resp.json.deltas) && resp.json.deltas.length > 0) {
+            await aplicarDeltasRemotosAoVivo(resp.json.deltas, revResp);
+          } else if (resp.json.pacote) {
             await aplicarPacoteRemotoAoVivo(resp.json.pacote, revResp, false);
           } else {
             syncAoVivoRev = Math.max(syncAoVivoRev, revResp);
             atualizarUISyncAoVivo("✓ Alteração enviada em tempo real");
           }
+        } else if (deltasEnviar.length > 0) {
+          // Reenfileira em caso de falha transitória
+          filaDeltasAoVivo = [...deltasEnviar, ...filaDeltasAoVivo];
         }
       } else if (syncAoVivoPapel === "host") {
         const ehWebIdb = typeof BancoDadosPT !== "undefined" && BancoDadosPT.obterModo() !== "sqlite";
         const corpo = ehWebIdb
           ? { pacote: await montarPacoteCompletoLocal() }
-          : { preferencias: { ...deps.getPrefs() }, extras: coletarExtrasFerramentasLocais() };
+          : { preferencias: { ...deps.getPrefs() }, extras: extrasAtuais };
         const resp = await fetch("/api/sync/live/push", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1302,6 +1909,51 @@ const ConfiguracoesSyncBackup = (() => {
     }
   }
 
+  async function verificarEstadoLiveCliente(silencioso = true) {
+    if (!syncAoVivoAtivo || syncAoVivoPapel !== "cliente") return;
+    try {
+      const resp = await QRSyncPT.requisitarHttpLan(
+        `${syncAoVivoBaseOrigin}/sync/live/estado?rev=${syncAoVivoRev}`,
+        { method: "GET", token: syncAoVivoToken, timeoutMs: 10000 }
+      );
+      if (resp.status === 401 || resp.status === 403 || (resp.json && resp.json.ativo === false)) {
+        const msgExp = silencioso
+          ? "Sincronização encerrada pelo outro aparelho."
+          : "⚠️ A sessão ao vivo expirou no computador enquanto o app estava em segundo plano.";
+        pararSincronizacaoAoVivo(false, msgExp);
+        return;
+      }
+      if (resp.ok && resp.json && resp.json.mudou && !syncPushEmVoo) {
+        if (resp.json.modo === "deltas" && Array.isArray(resp.json.deltas) && resp.json.deltas.length > 0) {
+          await aplicarDeltasRemotosAoVivo(resp.json.deltas, Number(resp.json.rev));
+        } else if (resp.json.pacote) {
+          await aplicarPacoteRemotoAoVivo(resp.json.pacote, Number(resp.json.rev), false);
+        } else {
+          syncAoVivoRev = Math.max(syncAoVivoRev, Number(resp.json.rev) || syncAoVivoRev);
+        }
+      } else if (resp.ok && !silencioso) {
+        atualizarUISyncAoVivo("✓ Reconectado em tempo real");
+      }
+    } catch {
+      if (!silencioso) {
+        atualizarUISyncAoVivo("Tentando reconectar na rede Wi-Fi...");
+      }
+    }
+  }
+
+  async function reconectarSessaoAoVivoAposRetomada() {
+    if (!syncAoVivoAtivo || syncAoVivoPapel !== "cliente" || syncReconectandoResume) return;
+    syncReconectandoResume = true;
+    try {
+      await verificarEstadoLiveCliente(false);
+      if (syncAoVivoAtivo && filaDeltasAoVivo.length > 0) {
+        agendarPushAoVivo();
+      }
+    } finally {
+      syncReconectandoResume = false;
+    }
+  }
+
   function ativarLiveSyncCliente(baseOrigin, token, revInicial) {
     if (syncAoVivoPollTimer) clearInterval(syncAoVivoPollTimer);
     syncAoVivoAtivo = true;
@@ -1309,7 +1961,9 @@ const ConfiguracoesSyncBackup = (() => {
     syncAoVivoBaseOrigin = baseOrigin;
     syncAoVivoToken = token;
     syncAoVivoRev = Number(revInicial) || 1;
+    filaDeltasAoVivo = [];
     ultimoExtrasFingerprint = JSON.stringify(coletarExtrasFerramentasLocais() || null);
+    notificarSyncNativoAtivo(true);
     atualizarUISyncAoVivo();
 
     syncAoVivoPollTimer = setInterval(async () => {
@@ -1317,20 +1971,9 @@ const ConfiguracoesSyncBackup = (() => {
       try {
         const fpAtual = JSON.stringify(coletarExtrasFerramentasLocais() || null);
         if (fpAtual !== ultimoExtrasFingerprint && !syncAplicandoRemoto) {
-          ultimoExtrasFingerprint = fpAtual;
           agendarPushAoVivo();
         }
-        const resp = await QRSyncPT.requisitarHttpLan(
-          `${syncAoVivoBaseOrigin}/sync/live/estado?token=${encodeURIComponent(syncAoVivoToken)}&rev=${syncAoVivoRev}`,
-          { method: "GET", timeoutMs: 8000 }
-        );
-        if (resp.status === 401 || (resp.json && resp.json.ativo === false)) {
-          pararSincronizacaoAoVivo(false, "Sincronização encerrada pelo outro aparelho.");
-          return;
-        }
-        if (resp.ok && resp.json && resp.json.mudou && resp.json.pacote && !syncPushEmVoo) {
-          await aplicarPacoteRemotoAoVivo(resp.json.pacote, Number(resp.json.rev), false);
-        }
+        await verificarEstadoLiveCliente(true);
       } catch {
         // ignora oscilação transitória de Wi-Fi
       }
@@ -1348,6 +1991,8 @@ const ConfiguracoesSyncBackup = (() => {
     syncAoVivoToken = "";
     syncAoVivoRev = 0;
     syncPushPendente = false;
+    filaDeltasAoVivo = [];
+    notificarSyncNativoAtivo(false);
 
     if (syncAoVivoPollTimer) {
       clearInterval(syncAoVivoPollTimer);
@@ -1367,8 +2012,8 @@ const ConfiguracoesSyncBackup = (() => {
           await fetch("/api/sync/encerrar", { method: "POST" });
         } else if (papelAnterior === "cliente" && baseAnterior && tokenAnterior && typeof QRSyncPT !== "undefined") {
           await QRSyncPT.requisitarHttpLan(
-            `${baseAnterior}/sync/live/encerrar?token=${encodeURIComponent(tokenAnterior)}`,
-            { method: "POST", timeoutMs: 5000 }
+            `${baseAnterior}/sync/live/encerrar`,
+            { method: "POST", token: tokenAnterior, timeoutMs: 5000 }
           );
         }
       } catch {
@@ -1455,7 +2100,8 @@ const ConfiguracoesSyncBackup = (() => {
           preferencias: { ...deps.getPrefs() },
           extras: coletarExtrasFerramentasLocais(),
           origem_sessao: ehWebIdb ? "web_idb" : "sqlite",
-          pacote_cliente: pacoteCli
+          pacote_cliente: pacoteCli,
+          ip_preferido: syncIpSelecionado || undefined
         })
       });
       if (!resp.ok) throw new Error("Servidor de sincronização indisponível.");
@@ -1493,6 +2139,7 @@ const ConfiguracoesSyncBackup = (() => {
       if (pPc) pPc.style.display = "none";
       if (pScanner) pScanner.style.display = "flex";
       if (btnRenovar) btnRenovar.style.display = "none";
+      atualizarCardPareamentoUI();
       if (autoIniciarCamera) {
         await iniciarCameraScanner();
       }
@@ -1676,10 +2323,36 @@ const ConfiguracoesSyncBackup = (() => {
         });
       });
 
-      document.getElementById("btn-sync-iniciar-camera")?.addEventListener("click", iniciarCameraScanner);
+      document.getElementById("btn-sync-iniciar-camera")?.addEventListener("click", () => iniciarCameraScanner());
+      document.getElementById("btn-sync-trocar-camera")?.addEventListener("click", trocarCameraScanner);
+      document.getElementById("btn-sync-lanterna-camera")?.addEventListener("click", alternarLanternaScanner);
       document.getElementById("btn-sync-parar-camera")?.addEventListener("click", () => {
         pararCameraScanner();
         setStatusScanner("", "");
+      });
+      document.getElementById("btn-sync-reconectar-pareado")?.addEventListener("click", reconectarDispositivoPareado);
+      document.getElementById("btn-sync-esquecer-pareado")?.addEventListener("click", () => {
+        try {
+          localStorage.removeItem(STORAGE_PAREAMENTO_LAN);
+        } catch {
+          // ignora
+        }
+        atualizarCardPareamentoUI();
+        mostrarToast("Pareamento removido.");
+      });
+      document.getElementById("sync-camera-box")?.addEventListener("click", (ev) => {
+        if (!syncStreamCamera) return;
+        const box = ev.currentTarget;
+        const rect = box.getBoundingClientRect();
+        const anel = document.getElementById("sync-cam-foco-anel");
+        if (anel) {
+          anel.style.left = `${ev.clientX - rect.left}px`;
+          anel.style.top = `${ev.clientY - rect.top}px`;
+          anel.classList.add("ativo");
+          setTimeout(() => anel.classList.remove("ativo"), 480);
+        }
+        const trilha = syncStreamCamera.getVideoTracks ? syncStreamCamera.getVideoTracks()[0] : null;
+        aplicarFocoContinuoTrack(trilha, true);
       });
 
       document.getElementById("input-sync-ler-imagem-qr")?.addEventListener("change", async (e) => {
@@ -1722,9 +2395,32 @@ const ConfiguracoesSyncBackup = (() => {
       document.getElementById("btn-sync-parar-ao-vivo")?.addEventListener("click", () => pararSincronizacaoAoVivo(true));
       document.getElementById("btn-barra-parar-sync-ao-vivo")?.addEventListener("click", () => pararSincronizacaoAoVivo(true));
 
+      window.addEventListener("pt:sync-delta", (ev) => {
+        if (syncAoVivoAtivo && syncAoVivoPapel === "cliente" && !syncAplicandoRemoto && ev && ev.detail) {
+          filaDeltasAoVivo.push(ev.detail);
+          agendarPushAoVivo();
+        }
+      });
+
       window.addEventListener("pt:dados-mutados", () => {
         if (syncAoVivoAtivo && !syncAplicandoRemoto) {
-          agendarPushAoVivo();
+          if (syncAoVivoPapel === "host" && typeof BancoDadosPT !== "undefined" && BancoDadosPT.obterModo() === "sqlite") {
+            // No Desktop SQLite, deltas já são encaminhados por /api/sync/delta ao SYNC_MANAGER
+            return;
+          }
+          if (syncAoVivoPapel === "host") {
+            agendarPushAoVivo();
+          }
+        }
+      });
+
+      window.addEventListener("pt:app-resume", () => {
+        reconectarSessaoAoVivoAposRetomada();
+      });
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          reconectarSessaoAoVivoAposRetomada();
         }
       });
 

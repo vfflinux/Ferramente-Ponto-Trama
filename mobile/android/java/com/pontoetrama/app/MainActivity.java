@@ -32,6 +32,7 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -42,14 +43,28 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.InterfaceAddress;
+import java.net.NetworkInterface;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
 
 /**
  * Ponto & Trama — Aplicativo Android 100% Local e Privado.
@@ -65,11 +80,14 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_SAVE_FILE = 1002;
     private static final int REQ_CAMERA_PERMISSION = 1003;
-    private static final int REQ_ZXING_SCANNER = 1004;
+    private static final int PORTA_UDP_DISCOVERY = 18422;
     private static final String HOST_LOCAL = "appassets.androidplatform.net";
     private static final String URL_INICIAL = "https://" + HOST_LOCAL + "/index.html";
     private static final String STATE_ARQUIVO_PENDENTE = "pt_arquivo_pendente_salvar";
     private static final int LIMITE_CACHE_ASSETS_BYTES = 6 * 1024 * 1024;
+    private static final int LIMITE_INLINE_LAN_BYTES = 256 * 1024;
+    private static final int READ_TIMEOUT_SYNC_MS = 45000;
+    private static final int MAX_RETRIES_LAN = 2;
 
     private FrameLayout rootContainer;
     private WebView webView;
@@ -83,6 +101,10 @@ public class MainActivity extends Activity {
             return value != null ? value.length : 0;
         }
     };
+    private final ConcurrentHashMap<String, File> respostasLanGrandes = new ConcurrentHashMap<>();
+    private final AtomicInteger requisicoesLanAtivas = new AtomicInteger(0);
+    private volatile boolean manterTelaUsuario = false;
+    private volatile boolean manterTelaSyncSessao = false;
     private final ExecutorService lanExecutor = Executors.newCachedThreadPool();
     private volatile boolean interceptarBotoesVolume = false;
     private OnBackInvokedCallback predictiveBackCallback;
@@ -95,6 +117,7 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             caminhoArquivoTempSalvar = savedInstanceState.getString(STATE_ARQUIVO_PENDENTE);
         }
+        limparRespostasLanTemporarias();
 
         final int corInicial = Color.parseColor("#010736");
         aplicarCorBarrasSistema(corInicial);
@@ -192,6 +215,36 @@ public class MainActivity extends Activity {
                 }
                 if (rel.contains("..")) {
                     return respostaVazia(403, "Forbidden");
+                }
+
+                // Entrega streaming de respostas grandes da LAN (> 256 KB) via cache em disco sem travar evaluateJavascript
+                if (rel.startsWith("__lan_resp/")) {
+                    String chaveResp = rel.substring("__lan_resp/".length()).replaceAll("[^a-zA-Z0-9_-]", "");
+                    final File arqResp = respostasLanGrandes.remove(chaveResp);
+                    if (arqResp == null || !arqResp.exists()) {
+                        return respostaVazia(404, "Not Found");
+                    }
+                    try {
+                        Map<String, String> headersLan = new HashMap<>();
+                        headersLan.put("Cache-Control", "no-store, must-revalidate");
+                        headersLan.put("Access-Control-Allow-Origin", "https://" + HOST_LOCAL);
+                        InputStream streamAutoRemove = new FileInputStream(arqResp) {
+                            @Override
+                            public void close() throws IOException {
+                                try {
+                                    super.close();
+                                } finally {
+                                    //noinspection ResultOfMethodCallIgnored
+                                    arqResp.delete();
+                                }
+                            }
+                        };
+                        return new WebResourceResponse("application/json", "UTF-8", 200, "OK", headersLan, streamAutoRemove);
+                    } catch (IOException e) {
+                        //noinspection ResultOfMethodCallIgnored
+                        arqResp.delete();
+                        return respostaVazia(500, "Read Error");
+                    }
                 }
 
                 try {
@@ -309,6 +362,43 @@ public class MainActivity extends Activity {
             caminhoArquivoTempSalvar = null;
             return false;
         }
+    }
+
+    private void limparRespostasLanTemporarias() {
+        for (File arq : respostasLanGrandes.values()) {
+            try {
+                if (arq != null && arq.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    arq.delete();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        respostasLanGrandes.clear();
+        try {
+            File cache = getCacheDir();
+            File[] lista = cache != null ? cache.listFiles() : null;
+            if (lista != null) {
+                for (File f : lista) {
+                    if (f.getName().startsWith("pt_lan_resp_") && f.isFile()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void atualizarFlagKeepScreenOn() {
+        runOnUiThread(() -> {
+            boolean deveManter = manterTelaUsuario || manterTelaSyncSessao || requisicoesLanAtivas.get() > 0;
+            if (deveManter) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
     }
 
     private void limparArquivoTempSalvar() {
@@ -433,13 +523,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void manterTelaAcesa(final boolean ativo) {
-            runOnUiThread(() -> {
-                if (ativo) {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                } else {
-                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                }
-            });
+            manterTelaUsuario = ativo;
+            atualizarFlagKeepScreenOn();
+        }
+
+        @JavascriptInterface
+        public void definirSyncAtivo(final boolean ativo) {
+            manterTelaSyncSessao = ativo;
+            atualizarFlagKeepScreenOn();
         }
 
         @JavascriptInterface
@@ -527,23 +618,126 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean abrirScannerExternoSeDisponivel() {
-            try {
-                Intent intent = new Intent("com.google.zxing.client.android.SCAN");
-                intent.putExtra("SCAN_MODE", "QR_CODE_MODE");
-                if (intent.resolveActivity(getPackageManager()) != null) {
-                    runOnUiThread(() -> startActivityForResult(intent, REQ_ZXING_SCANNER));
-                    return true;
-                }
-            } catch (Exception ignored) {
-            }
+            // Scanner moderno integrado via câmera do WebView (sem dependência do intent legado ZXing)
             return false;
         }
 
         @JavascriptInterface
-        public void requisitarSyncLan(final String reqId, final String metodo, final String urlAlvo, final String corpoJson) {
+        public void descobrirHostsLanUdp(final String reqId, final String instanceIdAlvo, final int timeoutMs) {
             lanExecutor.execute(() -> {
                 JSONObject resposta = new JSONObject();
-                HttpURLConnection conn = null;
+                JSONArray hosts = new JSONArray();
+                Set<String> chavesVistas = new HashSet<>();
+                DatagramSocket socket = null;
+                try {
+                    resposta.put("reqId", reqId != null ? reqId : "");
+                    int limiteMs = Math.max(400, Math.min(4000, timeoutMs > 0 ? timeoutMs : 1600));
+                    socket = new DatagramSocket();
+                    socket.setBroadcast(true);
+                    socket.setSoTimeout(350);
+
+                    JSONObject probe = new JSONObject();
+                    probe.put("pt_discover", 1);
+                    if (instanceIdAlvo != null && !instanceIdAlvo.trim().isEmpty()) {
+                        probe.put("instance_id", instanceIdAlvo.trim());
+                    }
+                    byte[] payloadProbe = probe.toString().getBytes(StandardCharsets.UTF_8);
+
+                    Set<InetAddress> destinos = new HashSet<>();
+                    try {
+                        destinos.add(InetAddress.getByName("255.255.255.255"));
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
+                        while (ifaces != null && ifaces.hasMoreElements()) {
+                            NetworkInterface nif = ifaces.nextElement();
+                            if (!nif.isUp() || nif.isLoopback()) continue;
+                            for (InterfaceAddress ia : nif.getInterfaceAddresses()) {
+                                InetAddress bcast = ia.getBroadcast();
+                                if (bcast != null) destinos.add(bcast);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+
+                    for (InetAddress dest : destinos) {
+                        try {
+                            socket.send(new DatagramPacket(payloadProbe, payloadProbe.length, dest, PORTA_UDP_DISCOVERY));
+                        } catch (IOException ignored) {
+                        }
+                    }
+
+                    long fim = System.currentTimeMillis() + limiteMs;
+                    byte[] buf = new byte[1024];
+                    while (System.currentTimeMillis() < fim) {
+                        try {
+                            DatagramPacket pkt = new DatagramPacket(buf, buf.length);
+                            socket.receive(pkt);
+                            String txt = new String(pkt.getData(), 0, pkt.getLength(), StandardCharsets.UTF_8);
+                            JSONObject ann = new JSONObject(txt);
+                            if (ann.optInt("pt_announce", 0) != 1) continue;
+                            String instId = ann.optString("instance_id", "");
+                            int porta = ann.optInt("porta", 0);
+                            String ipOrigem = pkt.getAddress() != null ? pkt.getAddress().getHostAddress() : ann.optString("ip", "");
+                            if (instId.isEmpty() || porta <= 0 || !isHostLanPrivado(ipOrigem)) continue;
+                            if (instanceIdAlvo != null && !instanceIdAlvo.trim().isEmpty() && !instanceIdAlvo.trim().equals(instId)) {
+                                continue;
+                            }
+                            String chave = instId + "@" + ipOrigem + ":" + porta;
+                            if (chavesVistas.add(chave)) {
+                                JSONObject item = new JSONObject();
+                                item.put("instance_id", instId);
+                                item.put("nome_host", ann.optString("nome_host", "Ponto & Trama PC"));
+                                item.put("ip", ipOrigem);
+                                item.put("porta", porta);
+                                item.put("versao", ann.optString("versao", ""));
+                                hosts.put(item);
+                                if (instanceIdAlvo != null && !instanceIdAlvo.trim().isEmpty()) {
+                                    break;
+                                }
+                            }
+                        } catch (SocketTimeoutException ignored) {
+                            // continua aguardando até fim do timeoutMs
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    resposta.put("ok", true);
+                    resposta.put("hosts", hosts);
+                } catch (Exception e) {
+                    try {
+                        resposta.put("ok", false);
+                        resposta.put("hosts", hosts);
+                        resposta.put("erro", e.getMessage() != null ? e.getMessage() : "Falha na descoberta UDP LAN.");
+                    } catch (Exception ignored) {
+                    }
+                } finally {
+                    if (socket != null) {
+                        socket.close();
+                    }
+                }
+                emitirEventoJs("__aoDescobertaUdpLan", resposta.toString());
+            });
+        }
+
+        @JavascriptInterface
+        public void requisitarSyncLan(final String reqId, final String metodo, final String urlAlvo, final String corpoJson) {
+            requisitarSyncLanComHeaders(reqId, metodo, urlAlvo, corpoJson, "{}");
+        }
+
+        @JavascriptInterface
+        public void requisitarSyncLanComHeaders(
+            final String reqId,
+            final String metodo,
+            final String urlAlvo,
+            final String corpoJson,
+            final String headersJson
+        ) {
+            lanExecutor.execute(() -> {
+                requisicoesLanAtivas.incrementAndGet();
+                atualizarFlagKeepScreenOn();
+                JSONObject resposta = new JSONObject();
+                String idLimpo = (reqId != null ? reqId : "lan").replaceAll("[^a-zA-Z0-9_-]", "");
                 try {
                     resposta.put("reqId", reqId != null ? reqId : "");
                     URL parsed = new URL(urlAlvo);
@@ -555,42 +749,151 @@ public class MainActivity extends Activity {
                         throw new SecurityException("Bloqueado por segurança: apenas IPs de rede local (Wi-Fi LAN) são permitidos.");
                     }
 
-                    conn = (HttpURLConnection) parsed.openConnection();
                     String met = (metodo != null && !metodo.trim().isEmpty()) ? metodo.trim().toUpperCase() : "GET";
-                    conn.setRequestMethod(met);
-                    conn.setConnectTimeout(6000);
-                    conn.setReadTimeout(25000);
-                    conn.setUseCaches(false);
-                    conn.setRequestProperty("Accept", "application/json, text/plain, */*");
-
-                    if ("POST".equals(met) || "PUT".equals(met)) {
-                        byte[] bytesEnvio = (corpoJson != null ? corpoJson : "{}").getBytes(StandardCharsets.UTF_8);
-                        conn.setDoOutput(true);
-                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                        conn.setFixedLengthStreamingMode(bytesEnvio.length);
-                        try (OutputStream os = conn.getOutputStream()) {
-                            os.write(bytesEnvio);
-                            os.flush();
-                        }
-                    }
-
-                    int status = conn.getResponseCode();
-                    InputStream is = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream();
-                    String corpoResp = "";
-                    if (is != null) {
-                        try (InputStream in = is; ByteArrayOutputStream bos = new ByteArrayOutputStream(8192)) {
-                            byte[] buf = new byte[8192];
-                            int n;
-                            while ((n = in.read(buf)) != -1) {
-                                bos.write(buf, 0, n);
+                    Map<String, String> cabecalhosExtras = new HashMap<>();
+                    if (headersJson != null && !headersJson.trim().isEmpty()) {
+                        try {
+                            JSONObject hj = new JSONObject(headersJson);
+                            Iterator<String> it = hj.keys();
+                            while (it.hasNext()) {
+                                String k = it.next();
+                                String v = hj.optString(k, "");
+                                if (!v.isEmpty()) cabecalhosExtras.put(k, v);
                             }
-                            corpoResp = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                        } catch (Exception ignored) {
+                        }
+                    }
+                    // Se o token ainda veio na query string, promove automaticamente para cabeçalho X-Sync-Token
+                    if (!cabecalhosExtras.containsKey("X-Sync-Token") && parsed.getQuery() != null) {
+                        for (String par : parsed.getQuery().split("&")) {
+                            int eq = par.indexOf('=');
+                            if (eq > 0 && "token".equals(par.substring(0, eq))) {
+                                cabecalhosExtras.put("X-Sync-Token", URLDecoder.decode(par.substring(eq + 1), "UTF-8"));
+                                break;
+                            }
                         }
                     }
 
-                    resposta.put("ok", status >= 200 && status < 300);
-                    resposta.put("status", status);
-                    resposta.put("body", corpoResp);
+                    byte[] bytesEnvio = null;
+                    boolean envioComprimidoGzip = false;
+                    if ("POST".equals(met) || "PUT".equals(met)) {
+                        byte[] bytesBrutos = (corpoJson != null ? corpoJson : "{}").getBytes(StandardCharsets.UTF_8);
+                        if (bytesBrutos.length > 2048) {
+                            ByteArrayOutputStream gzBos = new ByteArrayOutputStream(Math.max(512, bytesBrutos.length / 3));
+                            try (GZIPOutputStream gzos = new GZIPOutputStream(gzBos)) {
+                                gzos.write(bytesBrutos);
+                            }
+                            bytesEnvio = gzBos.toByteArray();
+                            envioComprimidoGzip = true;
+                        } else {
+                            bytesEnvio = bytesBrutos;
+                        }
+                    }
+
+                    IOException ultimaFalhaRede = null;
+                    boolean concluido = false;
+                    for (int tentativa = 0; tentativa <= MAX_RETRIES_LAN && !concluido; tentativa++) {
+                        if (tentativa > 0) {
+                            try {
+                                Thread.sleep(tentativa == 1 ? 300L : 750L);
+                            } catch (InterruptedException ie) {
+                                Thread.currentThread().interrupt();
+                                break;
+                            }
+                        }
+                        HttpURLConnection conn = null;
+                        try {
+                            conn = (HttpURLConnection) parsed.openConnection();
+                            conn.setRequestMethod(met);
+                            conn.setConnectTimeout(6000);
+                            conn.setReadTimeout(READ_TIMEOUT_SYNC_MS);
+                            conn.setUseCaches(false);
+                            conn.setRequestProperty("Accept", "application/json, text/plain, */*");
+                            conn.setRequestProperty("Accept-Encoding", "gzip");
+                            for (Map.Entry<String, String> entry : cabecalhosExtras.entrySet()) {
+                                conn.setRequestProperty(entry.getKey(), entry.getValue());
+                            }
+
+                            if (bytesEnvio != null) {
+                                conn.setDoOutput(true);
+                                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                                if (envioComprimidoGzip) {
+                                    conn.setRequestProperty("Content-Encoding", "gzip");
+                                }
+                                conn.setFixedLengthStreamingMode(bytesEnvio.length);
+                                try (OutputStream os = conn.getOutputStream()) {
+                                    os.write(bytesEnvio);
+                                    os.flush();
+                                }
+                            }
+
+                            int status = conn.getResponseCode();
+                            InputStream rawIs = status >= 200 && status < 400 ? conn.getInputStream() : conn.getErrorStream();
+                            String corpoInline = "";
+                            File arquivoGrande = null;
+                            long totalBytesLidos = 0L;
+
+                            if (rawIs != null) {
+                                String codificacaoResp = conn.getContentEncoding();
+                                boolean ehGzip = codificacaoResp != null && codificacaoResp.toLowerCase().contains("gzip");
+                                ByteArrayOutputStream bos = new ByteArrayOutputStream(8192);
+                                OutputStream diskOut = null;
+                                try (InputStream in = ehGzip ? new GZIPInputStream(rawIs) : rawIs) {
+                                    byte[] buf = new byte[8192];
+                                    int n;
+                                    while ((n = in.read(buf)) != -1) {
+                                        totalBytesLidos += n;
+                                        if (diskOut == null && (bos.size() + n) > LIMITE_INLINE_LAN_BYTES) {
+                                            arquivoGrande = File.createTempFile("pt_lan_resp_", ".json", getCacheDir());
+                                            diskOut = new FileOutputStream(arquivoGrande);
+                                            bos.writeTo(diskOut);
+                                            bos.reset();
+                                        }
+                                        if (diskOut != null) {
+                                            diskOut.write(buf, 0, n);
+                                        } else {
+                                            bos.write(buf, 0, n);
+                                        }
+                                    }
+                                    if (diskOut != null) {
+                                        diskOut.flush();
+                                    } else {
+                                        corpoInline = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                                    }
+                                } finally {
+                                    if (diskOut != null) {
+                                        try {
+                                            diskOut.close();
+                                        } catch (IOException ignored) {
+                                        }
+                                    }
+                                }
+                            }
+
+                            resposta.put("ok", status >= 200 && status < 300);
+                            resposta.put("status", status);
+                            if (arquivoGrande != null) {
+                                respostasLanGrandes.put(idLimpo, arquivoGrande);
+                                resposta.put("bodyUrl", "https://" + HOST_LOCAL + "/__lan_resp/" + idLimpo);
+                                resposta.put("bodyBytes", totalBytesLidos);
+                            } else {
+                                resposta.put("body", corpoInline);
+                            }
+                            concluido = true;
+                        } catch (IOException ioEx) {
+                            ultimaFalhaRede = ioEx;
+                            if (tentativa >= MAX_RETRIES_LAN) {
+                                throw ioEx;
+                            }
+                        } finally {
+                            if (conn != null) {
+                                conn.disconnect();
+                            }
+                        }
+                    }
+                    if (!concluido && ultimaFalhaRede != null) {
+                        throw ultimaFalhaRede;
+                    }
                 } catch (Exception e) {
                     try {
                         resposta.put("ok", false);
@@ -599,9 +902,8 @@ public class MainActivity extends Activity {
                     } catch (Exception ignored) {
                     }
                 } finally {
-                    if (conn != null) {
-                        conn.disconnect();
-                    }
+                    requisicoesLanAtivas.decrementAndGet();
+                    atualizarFlagKeepScreenOn();
                 }
                 emitirEventoJs("__aoRespostaSyncLan", resposta.toString());
             });
@@ -658,20 +960,6 @@ public class MainActivity extends Activity {
                 }
             }
             limparArquivoTempSalvar();
-            return;
-        }
-        if (requestCode == REQ_ZXING_SCANNER) {
-            if (resultCode == RESULT_OK && data != null) {
-                String lido = data.getStringExtra("SCAN_RESULT");
-                if (lido != null && !lido.trim().isEmpty()) {
-                    try {
-                        JSONObject ev = new JSONObject();
-                        ev.put("texto", lido.trim());
-                        emitirEventoJs("__aoQrEscanearExterno", ev.toString());
-                    } catch (Exception ignored) {
-                    }
-                }
-            }
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
@@ -767,6 +1055,7 @@ public class MainActivity extends Activity {
         if (isFinishing()) {
             limparArquivoTempSalvar();
         }
+        limparRespostasLanTemporarias();
         lanExecutor.shutdownNow();
         cacheAssets.evictAll();
         if (webView != null) {

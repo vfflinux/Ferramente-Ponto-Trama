@@ -13,13 +13,16 @@
 
 const BancoDadosPT = (() => {
   const DB_NOME = "PontoETramaDB";
-  const DB_VERSAO = 4;
+  const DB_VERSAO = 5;
   const STORES = {
     FIOS: "fios",
     BIBLIOTECA: "itens_biblioteca",
     AMOSTRAS: "banco_amostras",
     PROJETOS: "projetos",
   };
+  const STORE_TOMBSTONES = "sync_tombstones";
+  const STORE_BACKUPS_PRE_SYNC = "backups_pre_sync";
+  const MAX_BACKUPS_PRE_SYNC = 3;
 
   let modoAtual = null; // "sqlite" (App Desktop) | "indexeddb" (Web)
   let promessaModo = null;
@@ -159,7 +162,19 @@ const BancoDadosPT = (() => {
   // INDEXEDDB (FALLBACK LOCAL + LEITURA PARA MIGRAÇÃO AUTOMÁTICA -> SQLITE)
   // ==========================================================================
 
-  function criarStoresSeNecessario(db) {
+  function criarStoresSeNecessario(db, tx = null) {
+    const garantirIndiceUuid = (storeName) => {
+      if (!tx) return;
+      try {
+        const st = tx.objectStore(storeName);
+        if (st && !st.indexNames.contains("uuid")) {
+          st.createIndex("uuid", "uuid", { unique: false });
+        }
+      } catch {
+        // ignora se transação não for versionchange
+      }
+    };
+
     if (!db.objectStoreNames.contains(STORES.FIOS)) {
       const fiosStore = db.createObjectStore(STORES.FIOS, {
         keyPath: "id",
@@ -169,7 +184,11 @@ const BancoDadosPT = (() => {
       fiosStore.createIndex("marca", "marca", { unique: false });
       fiosStore.createIndex("cor_nome", "cor_nome", { unique: false });
       fiosStore.createIndex("lote", "lote", { unique: false });
+      fiosStore.createIndex("uuid", "uuid", { unique: false });
+    } else {
+      garantirIndiceUuid(STORES.FIOS);
     }
+
     if (!db.objectStoreNames.contains(STORES.BIBLIOTECA)) {
       const bibStore = db.createObjectStore(STORES.BIBLIOTECA, {
         keyPath: "id",
@@ -177,7 +196,11 @@ const BancoDadosPT = (() => {
       });
       bibStore.createIndex("nome", "nome", { unique: false });
       bibStore.createIndex("categoria", "categoria", { unique: false });
+      bibStore.createIndex("uuid", "uuid", { unique: false });
+    } else {
+      garantirIndiceUuid(STORES.BIBLIOTECA);
     }
+
     if (!db.objectStoreNames.contains(STORES.AMOSTRAS)) {
       const amStore = db.createObjectStore(STORES.AMOSTRAS, {
         keyPath: "id",
@@ -186,7 +209,11 @@ const BancoDadosPT = (() => {
       amStore.createIndex("nome", "nome", { unique: false });
       amStore.createIndex("categoria", "categoria", { unique: false });
       amStore.createIndex("favorito", "favorito", { unique: false });
+      amStore.createIndex("uuid", "uuid", { unique: false });
+    } else {
+      garantirIndiceUuid(STORES.AMOSTRAS);
     }
+
     if (!db.objectStoreNames.contains(STORES.PROJETOS)) {
       const projStore = db.createObjectStore(STORES.PROJETOS, {
         keyPath: "id",
@@ -195,6 +222,23 @@ const BancoDadosPT = (() => {
       projStore.createIndex("nome", "nome", { unique: false });
       projStore.createIndex("status", "status", { unique: false });
       projStore.createIndex("categoria", "categoria", { unique: false });
+      projStore.createIndex("uuid", "uuid", { unique: false });
+    } else {
+      garantirIndiceUuid(STORES.PROJETOS);
+    }
+
+    if (!db.objectStoreNames.contains(STORE_TOMBSTONES)) {
+      const tombStore = db.createObjectStore(STORE_TOMBSTONES, {
+        keyPath: "chave",
+      });
+      tombStore.createIndex("store", "store", { unique: false });
+    }
+
+    if (!db.objectStoreNames.contains(STORE_BACKUPS_PRE_SYNC)) {
+      db.createObjectStore(STORE_BACKUPS_PRE_SYNC, {
+        keyPath: "id",
+        autoIncrement: true,
+      });
     }
   }
 
@@ -265,7 +309,7 @@ const BancoDadosPT = (() => {
       }
 
       request.onupgradeneeded = (event) =>
-        criarStoresSeNecessario(event.target.result);
+        criarStoresSeNecessario(event.target.result, event.target.transaction);
       request.onblocked = () => {
         finalizarErro(new Error("IndexedDB bloqueado por outra aba aberta."));
       };
@@ -411,24 +455,53 @@ const BancoDadosPT = (() => {
       const dadosIdb = await lerTudoIndexedDB();
       const mesclarFallback = (storeName, listaIdb) => {
         const ls = lsLerStore(storeName);
-        if (!ls.length) return listaIdb || [];
-        if (!listaIdb || !listaIdb.length) return ls;
-        const ids = new Set(listaIdb.map((i) => Number(i.id)));
-        return [...listaIdb, ...ls.filter((i) => !ids.has(Number(i.id)))];
+        let combinada = listaIdb || [];
+        if (ls.length) {
+          if (!combinada.length) combinada = ls;
+          else {
+            const ids = new Set(combinada.map((i) => Number(i.id)));
+            combinada = [...combinada, ...ls.filter((i) => !ids.has(Number(i.id)))];
+          }
+        }
+        return combinada.filter((i) => i && !i.deleted_at);
       };
-      cacheStores.set(STORES.FIOS, mesclarFallback(STORES.FIOS, dadosIdb.fios));
-      cacheStores.set(
-        STORES.BIBLIOTECA,
-        mesclarFallback(STORES.BIBLIOTECA, dadosIdb.itens_biblioteca),
-      );
-      cacheStores.set(
-        STORES.AMOSTRAS,
-        mesclarFallback(STORES.AMOSTRAS, dadosIdb.banco_amostras),
-      );
-      cacheStores.set(
-        STORES.PROJETOS,
-        mesclarFallback(STORES.PROJETOS, dadosIdb.projetos),
-      );
+
+      // Preenche UUID automaticamente em registros legados do IndexedDB (migração v1.1.0 -> v1.2.0)
+      const backfillTarefas = [];
+      for (const storeName of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS, STORES.PROJETOS]) {
+        const listaBruta = mesclarFallback(storeName, dadosIdb[storeName]);
+        const itensSemUuid = [];
+        const listaNormalizada = listaBruta.map((item) => {
+          if (item && !String(item.uuid || "").trim()) {
+            const atualizado = { ...item, uuid: gerarUuid(), lamport_ts: Number(item.lamport_ts) || 0, deleted_at: "" };
+            itensSemUuid.push(atualizado);
+            return atualizado;
+          }
+          return item;
+        });
+        cacheStores.set(storeName, listaNormalizada);
+        if (itensSemUuid.length > 0) {
+          backfillTarefas.push(
+            garantirStoreIndexedDB(storeName)
+              .then(
+                (db) =>
+                  new Promise((resolve) => {
+                    const tx = db.transaction(storeName, "readwrite");
+                    const st = tx.objectStore(storeName);
+                    itensSemUuid.forEach((it) => {
+                      if (it.id !== undefined) st.put(it);
+                    });
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                  }),
+              )
+              .catch(() => {}),
+          );
+        }
+      }
+      if (backfillTarefas.length > 0) {
+        await Promise.all(backfillTarefas);
+      }
       return modoAtual;
     })();
 
@@ -485,6 +558,7 @@ const BancoDadosPT = (() => {
             const ids = new Set(dados.map((i) => Number(i.id)));
             dados = [...dados, ...ls.filter((i) => !ids.has(Number(i.id)))];
           }
+          dados = dados.filter((i) => i && !i.deleted_at);
         }
         cacheStores.set(storeName, [...dados]);
         return [...dados];
@@ -515,26 +589,151 @@ const BancoDadosPT = (() => {
     });
   }
 
+  function anexarUuidsRelacionadosProjeto(payload) {
+    if (!payload || typeof payload !== "object") return;
+    const buscarUuidCache = (storeName, idNum) => {
+      if (idNum === null || idNum === undefined || idNum === "") return "";
+      const lista = cacheStores.get(storeName);
+      if (!Array.isArray(lista)) return "";
+      const achado = lista.find((it) => it && Number(it.id) === Number(idNum));
+      return achado && achado.uuid ? String(achado.uuid) : "";
+    };
+    if (payload.agulha_id && !payload.agulha_uuid) {
+      const u = buscarUuidCache(STORES.BIBLIOTECA, payload.agulha_id);
+      if (u) payload.agulha_uuid = u;
+    }
+    if (payload.amostra_id && !payload.amostra_uuid) {
+      const u = buscarUuidCache(STORES.AMOSTRAS, payload.amostra_id);
+      if (u) payload.amostra_uuid = u;
+    }
+    if (payload.materiais && typeof payload.materiais === "object") {
+      const mat = { ...payload.materiais };
+      if (mat.agulha_id && !mat.agulha_uuid) {
+        const u = buscarUuidCache(STORES.BIBLIOTECA, mat.agulha_id);
+        if (u) mat.agulha_uuid = u;
+      }
+      if (mat.agulha_secundaria_id && !mat.agulha_secundaria_uuid) {
+        const u = buscarUuidCache(STORES.BIBLIOTECA, mat.agulha_secundaria_id);
+        if (u) mat.agulha_secundaria_uuid = u;
+      }
+      if (Array.isArray(mat.fios)) {
+        mat.fios = mat.fios.map((f) => {
+          if (!f || typeof f !== "object") return f;
+          const fc = { ...f };
+          const fid = fc.fio_id ?? fc.id;
+          if (fid !== undefined && fid !== null && !fc.fio_uuid) {
+            const fu = buscarUuidCache(STORES.FIOS, fid);
+            if (fu) fc.fio_uuid = fu;
+          }
+          return fc;
+        });
+      }
+      payload.materiais = mat;
+    }
+  }
+
+  async function removerTombstoneLocal(storeName, uuidStr) {
+    if (!uuidStr || modoAtual === "sqlite") return;
+    try {
+      const db = await garantirStoreIndexedDB(STORE_TOMBSTONES);
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_TOMBSTONES, "readwrite");
+        tx.objectStore(STORE_TOMBSTONES).delete(`${storeName}:${uuidStr}`);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // ignora se IndexedDB indisponível
+    }
+  }
+
+  async function registrarTombstoneLocal(storeName, itemAntigo, tsForcado = 0, deletedAtForcado = "") {
+    if (!itemAntigo || modoAtual === "sqlite") return null;
+    const uuidStr = String(itemAntigo.uuid || "").trim() || gerarUuid();
+    const deletedAt = deletedAtForcado || new Date().toISOString();
+    const lamportTs =
+      tsForcado > 0
+        ? tsForcado
+        : typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function"
+          ? SyncReativo.tickLamport(Number(itemAntigo.lamport_ts) || 0)
+          : (Number(itemAntigo.lamport_ts) || 0) + 1;
+    const regTomb = {
+      chave: `${storeName}:${uuidStr}`,
+      store: storeName,
+      uuid: uuidStr,
+      nome: String(itemAntigo.nome || storeName),
+      categoria: itemAntigo.categoria || "",
+      lamport_ts: lamportTs,
+      deleted_at: deletedAt,
+      atualizado_em: deletedAt,
+    };
+    try {
+      const db = await garantirStoreIndexedDB(STORE_TOMBSTONES);
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_TOMBSTONES, "readwrite");
+        tx.objectStore(STORE_TOMBSTONES).put(regTomb);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      try {
+        const chLs = "ponto_trama_fallback_tombstones";
+        const arr = JSON.parse(localStorage.getItem(chLs) || "[]");
+        const filtrados = Array.isArray(arr) ? arr.filter((t) => t.chave !== regTomb.chave) : [];
+        filtrados.unshift(regTomb);
+        localStorage.setItem(chLs, JSON.stringify(filtrados.slice(0, 500)));
+      } catch {
+        // ignora
+      }
+    }
+    return regTomb;
+  }
+
   async function salvar(storeName, registro) {
     if (!modoAtual) await detectarModoEPrecarregar();
 
     const payload = { ...registro };
-    if (eventosMutacaoSuprimidos === 0) {
-      payload.atualizado_em = new Date().toISOString();
-    }
-    if (storeName === STORES.FIOS || payload.uuid) {
-      payload.uuid = String(payload.uuid || "").trim() || gerarUuid();
-    }
     let temId =
       payload.id !== undefined &&
       payload.id !== null &&
       payload.id !== "" &&
       !Number.isNaN(Number(payload.id));
+
+    // Preserva UUID existente no cache se o registro já tinha ID local
+    if (!String(payload.uuid || "").trim() && temId && cacheStores.has(storeName)) {
+      const existentePorId = cacheStores
+        .get(storeName)
+        .find((item) => item && Number(item.id) === Number(payload.id));
+      if (existentePorId && existentePorId.uuid) {
+        payload.uuid = existentePorId.uuid;
+      }
+    }
+    payload.uuid = String(payload.uuid || "").trim() || gerarUuid();
+    payload.deleted_at = "";
+
+    if (eventosMutacaoSuprimidos === 0) {
+      payload.atualizado_em = new Date().toISOString();
+      if (typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function") {
+        payload.lamport_ts = SyncReativo.tickLamport(Number(payload.lamport_ts) || 0);
+      } else {
+        payload.lamport_ts = (Number(payload.lamport_ts) || 0) + 1;
+      }
+    } else {
+      payload.lamport_ts = Number(payload.lamport_ts) || 0;
+      if (payload.lamport_ts > 0 && typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function") {
+        SyncReativo.tickLamport(payload.lamport_ts - 1);
+      }
+    }
+
+    if (storeName === STORES.PROJETOS) {
+      anexarUuidsRelacionadosProjeto(payload);
+    }
+
     if (temId) {
       payload.id = Number(payload.id);
     } else {
       delete payload.id;
-      // Upsert estrito por UUID imutável: se já existir no cache, força UPDATE
+      // Upsert estrito por UUID imutável em todas as coleções: se já existir no cache, força UPDATE
       if (payload.uuid && cacheStores.has(storeName)) {
         const existente = cacheStores
           .get(storeName)
@@ -594,6 +793,7 @@ const BancoDadosPT = (() => {
       if (idx !== -1) lista[idx] = salvo;
       else lista.unshift(salvo);
     }
+    await removerTombstoneLocal(storeName, salvo.uuid);
     emitirMutacao(storeName, "salvar");
     if (eventosMutacaoSuprimidos === 0 && typeof SyncReativo !== "undefined" && typeof SyncReativo.despacharDelta === "function") {
       SyncReativo.despacharDelta(storeName, salvo.uuid || salvo.id, salvo);
@@ -605,18 +805,32 @@ const BancoDadosPT = (() => {
     if (!Array.isArray(itens) || itens.length === 0) return [];
     if (!modoAtual) await detectarModoEPrecarregar();
 
-    let salvos = [];
+    const itensComUuid = itens.map((item) => {
+      const copia = { ...item };
+      copia.uuid = String(copia.uuid || "").trim() || gerarUuid();
+      copia.deleted_at = "";
+      if (eventosMutacaoSuprimidos === 0) {
+        copia.lamport_ts =
+          typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function"
+            ? SyncReativo.tickLamport(Number(copia.lamport_ts) || 0)
+            : (Number(copia.lamport_ts) || 0) + 1;
+      } else {
+        copia.lamport_ts = Number(copia.lamport_ts) || 0;
+      }
+      return copia;
+    });
+
     if (modoAtual === "sqlite") {
-      salvos = await fetchLocalJson(`/api/${storeName}`, {
+      await fetchLocalJson(`/api/${storeName}`, {
         method: "POST",
-        body: itens,
+        body: itensComUuid,
         timeoutMs: 8000,
       });
     } else {
-      const db = await abrir();
+      const db = await garantirStoreIndexedDB(storeName);
       const tx = db.transaction(storeName, "readwrite");
       const store = tx.objectStore(storeName);
-      itens.forEach((item) => {
+      itensComUuid.forEach((item) => {
         const copia = { ...item };
         delete copia.id;
         store.add(copia);
@@ -636,9 +850,18 @@ const BancoDadosPT = (() => {
   async function excluir(storeName, id) {
     if (!modoAtual) await detectarModoEPrecarregar();
 
+    let itemExistente = null;
+    if (cacheStores.has(storeName)) {
+      itemExistente =
+        cacheStores
+          .get(storeName)
+          .find((it) => it && (String(it.id) === String(id) || Number(it.id) === Number(id))) || null;
+    }
+
+    let infoDelSql = null;
     if (modoAtual === "sqlite") {
       try {
-        await fetchLocalJson(`/api/${storeName}/${encodeURIComponent(id)}`, {
+        infoDelSql = await fetchLocalJson(`/api/${storeName}/${encodeURIComponent(id)}`, {
           method: "DELETE",
           timeoutMs: 4000,
         });
@@ -647,6 +870,18 @@ const BancoDadosPT = (() => {
       }
       lsExcluirRegistro(storeName, id);
     } else {
+      if (!itemExistente) {
+        try {
+          const listaAtual = await obterTodos(storeName, true);
+          itemExistente =
+            listaAtual.find((it) => it && (String(it.id) === String(id) || Number(it.id) === Number(id))) || null;
+        } catch {
+          // ignora
+        }
+      }
+      if (itemExistente && eventosMutacaoSuprimidos === 0) {
+        infoDelSql = await registrarTombstoneLocal(storeName, itemExistente);
+      }
       try {
         const db = await garantirStoreIndexedDB(storeName);
         await new Promise((resolve, reject) => {
@@ -675,6 +910,16 @@ const BancoDadosPT = (() => {
       );
     }
     emitirMutacao(storeName, "excluir");
+    if (eventosMutacaoSuprimidos === 0 && typeof SyncReativo !== "undefined" && typeof SyncReativo.despacharDelta === "function") {
+      const uDel = infoDelSql?.uuid || itemExistente?.uuid || String(id);
+      const delTs = infoDelSql?.deleted_at || new Date().toISOString();
+      SyncReativo.despacharDelta(storeName, uDel, {
+        uuid: uDel,
+        nome: itemExistente?.nome || storeName,
+        deleted_at: delTs,
+        _acao: "excluir",
+      });
+    }
     return true;
   }
 
@@ -728,9 +973,171 @@ const BancoDadosPT = (() => {
     return { projetos, fios, itens_biblioteca, banco_amostras };
   }
 
-  async function importarTudo(dados, modo = "mesclar") {
+  async function exportarTombstones() {
+    if (!modoAtual) await detectarModoEPrecarregar();
+    const vazio = { fios: [], itens_biblioteca: [], banco_amostras: [], projetos: [] };
+    if (modoAtual === "sqlite") return vazio;
+    try {
+      const db = await garantirStoreIndexedDB(STORE_TOMBSTONES);
+      const lista = await new Promise((resolve) => {
+        const tx = db.transaction(STORE_TOMBSTONES, "readonly");
+        const req = tx.objectStore(STORE_TOMBSTONES).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      const agrupado = { fios: [], itens_biblioteca: [], banco_amostras: [], projetos: [] };
+      for (const tb of lista) {
+        if (tb && agrupado[tb.store]) {
+          agrupado[tb.store].push({
+            uuid: tb.uuid,
+            nome: tb.nome || tb.store,
+            categoria: tb.categoria || "",
+            lamport_ts: Number(tb.lamport_ts) || 0,
+            deleted_at: tb.deleted_at || new Date().toISOString(),
+          });
+        }
+      }
+      return agrupado;
+    } catch {
+      try {
+        const raw = JSON.parse(localStorage.getItem("ponto_trama_fallback_tombstones") || "[]");
+        const agrupado = { fios: [], itens_biblioteca: [], banco_amostras: [], projetos: [] };
+        if (Array.isArray(raw)) {
+          raw.forEach((tb) => {
+            if (tb && agrupado[tb.store]) agrupado[tb.store].push(tb);
+          });
+        }
+        return agrupado;
+      } catch {
+        return vazio;
+      }
+    }
+  }
+
+  async function importarTombstones(tombstones) {
+    if (!tombstones || typeof tombstones !== "object" || modoAtual === "sqlite") return;
+    try {
+      const db = await garantirStoreIndexedDB(STORE_TOMBSTONES);
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_TOMBSTONES, "readwrite");
+        const st = tx.objectStore(STORE_TOMBSTONES);
+        for (const col of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS, STORES.PROJETOS]) {
+          const arr = Array.isArray(tombstones[col]) ? tombstones[col] : [];
+          for (const tb of arr) {
+            const u = String(tb?.uuid || "").trim();
+            if (!u) continue;
+            st.put({
+              chave: `${col}:${u}`,
+              store: col,
+              uuid: u,
+              nome: String(tb.nome || col),
+              categoria: tb.categoria || "",
+              lamport_ts: Number(tb.lamport_ts) || 0,
+              deleted_at: String(tb.deleted_at || new Date().toISOString()),
+            });
+          }
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {
+      // ignora fallback
+    }
+  }
+
+  async function salvarBackupPreSync(pacote) {
+    if (!pacote || typeof pacote !== "object") return false;
+    const registro = {
+      ...pacote,
+      criado_em: pacote.criado_em || new Date().toISOString(),
+    };
+    delete registro.id;
+    try {
+      const db = await garantirStoreIndexedDB(STORE_BACKUPS_PRE_SYNC);
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_BACKUPS_PRE_SYNC, "readwrite");
+        const st = tx.objectStore(STORE_BACKUPS_PRE_SYNC);
+        st.add(registro);
+        const reqAll = st.getAll();
+        reqAll.onsuccess = () => {
+          const todos = Array.isArray(reqAll.result) ? reqAll.result : [];
+          todos.sort((a, b) => Number(b.id) - Number(a.id));
+          if (todos.length > MAX_BACKUPS_PRE_SYNC) {
+            todos.slice(MAX_BACKUPS_PRE_SYNC).forEach((excedente) => {
+              if (excedente && excedente.id !== undefined) st.delete(excedente.id);
+            });
+          }
+        };
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+      return true;
+    } catch {
+      try {
+        localStorage.setItem("ponto_trama_backup_pre_sync_v1", JSON.stringify(registro));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  }
+
+  async function listarBackupsPreSync() {
+    try {
+      const db = await garantirStoreIndexedDB(STORE_BACKUPS_PRE_SYNC);
+      const todos = await new Promise((resolve) => {
+        const tx = db.transaction(STORE_BACKUPS_PRE_SYNC, "readonly");
+        const req = tx.objectStore(STORE_BACKUPS_PRE_SYNC).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      todos.sort((a, b) => Number(b.id) - Number(a.id));
+      return todos.slice(0, MAX_BACKUPS_PRE_SYNC).map((b, indice) => ({
+        id: b.id,
+        indice,
+        criado_em: b.criado_em || "",
+        origem_acao: b.origem_acao || "",
+        contagem: {
+          projetos: (b.dados?.projetos || []).length,
+          fios: (b.dados?.fios || []).length,
+          itens_biblioteca: (b.dados?.itens_biblioteca || []).length,
+          banco_amostras: (b.dados?.banco_amostras || []).length,
+        },
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  async function consumirBackupPreSync(indice = 0) {
+    try {
+      const db = await garantirStoreIndexedDB(STORE_BACKUPS_PRE_SYNC);
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_BACKUPS_PRE_SYNC, "readwrite");
+        const st = tx.objectStore(STORE_BACKUPS_PRE_SYNC);
+        const req = st.getAll();
+        let escolhido = null;
+        req.onsuccess = () => {
+          const todos = Array.isArray(req.result) ? req.result : [];
+          todos.sort((a, b) => Number(b.id) - Number(a.id));
+          const idxLimpo = Math.max(0, Math.min(todos.length - 1, Number(indice) || 0));
+          escolhido = todos[idxLimpo] || null;
+          if (escolhido && escolhido.id !== undefined) {
+            st.delete(escolhido.id);
+          }
+        };
+        tx.oncomplete = () => resolve(escolhido);
+        tx.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function importarTudo(dados, modo = "mesclar", opcoes = {}) {
     if (!dados || typeof dados !== "object") return { total: 0 };
     if (!modoAtual) await detectarModoEPrecarregar();
+    const tombstones = opcoes && typeof opcoes.tombstones === "object" ? opcoes.tombstones : null;
     const resumo = await executarSemEventos(async () => {
       const resumoInterno = {
         projetos: 0,
@@ -743,8 +1150,8 @@ const BancoDadosPT = (() => {
         try {
           const resSql = await fetchLocalJson("/api/sync/substituir", {
             method: "POST",
-            body: { dados },
-            timeoutMs: 12000,
+            body: { dados, tombstones },
+            timeoutMs: 15000,
           });
           if (resSql && resSql.ok && resSql.resumo) {
             cacheStores.set(STORES.FIOS, resSql.fios || []);
@@ -759,14 +1166,22 @@ const BancoDadosPT = (() => {
       }
 
       if (modo === "substituir") {
-        // Limpa projetos primeiro por causa de foreign keys opcionais no SQLite
         await limparColecao(STORES.PROJETOS);
         await limparColecao(STORES.AMOSTRAS);
         await limparColecao(STORES.BIBLIOTECA);
         await limparColecao(STORES.FIOS);
       }
 
+      if (tombstones) {
+        await importarTombstones(tombstones);
+      }
+
       const mapaIds = {
+        fios: new Map(),
+        itens_biblioteca: new Map(),
+        banco_amostras: new Map(),
+      };
+      const mapaUuids = {
         fios: new Map(),
         itens_biblioteca: new Map(),
         banco_amostras: new Map(),
@@ -775,7 +1190,7 @@ const BancoDadosPT = (() => {
       for (const col of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS]) {
         const lista = Array.isArray(dados[col]) ? dados[col] : [];
         for (const item of lista) {
-          if (!item || typeof item !== "object") continue;
+          if (!item || typeof item !== "object" || item.deleted_at) continue;
           const oldId =
             item.id !== undefined && item.id !== null && item.id !== ""
               ? Number(item.id)
@@ -783,81 +1198,64 @@ const BancoDadosPT = (() => {
           const copia = { ...item };
           delete copia.id;
           const salvo = await salvar(col, copia);
-          if (
-            oldId !== null &&
-            !Number.isNaN(oldId) &&
-            salvo &&
-            salvo.id !== undefined
-          ) {
-            mapaIds[col].set(oldId, Number(salvo.id));
+          if (salvo && salvo.id !== undefined) {
+            const novoIdNum = Number(salvo.id);
+            if (oldId !== null && !Number.isNaN(oldId)) {
+              mapaIds[col].set(oldId, novoIdNum);
+            }
+            if (salvo.uuid) {
+              mapaUuids[col].set(String(salvo.uuid), novoIdNum);
+            }
           }
           resumoInterno[col]++;
         }
       }
 
+      const resolverFk = (colAlvo, valId, valUuid) => {
+        const u = String(valUuid || "").trim();
+        if (u && mapaUuids[colAlvo].has(u)) {
+          return mapaUuids[colAlvo].get(u);
+        }
+        if (valId !== undefined && valId !== null && valId !== "") {
+          const n = Number(valId);
+          if (mapaIds[colAlvo].has(n)) return mapaIds[colAlvo].get(n);
+          return n;
+        }
+        return null;
+      };
+
       const listaProj = Array.isArray(dados[STORES.PROJETOS])
         ? dados[STORES.PROJETOS]
         : [];
       for (const item of listaProj) {
-        if (!item || typeof item !== "object") continue;
+        if (!item || typeof item !== "object" || item.deleted_at) continue;
         const copia = { ...item };
         delete copia.id;
 
-        if (
-          copia.agulha_id !== undefined &&
-          copia.agulha_id !== null &&
-          copia.agulha_id !== ""
-        ) {
-          const aid = Number(copia.agulha_id);
-          if (mapaIds.itens_biblioteca.has(aid))
-            copia.agulha_id = mapaIds.itens_biblioteca.get(aid);
+        if (copia.agulha_uuid || (copia.agulha_id !== undefined && copia.agulha_id !== null && copia.agulha_id !== "")) {
+          copia.agulha_id = resolverFk("itens_biblioteca", copia.agulha_id, copia.agulha_uuid);
         }
-        if (
-          copia.amostra_id !== undefined &&
-          copia.amostra_id !== null &&
-          copia.amostra_id !== ""
-        ) {
-          const amid = Number(copia.amostra_id);
-          if (mapaIds.banco_amostras.has(amid))
-            copia.amostra_id = mapaIds.banco_amostras.get(amid);
+        if (copia.amostra_uuid || (copia.amostra_id !== undefined && copia.amostra_id !== null && copia.amostra_id !== "")) {
+          copia.amostra_id = resolverFk("banco_amostras", copia.amostra_id, copia.amostra_uuid);
         }
         if (copia.materiais && typeof copia.materiais === "object") {
           const mat = { ...copia.materiais };
-          if (
-            mat.agulha_id !== undefined &&
-            mat.agulha_id !== null &&
-            mat.agulha_id !== ""
-          ) {
-            const maid = Number(mat.agulha_id);
-            if (mapaIds.itens_biblioteca.has(maid))
-              mat.agulha_id = mapaIds.itens_biblioteca.get(maid);
+          if (mat.agulha_uuid || (mat.agulha_id !== undefined && mat.agulha_id !== null && mat.agulha_id !== "")) {
+            mat.agulha_id = resolverFk("itens_biblioteca", mat.agulha_id, mat.agulha_uuid || copia.agulha_uuid);
           }
-          if (
-            mat.agulha_secundaria_id !== undefined &&
-            mat.agulha_secundaria_id !== null &&
-            mat.agulha_secundaria_id !== ""
-          ) {
-            const msid = Number(mat.agulha_secundaria_id);
-            if (mapaIds.itens_biblioteca.has(msid))
-              mat.agulha_secundaria_id = mapaIds.itens_biblioteca.get(msid);
+          if (mat.agulha_secundaria_uuid || (mat.agulha_secundaria_id !== undefined && mat.agulha_secundaria_id !== null && mat.agulha_secundaria_id !== "")) {
+            mat.agulha_secundaria_id = resolverFk("itens_biblioteca", mat.agulha_secundaria_id, mat.agulha_secundaria_uuid);
           }
           if (Array.isArray(mat.fios)) {
             mat.fios = mat.fios.map((f) => {
               if (!f || typeof f !== "object") return f;
               const fc = { ...f };
-              if (
-                fc.fio_id !== undefined &&
-                fc.fio_id !== null &&
-                mapaIds.fios.has(Number(fc.fio_id))
-              ) {
-                fc.fio_id = mapaIds.fios.get(Number(fc.fio_id));
-              }
-              if (
-                fc.id !== undefined &&
-                fc.id !== null &&
-                mapaIds.fios.has(Number(fc.id))
-              ) {
-                fc.id = mapaIds.fios.get(Number(fc.id));
+              const rawId = fc.fio_id ?? fc.id;
+              const rawUuid = fc.fio_uuid || fc.uuid;
+              const novoFid = resolverFk("fios", rawId, rawUuid);
+              if (novoFid !== null) {
+                if (fc.fio_id !== undefined || fc.id === undefined) fc.fio_id = novoFid;
+                if (fc.id !== undefined) fc.id = novoFid;
               }
               return fc;
             });
@@ -958,6 +1356,11 @@ const BancoDadosPT = (() => {
     gerarUuid,
     limparColecao,
     exportarTudo,
+    exportarTombstones,
+    importarTombstones,
+    salvarBackupPreSync,
+    listarBackupsPreSync,
+    consumirBackupPreSync,
     importarTudo,
     executarSemEventos,
     invalidarCache,
