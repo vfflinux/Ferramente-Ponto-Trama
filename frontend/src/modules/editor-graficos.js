@@ -105,6 +105,10 @@ const EditorGraficos = (() => {
   let fiosInventarioCache = [];
   // Suporte avançado a Mesa Digitalizadora (Tomate 5080 LPI MTM-1106)
   let stylusActiveUntil = 0;
+  let lastPenEventAt = 0;
+  let lastPenPressure = 0.5;
+  let hoverPenScreen = null;
+  let ponteiroDentroCanvas = false;
   let mesaDetectada = false;
   let botaoDireitoAcao = "borracha"; // 'borracha' | 'pan' | 'contagotas'
   let pressaoPincelLargo = false;
@@ -459,7 +463,7 @@ const EditorGraficos = (() => {
     carreiraParaY,
     yParaCarreira,
     obterSentidoCarreira,
-    getRuntime: () => ({ previaForma, celulaHover, ponteiroAtivo })
+    getRuntime: () => ({ previaForma, celulaHover, ponteiroAtivo, hoverPenScreen })
   });
 
   const {
@@ -1113,15 +1117,92 @@ const EditorGraficos = (() => {
   // EVENTOS DO CANVAS E DA INTERFACE
   // ==========================================================================
 
+  function obterCursorPadraoFerramenta() {
+    if (espacoPressionado || estado.ferramenta === "pan") return "grab";
+    if (estado.modo === "execucao") return "grab";
+    return "crosshair";
+  }
+
+  function resolverTipoPonteiro(e) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.resolverTipoPonteiro) {
+      return window.InputCursorPT.resolverTipoPonteiro(e);
+    }
+    return e?.pointerType || "mouse";
+  }
+
+  function sincronizarCursorCanvas(forcarCursor = null) {
+    const canvas = document.getElementById("canvas-editor-graficos");
+    if (!canvas) return;
+    canvas.style.cursor = forcarCursor || obterCursorPadraoFerramenta();
+
+    // Sincroniza cursor de software contextual (GPU translate3d) para Tela Cheia / Linux
+    if (typeof window !== "undefined" && window.InputCursorPT?.definirContextoCanvas) {
+      let ctxCursor;
+      if (forcarCursor === "grabbing" || botaoMeioOuEspaco) {
+        ctxCursor = { mode: "grabbing" };
+      } else if (espacoPressionado || estado.ferramenta === "pan" || estado.modo === "execucao") {
+        ctxCursor = { mode: "pan" };
+      } else if (estado.ferramenta === "contagotas") {
+        const corAtual = estado.paleta?.[estado.corSelecionada]?.cor || "#facc15";
+        ctxCursor = { mode: "eyedropper", color: corAtual };
+      } else if (estado.ferramenta === "borracha" || acaoTemporariaBotao === "borracha") {
+        ctxCursor = {
+          mode: "eraser",
+          sizePx: Math.max(14, Math.min(48, Math.round(24 * (estado.zoom || 1)))),
+          active: ponteiroAtivo
+        };
+      } else {
+        ctxCursor = { mode: "crosshair" };
+      }
+      window.InputCursorPT.definirContextoCanvas("canvas-editor-graficos", ctxCursor);
+    }
+  }
+
+  function normalizarPressaoCaneta(e, anterior = null) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.normalizarPressao) {
+      return window.InputCursorPT.normalizarPressao(e, anterior);
+    }
+    if (!e || e.pointerType !== "pen") return 0.5;
+    const raw = (typeof e.pressure === "number" && Number.isFinite(e.pressure) && e.pressure > 0)
+      ? clamp(e.pressure, 0.05, 1)
+      : 0.5;
+    if (typeof anterior === "number" && Number.isFinite(anterior)) {
+      return clamp(anterior * 0.65 + raw * 0.35, 0.05, 1);
+    }
+    return raw;
+  }
+
+  function ehEventoMouseSinteticoDuplicado(e) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.ehMouseSinteticoDuplicado) {
+      return window.InputCursorPT.ehMouseSinteticoDuplicado(e);
+    }
+    if (!e || e.pointerType !== "mouse") return false;
+    return Date.now() - lastPenEventAt < 80 || Boolean(e.sourceCapabilities?.firesTouchEvents);
+  }
+
+  function resetarEstadoPonteiro(e = null) {
+    const canvas = document.getElementById("canvas-editor-graficos");
+    if (e && e.pointerId !== undefined) {
+      try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
+    }
+    finalizarInteracaoCanvas();
+    acaoTemporariaBotao = null;
+    botaoMeioOuEspaco = false;
+    ponteiroAtivo = false;
+    if (!ponteiroDentroCanvas) {
+      hoverPenScreen = null;
+      celulaHover = null;
+    }
+    sincronizarCursorCanvas();
+    solicitarRedesenho();
+  }
+
   function selecionarFerramenta(tool) {
     estado.ferramenta = tool;
     document.querySelectorAll(".btn-graf-tool").forEach((b) => {
       b.classList.toggle("ativo", b.dataset.grafTool === tool);
     });
-    const canvas = document.getElementById("canvas-editor-graficos");
-    if (canvas) {
-      canvas.style.cursor = tool === "pan" ? "grab" : tool === "contagotas" ? "crosshair" : "crosshair";
-    }
+    sincronizarCursorCanvas();
   }
 
   function atualizarTudoAposEdicao() {
@@ -1173,6 +1254,7 @@ const EditorGraficos = (() => {
     if (estado.ferramenta === "pan" || button === 1 || buttons === 4 || espacoPressionado || (ehBotaoDireito && botaoDireitoAcao === "pan")) {
       botaoMeioOuEspaco = true;
       panInicio = { x: clientX, y: clientY, panX: estado.panX, panY: estado.panY };
+      sincronizarCursorCanvas("grabbing");
       return;
     }
 
@@ -1391,6 +1473,9 @@ const EditorGraficos = (() => {
     cancelarLongPressCanvas();
     if (!ponteiroAtivo) {
       execDragPendente = null;
+      acaoTemporariaBotao = null;
+      botaoMeioOuEspaco = false;
+      sincronizarCursorCanvas();
       return;
     }
     ponteiroAtivo = false;
@@ -1398,6 +1483,9 @@ const EditorGraficos = (() => {
     if (execDragPendente) {
       const infoExec = execDragPendente;
       execDragPendente = null;
+      acaoTemporariaBotao = null;
+      botaoMeioOuEspaco = false;
+      sincronizarCursorCanvas();
       if (!infoExec.arrastou) {
         const agora = Date.now();
         if (agora - ultimoToqueExecMs < 320) {
@@ -1417,11 +1505,15 @@ const EditorGraficos = (() => {
 
     if (botaoMeioOuEspaco) {
       botaoMeioOuEspaco = false;
+      acaoTemporariaBotao = null;
+      sincronizarCursorCanvas();
       return;
     }
 
     if (longPressDisparado) {
       longPressDisparado = false;
+      acaoTemporariaBotao = null;
+      sincronizarCursorCanvas();
       return;
     }
 
@@ -1442,6 +1534,7 @@ const EditorGraficos = (() => {
     acaoTemporariaBotao = null;
     celulaInicio = null;
     celulaAnterior = null;
+    sincronizarCursorCanvas();
   }
 
   function calcularMetricasPinch(wrap) {
@@ -1463,24 +1556,36 @@ const EditorGraficos = (() => {
     // Pointer Events unificados (mouse + caneta + multi-touch no celular)
     // Suporta: Pinça para Zoom + Pan com 2 dedos, Toque 2 dedos = Desfazer,
     // Toque 3 dedos = Refazer, Long-Press = Conta-gotas e Toque Duplo na Execução = Enquadrar.
-    canvas?.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas?.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    canvas?.addEventListener("pointerenter", () => {
+      ponteiroDentroCanvas = true;
+      sincronizarCursorCanvas();
+    });
     canvas?.addEventListener("pointerleave", () => {
-      if (celulaHover) {
-        celulaHover = null;
-        solicitarRedesenho();
-      }
+      ponteiroDentroCanvas = false;
+      celulaHover = null;
+      hoverPenScreen = null;
+      sincronizarCursorCanvas();
+      solicitarRedesenho();
     });
 
     canvas?.addEventListener("pointerdown", (e) => {
+      if (ehEventoMouseSinteticoDuplicado(e)) return;
       e.preventDefault();
-      if (e.pointerType === "pen") {
+      ponteiroDentroCanvas = true;
+      const tipoPonteiro = resolverTipoPonteiro(e);
+      if (tipoPonteiro === "pen") {
+        lastPenEventAt = Date.now();
         marcarMesaDetectada();
-      } else if (e.pointerType === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
+      } else if (tipoPonteiro === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
         return;
       }
-      canvas.setPointerCapture?.(e.pointerId);
+      try { canvas.setPointerCapture?.(e.pointerId); } catch {}
 
-      if (e.pointerType === "touch") {
+      if (tipoPonteiro === "touch") {
         ponteirosToque.set(e.pointerId, {
           x: e.clientX,
           y: e.clientY,
@@ -1521,17 +1626,37 @@ const EditorGraficos = (() => {
       }
 
       if (!gestoMultiAtivo) {
-        iniciarInteracaoCanvas(e.clientX, e.clientY, e.button, e.pointerType, e.pressure || 0.5, e.buttons || 0);
+        const pressaoNorm = normalizarPressaoCaneta(e);
+        if (tipoPonteiro === "pen") lastPenPressure = pressaoNorm;
+        iniciarInteracaoCanvas(e.clientX, e.clientY, e.button, tipoPonteiro, pressaoNorm, e.buttons || 0);
       }
     });
 
     canvas?.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "pen") {
+      if (ehEventoMouseSinteticoDuplicado(e)) return;
+      const rect = canvas.getBoundingClientRect();
+      ponteiroDentroCanvas = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      const tipoPonteiro = resolverTipoPonteiro(e);
+      if (tipoPonteiro === "pen") {
+        lastPenEventAt = Date.now();
         marcarMesaDetectada();
-      } else if (e.pointerType === "touch" && Date.now() < stylusActiveUntil) {
+        hoverPenScreen = ponteiroDentroCanvas ? { x: e.clientX - rect.left, y: e.clientY - rect.top } : null;
+        if (!ponteiroAtivo && ponteiroDentroCanvas) solicitarRedesenho();
+        if (ponteiroAtivo && acaoTemporariaBotao === "borracha" && (e.buttons & 2) === 0 && (e.buttons & 32) === 0) {
+          finalizarInteracaoCanvas();
+          return;
+        }
+        if (ponteiroAtivo && botaoMeioOuEspaco && estado.ferramenta !== "pan" && !espacoPressionado && (e.buttons & 4) === 0 && (e.buttons & 2) === 0) {
+          finalizarInteracaoCanvas();
+          return;
+        }
+      } else if (tipoPonteiro === "mouse" && hoverPenScreen) {
+        hoverPenScreen = null;
+        solicitarRedesenho();
+      } else if (tipoPonteiro === "touch" && Date.now() < stylusActiveUntil) {
         return;
       }
-      if (e.pointerType === "touch" && ponteirosToque.has(e.pointerId)) {
+      if (tipoPonteiro === "touch" && ponteirosToque.has(e.pointerId)) {
         const reg = ponteirosToque.get(e.pointerId);
         reg.x = e.clientX;
         reg.y = e.clientY;
@@ -1562,21 +1687,27 @@ const EditorGraficos = (() => {
       }
 
       if (
-        e.pointerType === "pen" &&
+        tipoPonteiro === "pen" &&
         ponteiroAtivo &&
-        (acaoTemporariaBotao === "borracha" || estado.ferramenta === "pincel" || estado.ferramenta === "borracha") &&
-        typeof e.getCoalescedEvents === "function"
+        (acaoTemporariaBotao === "borracha" || estado.ferramenta === "pincel" || estado.ferramenta === "borracha")
       ) {
-        const coalesced = e.getCoalescedEvents();
+        const coalesced =
+          typeof window !== "undefined" && window.InputCursorPT?.obterEventosCoalescidos
+            ? window.InputCursorPT.obterEventosCoalescidos(e)
+            : (typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null);
         if (coalesced && coalesced.length > 0) {
           for (const ev of coalesced) {
-            moverInteracaoCanvas(ev.clientX, ev.clientY, ev.pressure || 0.5, ev.pointerType || "pen");
+            const pNorm = normalizarPressaoCaneta(ev, lastPenPressure);
+            lastPenPressure = pNorm;
+            moverInteracaoCanvas(ev.clientX, ev.clientY, pNorm, resolverTipoPonteiro(ev));
           }
           return;
         }
       }
 
-      moverInteracaoCanvas(e.clientX, e.clientY, e.pressure || 0.5, e.pointerType);
+      const pNorm = normalizarPressaoCaneta(e, tipoPonteiro === "pen" ? lastPenPressure : null);
+      if (tipoPonteiro === "pen") lastPenPressure = pNorm;
+      moverInteracaoCanvas(e.clientX, e.clientY, pNorm, tipoPonteiro);
     });
 
     const aoSoltarPonteiro = (e) => {
@@ -1622,8 +1753,16 @@ const EditorGraficos = (() => {
       finalizarInteracaoCanvas();
     };
 
-    canvas?.addEventListener("pointerup", aoSoltarPonteiro);
-    canvas?.addEventListener("pointercancel", aoSoltarPonteiro);
+    window.addEventListener("pointerup", aoSoltarPonteiro);
+    window.addEventListener("pointercancel", aoSoltarPonteiro);
+    canvas?.addEventListener("lostpointercapture", resetarEstadoPonteiro);
+    window.addEventListener("blur", () => {
+      espacoPressionado = false;
+      ponteiroDentroCanvas = false;
+      ponteirosToque.clear();
+      gestoMultiAtivo = false;
+      resetarEstadoPonteiro();
+    });
 
     // Swipe horizontal na barra de execução via Pointer Events
     const barraExec = document.getElementById("graf-barra-execucao");
@@ -2021,7 +2160,10 @@ const EditorGraficos = (() => {
       }
       const tag = (document.activeElement?.tagName || "").toLowerCase();
       if (tag === "input" || tag === "textarea" || tag === "select") return;
-      if (e.code === "Space") { espacoPressionado = true; }
+      if (e.code === "Space") {
+        espacoPressionado = true;
+        sincronizarCursorCanvas();
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         if (e.shiftKey) refazer(); else desfazer();
@@ -2067,7 +2209,10 @@ const EditorGraficos = (() => {
       }
     });
     document.addEventListener("keyup", (e) => {
-      if (e.code === "Space") espacoPressionado = false;
+      if (e.code === "Space") {
+        espacoPressionado = false;
+        sincronizarCursorCanvas();
+      }
     });
 
     // Sincronização bidirecional vinda do Contador de Carreiras (RF19)

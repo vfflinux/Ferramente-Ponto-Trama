@@ -46,3 +46,7 @@ Thumbs.db
 *.tmp
 *.bak
 *~
+
+# Estado local da skill quota-guard-5h
+.agents/quota-checkpoint.md
+.agents/quota-status.json

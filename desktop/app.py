@@ -126,12 +126,27 @@ class PontoTramaDesktopApp:
         self.webview.connect("permission-request", self._ao_pedir_permissao)
         self.webview.connect("decide-policy", self._ao_decidir_politica)
         self.webview.connect("create", self._ao_criar_janela_externa)
+        self.webview.connect("load-changed", self._ao_carregar_webview)
+        self.webview.connect("motion-notify-event", self._ao_mover_ponteiro_webview)
+        self.webview.connect("proximity-in-event", self._ao_proximidade_caneta, True)
+        self.webview.connect("proximity-out-event", self._ao_proximidade_caneta, False)
+        self.webview.connect("enter-notify-event", self._ao_entrar_ou_focar_webview)
+        self.webview.connect("focus-in-event", self._ao_entrar_ou_focar_webview)
+        for sinal_fs, ativo_fs in (("enter-fullscreen", True), ("leave-fullscreen", False)):
+            try:
+                self.webview.connect(sinal_fs, self._ao_alternar_fullscreen_webview, ativo_fs)
+            except Exception:
+                pass
 
         self.window.add(self.webview)
         self.window.connect("destroy", self._ao_fechar)
         self.window.connect("key-press-event", self._ao_pressionar_tecla)
+        self.window.connect("window-state-event", self._ao_mudar_estado_janela)
 
         self.fullscreen_ativo = False
+        self._cursor_caneta_precisa_restaurar = False
+        self._ultimo_tipo_dispositivo_gdk = ""
+        self._ultimo_aviso_caneta_us = 0
         self.mini_topo_ativo = False
         server.DESKTOP_MINI_TOPO_HOOK = self._alternar_mini_topo_remoto
 
@@ -174,16 +189,20 @@ class PontoTramaDesktopApp:
         settings.set_enable_html5_database(True)
         settings.set_javascript_can_access_clipboard(True)
         settings.set_enable_smooth_scrolling(True)
-        # Garante encaminhamento de eventos de mesa digitalizadora (proximidade, movimento fino e rolagem suave)
+        # Garante encaminhamento de eventos de mesa digitalizadora (proximidade, movimento fino, foco e entrada/saída)
         try:
             self.webview.add_events(
                 Gdk.EventMask.POINTER_MOTION_MASK
                 | Gdk.EventMask.BUTTON_PRESS_MASK
                 | Gdk.EventMask.BUTTON_RELEASE_MASK
+                | Gdk.EventMask.ENTER_NOTIFY_MASK
+                | Gdk.EventMask.LEAVE_NOTIFY_MASK
+                | Gdk.EventMask.FOCUS_CHANGE_MASK
                 | Gdk.EventMask.PROXIMITY_IN_MASK
                 | Gdk.EventMask.PROXIMITY_OUT_MASK
                 | Gdk.EventMask.SMOOTH_SCROLL_MASK
             )
+            self.webview.connect("realize", self._ao_realizar_webview)
         except Exception:
             pass
         # DevTools desativado em uso normal para evitar overhead de instrumentação (ative com PONTO_TRAMA_DEVTOOLS=1)
@@ -233,6 +252,171 @@ class PontoTramaDesktopApp:
             if not candidato.exists():
                 return candidato
             indice += 1
+
+    def _ao_realizar_webview(self, widget: Gtk.Widget) -> None:
+        try:
+            gdk_win = widget.get_window()
+            if gdk_win is not None and hasattr(gdk_win, "set_support_multidevice"):
+                gdk_win.set_support_multidevice(True)
+        except Exception:
+            pass
+
+    def _obter_cursor_padrao(self) -> Gdk.Cursor | None:
+        try:
+            display = self.window.get_display() or Gdk.Display.get_default()
+            if display is None:
+                return None
+            cursor = Gdk.Cursor.new_from_name(display, "default")
+            if cursor is None:
+                cursor = Gdk.Cursor.new_for_display(display, Gdk.CursorType.LEFT_PTR)
+            return cursor
+        except Exception:
+            return None
+
+    def _restaurar_cursor_padrao(self) -> bool:
+        try:
+            cursor = self._obter_cursor_padrao()
+            if cursor is None:
+                return False
+            for widget in (self.window, self.webview):
+                gdk_win = widget.get_window() if widget is not None else None
+                if gdk_win is not None:
+                    gdk_win.set_cursor(cursor)
+                    # Garante restauração também em sub-janelas GDK internas do WebKit2GTK
+                    if hasattr(gdk_win, "get_children"):
+                        for child in gdk_win.get_children() or []:
+                            try:
+                                child.set_cursor(cursor)
+                            except Exception:
+                                pass
+            self._cursor_caneta_precisa_restaurar = False
+        except Exception:
+            pass
+        return False
+
+    def _classificar_dispositivo_gdk(self, event) -> str | None:
+        try:
+            device = event.get_source_device() if hasattr(event, "get_source_device") else None
+            if device is None and hasattr(event, "device"):
+                device = event.device
+            if device is None:
+                return None
+            source = device.get_source()
+            if source == Gdk.InputSource.ERASER:
+                return "eraser"
+            if source in (Gdk.InputSource.PEN, Gdk.InputSource.CURSOR, Gdk.InputSource.TABLET_PAD):
+                return "pen"
+            if source == Gdk.InputSource.MOUSE:
+                return "mouse"
+        except Exception:
+            pass
+        return None
+
+    def _notificar_dispositivo_frontend(self, tipo: str, in_proximity: bool | None = None, forcar: bool = False) -> None:
+        """Informa ao JS o dispositivo físico GDK (contorna WebKit2GTK reportando 'mouse' para canetas)."""
+        try:
+            agora_us = GLib.get_monotonic_time()
+            delta_us = agora_us - self._ultimo_aviso_caneta_us
+            # Limite rígido de IPC (evita event flooding em mesas 200-300Hz quando pen/mouse intercalam no XWayland/OTD)
+            if not forcar and delta_us < 400_000:
+                return
+            if forcar and in_proximity is not False and tipo == self._ultimo_tipo_dispositivo_gdk and delta_us < 120_000:
+                return
+            self._ultimo_tipo_dispositivo_gdk = tipo
+            self._ultimo_aviso_caneta_us = agora_us
+            prox_js = "" if in_proximity is None else f",inProximity:{'true' if in_proximity else 'false'}"
+            self.webview.run_javascript(
+                f"if(window.InputCursorPT){{window.InputCursorPT.notificarDispositivoNativo('{tipo}',{{source:'gdk'{prox_js}}});}}",
+                None,
+                None,
+            )
+        except Exception:
+            pass
+
+    def _agendar_restauracao_cursor(self) -> None:
+        self._cursor_caneta_precisa_restaurar = True
+        GLib.idle_add(self._restaurar_cursor_padrao)
+        GLib.timeout_add(120, self._restaurar_cursor_padrao)
+        GLib.timeout_add(320, self._restaurar_cursor_padrao)
+
+    def _sincronizar_estado_fullscreen_frontend(self, ativo: bool) -> None:
+        try:
+            estado_js = "true" if ativo else "false"
+            self.webview.run_javascript(
+                f"document.documentElement.classList.toggle('modo-tela-cheia-gtk',{estado_js});"
+                f"window.dispatchEvent(new CustomEvent('ponto-trama:fullscreen-alterado',{{detail:{{ativo:{estado_js}}}}}));",
+                None,
+                None,
+            )
+        except Exception:
+            pass
+
+    def _ao_carregar_webview(self, _webview: WebKit2.WebView, load_event) -> None:
+        try:
+            if load_event == WebKit2.LoadEvent.FINISHED:
+                self._sincronizar_estado_fullscreen_frontend(self.fullscreen_ativo)
+                if self.fullscreen_ativo:
+                    self._agendar_restauracao_cursor()
+        except Exception:
+            pass
+
+    def _ao_mudar_estado_janela(self, _widget: Gtk.Widget, event: Gdk.EventWindowState) -> bool:
+        try:
+            em_fullscreen = bool(event.new_window_state & Gdk.WindowState.FULLSCREEN)
+            mudou_fs = bool(event.changed_mask & Gdk.WindowState.FULLSCREEN) or (em_fullscreen != self.fullscreen_ativo)
+            if mudou_fs:
+                self.fullscreen_ativo = em_fullscreen
+                self._sincronizar_estado_fullscreen_frontend(em_fullscreen)
+                self._agendar_restauracao_cursor()
+        except Exception:
+            pass
+        return False
+
+    def _ao_alternar_fullscreen_webview(self, _webview: WebKit2.WebView, ativo: bool) -> bool:
+        try:
+            self.fullscreen_ativo = bool(ativo)
+            self._sincronizar_estado_fullscreen_frontend(self.fullscreen_ativo)
+            self._agendar_restauracao_cursor()
+        except Exception:
+            pass
+        return False
+
+    def _ao_proximidade_caneta(self, _widget: Gtk.Widget, event, em_proximidade: bool) -> bool:
+        try:
+            tipo = self._classificar_dispositivo_gdk(event) or "pen"
+            if tipo in ("pen", "eraser"):
+                if em_proximidade:
+                    self._restaurar_cursor_padrao()
+                self._notificar_dispositivo_frontend(tipo, in_proximity=em_proximidade, forcar=True)
+        except Exception:
+            pass
+        return False
+
+    def _ao_entrar_ou_focar_webview(self, _widget: Gtk.Widget, event) -> bool:
+        try:
+            if self.fullscreen_ativo or self._cursor_caneta_precisa_restaurar:
+                self._restaurar_cursor_padrao()
+            tipo = self._classificar_dispositivo_gdk(event)
+            if tipo in ("pen", "eraser"):
+                self._notificar_dispositivo_frontend(tipo, in_proximity=True)
+        except Exception:
+            pass
+        return False
+
+    def _ao_mover_ponteiro_webview(self, widget: Gtk.Widget, event: Gdk.EventMotion) -> bool:
+        try:
+            tipo = self._classificar_dispositivo_gdk(event)
+            if tipo in ("pen", "eraser"):
+                self._notificar_dispositivo_frontend(tipo, in_proximity=True)
+                if self._cursor_caneta_precisa_restaurar:
+                    self._restaurar_cursor_padrao()
+            elif tipo == "mouse" and self._ultimo_tipo_dispositivo_gdk in ("pen", "eraser"):
+                # Evita alternância frenética pen<->mouse em drivers que intercalam eventos sintéticos de mouse
+                if (GLib.get_monotonic_time() - self._ultimo_aviso_caneta_us) >= 600_000:
+                    self._notificar_dispositivo_frontend("mouse", forcar=True)
+        except Exception:
+            pass
+        return False
 
     def _ao_iniciar_download(self, _context, download: WebKit2.Download) -> None:
         def decidir_destino(dl: WebKit2.Download, nome_sugerido: str) -> bool:
@@ -407,6 +591,8 @@ class PontoTramaDesktopApp:
             else:
                 self.window.fullscreen()
             self.fullscreen_ativo = not self.fullscreen_ativo
+            self._sincronizar_estado_fullscreen_frontend(self.fullscreen_ativo)
+            self._agendar_restauracao_cursor()
             return True
         return False
 

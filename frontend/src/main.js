@@ -108,6 +108,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // 1c. Sistema unificado de entrada (Pointer Events) e cursor software em Tela Cheia (Ubuntu Wayland/X11/WebKit2GTK)
+  if (typeof InputCursorPT !== "undefined" && typeof InputCursorPT.init === "function") {
+    InputCursorPT.init();
+  }
+
   // 2. Inicializa imediatamente apenas a tela inicial visível (Home)
   PontoTramaApp.garantirModulo("home");
 

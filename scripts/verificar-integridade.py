@@ -58,6 +58,7 @@ def verificar_modulos() -> None:
         "frontend/src/ai/SpiderBrain.js": ["SpiderBrain", "SPECIES_ECOLOGY", "LEAVE_HOTZONE", "decidePause"],
         "frontend/src/core/aranhas-atelie.js": ["AranhasAtelie", "AranhasCinematicaIK", "SpiderBrain", "MicroActionController", "DOMPhysicsBridge", "avaliacao_ameaca", "esgrima_patas"],
         "frontend/src/core/historico-acoes.js": ["HistoricoAcoes", "gerarFichaOrcamentoPDF", "alternarMiniJanelaTopo", "abrirModalSnapshots"],
+        "frontend/src/core/input-cursor.js": ["InputCursorPT", "normalizarEventoPonteiro", "obterEventosCoalescidos", "definirContextoCanvas", "notificarDispositivoNativo"],
         "frontend/src/modules/contador-carreiras.js": ["calcularTextoRitmoETA", "btn-contador-mini-topo"],
         "frontend/src/modules/leitor-receitas.js": ["abrirModalConferenciaEstoque", "btn-conferir-estoque-receita"],
         "frontend/src/modules/home.js": ["home-bancada-receita-preview", "btn-home-hero-ficha-pdf", "btn-home-sync-qr"],

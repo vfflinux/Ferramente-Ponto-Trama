@@ -87,6 +87,8 @@ const AranhasAtelie = (() => {
   let ultimoMovimento = null;
   let contadorInstancia = 0;
   let cursorAtual = { x: -9999, y: -9999, vx: 0, vy: 0, speed: 0, lastTs: 0, ativo: false, ultimoMovX: -9999, ultimoMovY: -9999, paradoTempo: 0 };
+  // Buffer leve preenchido no pointermove e consumido exclusivamente no ritmo do requestAnimationFrame
+  let ponteiroPendente = { x: -9999, y: -9999, ts: 0, sujo: false };
   let scrollImpulso = 0;
   let habitatScanner = null;
   let domPhysics = null;
@@ -6734,8 +6736,17 @@ const AranhasAtelie = (() => {
       }
     }
 
+    // Guarda numérica: impede que coordenadas NaN/Infinity congelem o transform no DOM
+    if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) {
+      console.warn("[AranhasAtelie] Coordenada inválida detectada na instância, removendo para preservar o loop:", inst.uid);
+      removerInstancia(inst);
+      return;
+    }
+
     // Suspensão biomecânica real vinda do apoio tetrapode do IK (peso vertical + oscilação lateral/sway!)
     const angSeg = Number.isFinite(st.angulo) ? st.angulo : 0;
+    if (!Number.isFinite(st.angulo)) st.angulo = 0;
+    if (!Number.isFinite(st.anguloAlvo)) st.anguloAlvo = st.angulo;
     const bobCorpo = Number.isFinite(inst._bodyBobY)
       ? inst._bodyBobY
       : (flags.andando && desloc > 0.05 ? Math.sin(inst.fasePassada * 2) * (inst.especie.id === "tarantula_golias" ? 1.1 : 0.55) : 0);
@@ -6765,74 +6776,105 @@ const AranhasAtelie = (() => {
   }
 
   function loopFrame(ts) {
-    if (ativas.length === 0 && presasAtivas.length === 0) {
-      if (typeof AranhasCinematicaIK !== "undefined") {
-        AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, ts);
-      }
-      rafId = null;
+    // Limpa rafId na entrada: garante que nenhuma exceção deixe o loop travado como "ativo"
+    rafId = null;
+
+    if (pausadoPorFerramentaCanvas) {
       return;
     }
-    if (!ultimoFrameTs) ultimoFrameTs = ts;
-    const rawDt = Math.min(0.05, Math.max(0.001, (ts - ultimoFrameTs) / 1000));
-    const speedMult =
-      typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.obterConfiguracaoRuntime === "function"
-        ? AranhasCinematicaIK.obterConfiguracaoRuntime().speedScale || 1.0
-        : 1.0;
-    const dt = rawDt * speedMult;
-    ultimoFrameTs = ts;
 
-    if (!document.hidden) {
-      // 6. Rastreia cursor parado para despertar curiosidade da Papa-Moscas!
-      if (cursorAtual.ativo) {
-        const dMov = Math.hypot(cursorAtual.x - cursorAtual.ultimoMovX, cursorAtual.y - cursorAtual.ultimoMovY);
-        if (dMov < 6) {
-          cursorAtual.paradoTempo += dt;
-          if (cursorAtual.paradoTempo >= 2.2) {
-            for (let k = 0; k < ativas.length; k++) {
-              const a = ativas[k];
-              if (a.especie.id !== "papa_moscas" || a.curiosidadeFeita || a.fugindo || a.caca || a.acaoEspecial || a.interacao) continue;
-              const dCur = Math.hypot(cursorAtual.x - a.estado.x, cursorAtual.y - a.estado.y);
-              if (dCur >= 75 && dCur <= 265) {
-                a.acaoEspecial = { tipo: "tatear_cursor", fase: "aproximando", cx: cursorAtual.x, cy: cursorAtual.y, tempo: 0 };
-                break;
-              }
-            }
-          }
-        } else {
-          cursorAtual.ultimoMovX = cursorAtual.x;
-          cursorAtual.ultimoMovY = cursorAtual.y;
-          cursorAtual.paradoTempo = 0;
-        }
-      }
+    const agoraTs = Number.isFinite(ts) ? ts : performance.now();
 
-      verificarEncontrosEntreAranhas();
-      verificarOportunidadesDeCaca();
-      atualizarTeiasPersistentes(dt);
-      for (let i = ativas.length - 1; i >= 0; i--) {
-        try {
-          atualizarInstancia(ativas[i], dt);
-        } catch (err) {
-          if (ativas[i]) removerInstancia(ativas[i]);
+    if (ativas.length === 0 && presasAtivas.length === 0) {
+      try {
+        if (typeof AranhasCinematicaIK !== "undefined") {
+          AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, agoraTs);
         }
+      } catch (err) {
+        console.error("[AranhasAtelie] Erro ao limpar frame IK:", err);
       }
-      for (let i = presasAtivas.length - 1; i >= 0; i--) {
-        atualizarPresa(presasAtivas[i], dt);
-      }
-      if (domPhysics) {
-        domPhysics.update(dt, cursorAtual);
-      }
-      if (typeof AranhasCinematicaIK !== "undefined") {
-        AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, ts);
-      }
+      return;
     }
 
-    if (ativas.length > 0 || presasAtivas.length > 0) {
-      rafId = requestAnimationFrame(loopFrame);
-    } else {
-      if (typeof AranhasCinematicaIK !== "undefined") {
-        AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, ts);
+    if (!ultimoFrameTs || !Number.isFinite(ultimoFrameTs)) ultimoFrameTs = agoraTs;
+    const deltaMs = agoraTs - ultimoFrameTs;
+    const rawDt = Number.isFinite(deltaMs) ? Math.min(0.05, Math.max(0.001, deltaMs / 1000)) : 0.016;
+    const speedRaw =
+      typeof AranhasCinematicaIK !== "undefined" && typeof AranhasCinematicaIK.obterConfiguracaoRuntime === "function"
+        ? AranhasCinematicaIK.obterConfiguracaoRuntime().speedScale
+        : 1.0;
+    const speedMult = Number.isFinite(speedRaw) && speedRaw > 0 ? Math.min(4, speedRaw) : 1.0;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt * speedMult));
+    ultimoFrameTs = agoraTs;
+
+    try {
+      if (!document.hidden) {
+        // Consome última coordenada do ponteiro no ritmo do rAF (desacoplado de pointermove 200Hz+)
+        consumirPonteiroPendente(agoraTs);
+
+        // 6. Rastreia cursor parado para despertar curiosidade da Papa-Moscas!
+        if (cursorAtual.ativo && Number.isFinite(cursorAtual.x) && Number.isFinite(cursorAtual.y)) {
+          const dMov = Math.hypot(cursorAtual.x - cursorAtual.ultimoMovX, cursorAtual.y - cursorAtual.ultimoMovY);
+          if (Number.isFinite(dMov) && dMov < 6) {
+            cursorAtual.paradoTempo += dt;
+            if (cursorAtual.paradoTempo >= 2.2) {
+              for (let k = 0; k < ativas.length; k++) {
+                const a = ativas[k];
+                if (a.especie.id !== "papa_moscas" || a.curiosidadeFeita || a.fugindo || a.caca || a.acaoEspecial || a.interacao) continue;
+                const dCur = Math.hypot(cursorAtual.x - a.estado.x, cursorAtual.y - a.estado.y);
+                if (Number.isFinite(dCur) && dCur >= 75 && dCur <= 265) {
+                  a.acaoEspecial = { tipo: "tatear_cursor", fase: "aproximando", cx: cursorAtual.x, cy: cursorAtual.y, tempo: 0 };
+                  break;
+                }
+              }
+            }
+          } else {
+            cursorAtual.ultimoMovX = cursorAtual.x;
+            cursorAtual.ultimoMovY = cursorAtual.y;
+            cursorAtual.paradoTempo = 0;
+          }
+        }
+
+        verificarEncontrosEntreAranhas();
+        verificarOportunidadesDeCaca();
+        atualizarTeiasPersistentes(dt);
+        for (let i = ativas.length - 1; i >= 0; i--) {
+          try {
+            atualizarInstancia(ativas[i], dt);
+          } catch (err) {
+            console.error("[AranhasAtelie] Erro ao atualizar instância de aranha:", err);
+            if (ativas[i]) removerInstancia(ativas[i]);
+          }
+        }
+        for (let i = presasAtivas.length - 1; i >= 0; i--) {
+          try {
+            atualizarPresa(presasAtivas[i], dt);
+          } catch (err) {
+            console.error("[AranhasAtelie] Erro ao atualizar presa:", err);
+            if (presasAtivas[i]) removerPresa(presasAtivas[i]);
+          }
+        }
+        if (domPhysics) {
+          domPhysics.update(dt, cursorAtual);
+        }
+        if (typeof AranhasCinematicaIK !== "undefined") {
+          AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, agoraTs);
+        }
       }
-      rafId = null;
+    } catch (err) {
+      console.error("[AranhasAtelie] Erro recuperado no loop de animação:", err);
+    } finally {
+      if (!pausadoPorFerramentaCanvas && !document.hidden && (ativas.length > 0 || presasAtivas.length > 0)) {
+        rafId = requestAnimationFrame(loopFrame);
+      } else if (ativas.length === 0 && presasAtivas.length === 0) {
+        try {
+          if (typeof AranhasCinematicaIK !== "undefined") {
+            AranhasCinematicaIK.renderizarFrame(camadaEl, ativas, presasAtivas, agoraTs);
+          }
+        } catch {
+          // ignora limpeza final
+        }
+      }
     }
   }
 
@@ -6947,15 +6989,38 @@ const AranhasAtelie = (() => {
 
   let ultimoCheckCursorTs = 0;
 
-  function processarPonteiro(clientX, clientY) {
-    const agora = performance.now();
-    if (cursorAtual.ativo && cursorAtual.lastTs > 0) {
+  function registrarPonteiroLeve(clientX, clientY) {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+    ponteiroPendente.x = clientX;
+    ponteiroPendente.y = clientY;
+    ponteiroPendente.ts = performance.now();
+    ponteiroPendente.sujo = true;
+  }
+
+  function consumirPonteiroPendente(agoraTs) {
+    if (!ponteiroPendente.sujo) return;
+    ponteiroPendente.sujo = false;
+    processarPonteiro(ponteiroPendente.x, ponteiroPendente.y, agoraTs || ponteiroPendente.ts);
+  }
+
+  function processarPonteiro(clientX, clientY, agoraForcado = null) {
+    if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+    const agora = Number.isFinite(agoraForcado) ? agoraForcado : performance.now();
+    if (cursorAtual.ativo && Number.isFinite(cursorAtual.lastTs) && cursorAtual.lastTs > 0 && Number.isFinite(cursorAtual.x) && Number.isFinite(cursorAtual.y)) {
       const dtC = Math.max(0.008, (agora - cursorAtual.lastTs) / 1000);
-      const vx = (clientX - cursorAtual.x) / dtC;
-      const vy = (clientY - cursorAtual.y) / dtC;
-      cursorAtual.vx = lerp(cursorAtual.vx || 0, vx, 0.45);
-      cursorAtual.vy = lerp(cursorAtual.vy || 0, vy, 0.45);
-      cursorAtual.speed = Math.hypot(cursorAtual.vx, cursorAtual.vy);
+      const vxBruto = (clientX - cursorAtual.x) / dtC;
+      const vyBruto = (clientY - cursorAtual.y) / dtC;
+      if (Number.isFinite(vxBruto) && Number.isFinite(vyBruto)) {
+        const vxAnt = Number.isFinite(cursorAtual.vx) ? cursorAtual.vx : 0;
+        const vyAnt = Number.isFinite(cursorAtual.vy) ? cursorAtual.vy : 0;
+        cursorAtual.vx = lerp(vxAnt, Math.max(-6000, Math.min(6000, vxBruto)), 0.45);
+        cursorAtual.vy = lerp(vyAnt, Math.max(-6000, Math.min(6000, vyBruto)), 0.45);
+        cursorAtual.speed = Math.hypot(cursorAtual.vx, cursorAtual.vy);
+      }
+    } else {
+      cursorAtual.vx = 0;
+      cursorAtual.vy = 0;
+      cursorAtual.speed = 0;
     }
     cursorAtual.x = clientX;
     cursorAtual.y = clientY;
@@ -7074,17 +7139,20 @@ const AranhasAtelie = (() => {
     garantirCamada();
 
     window.addEventListener("pointermove", (e) => {
-      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse")) {
+      if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
+      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse" || e.pointerType === "pen")) {
         aranhaSegurada.alvoX = Math.max(20, Math.min(vpW - 20, e.clientX + aranhaSegurada.offsetX));
         aranhaSegurada.alvoY = Math.max(20, Math.min(vpH - 20, e.clientY + aranhaSegurada.offsetY));
         return;
       }
-      if (e.pointerType !== "touch") processarPonteiro(e.clientX, e.clientY);
+      if (e.pointerType !== "touch") registrarPonteiroLeve(e.clientX, e.clientY);
     }, { passive: true });
 
     window.addEventListener("touchstart", (e) => {
       const t = e.touches?.[0];
-      if (t) processarPonteiro(t.clientX, t.clientY);
+      if (t && Number.isFinite(t.clientX) && Number.isFinite(t.clientY)) {
+        registrarPonteiroLeve(t.clientX, t.clientY);
+      }
     }, { passive: true });
 
     // 8. Respeito ao Foco do Usuário + Atenção ao Clique na bancada!
@@ -7180,7 +7248,7 @@ const AranhasAtelie = (() => {
     }, { passive: false, capture: true });
 
     window.addEventListener("pointerup", (e) => {
-      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse")) {
+      if (aranhaSegurada && (e.pointerId === aranhaSegurada.pointerId || e.pointerType === "mouse" || e.pointerType === "pen")) {
         soltarAranhaSegurada();
       }
     }, { passive: true });
@@ -7213,6 +7281,7 @@ const AranhasAtelie = (() => {
 
     const retomarCicloRender = () => {
       if (pausadoPorFerramentaCanvas || document.hidden) return;
+      if (camadaEl) camadaEl.style.visibility = "";
       ultimoFrameTs = 0;
       if (ativas.length > 0 || presasAtivas.length > 0) {
         iniciarLoop();
@@ -7227,7 +7296,9 @@ const AranhasAtelie = (() => {
       pausadoPorFerramentaCanvas = ehCanvas;
       if (ehCanvas) {
         pausarCicloRender();
+        if (camadaEl) camadaEl.style.visibility = "hidden";
       } else {
+        if (camadaEl) camadaEl.style.visibility = "";
         retomarCicloRender();
       }
     });

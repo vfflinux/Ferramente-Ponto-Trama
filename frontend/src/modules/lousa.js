@@ -24,11 +24,20 @@ const Lousa = (() => {
   let initialized = false;
   let canvas = null;
   let ctx = null;
+  let activeCanvas = null;
+  let activeCtx = null;
+  let cachedCanvasRect = null;
   let minimapCanvas = null;
   let minimapCtx = null;
   let dpr = 1;
   let needsRender = true;
   let rafId = null;
+  let strokeRafId = null;
+  let strokeInputQueue = [];
+  let activeStroke = null;
+  let expressHoldState = null; // { combo, acao, prevTool }
+  let penQuickPaletteIndex = 0;
+  const PEN_QUICK_PALETTE = ["#f7f4eb", "#ff7eb6", "#7aa2f7", "#3dd68c", "#f6c945", "#ff6b6b", "#c084fc", "#16264d"];
 
   // Ferramenta e seleção
   let activeTool = "select";
@@ -38,6 +47,8 @@ const Lousa = (() => {
 
   // Opções ativas de ferramentas
   const toolOpts = {
+    penType: "fineliner", // fineliner | pencil | highlighter | calligraphy | watercolor | chalk
+    penTexture: "smooth", // smooth | graphite | rough_paper | charcoal
     penColor: "#f7f4eb",
     penWidth: 4,
     penOpacity: 1,
@@ -67,6 +78,11 @@ const Lousa = (() => {
   // Interação de ponteiro / gestos
   const activePointers = new Map();
   let stylusActiveUntil = 0;
+  let lastPenEventAt = 0;
+  let lastPenPressure = 0.5;
+  let lastPenTiltX = 0;
+  let lastPenTiltY = 0;
+  let pointerInsideCanvas = false;
   let hoverPenScreen = null;
   let hoverEraserScreen = null;
   let tabletDetected = false;
@@ -76,6 +92,137 @@ const Lousa = (() => {
   let shiftPressed = false;
   let clipboardNodes = [];
 
+  function obterConfigMesa() {
+    if (typeof window !== "undefined" && window.MesaDigitalizadoraPT?.obterConfig) {
+      return window.MesaDigitalizadoraPT.obterConfig();
+    }
+    return {
+      estabilizador: 35,
+      curvaPressao: "linear",
+      pressaoAtiva: true,
+      pressaoPorVelocidade: true,
+      dinamicaOpacidade: false,
+      palmRejection: true,
+      estiloCursor: "circulo",
+      botoesCaneta: { barrel1: "pan_hold", barrel2: "eraser_hold", eraserTip: "eraser_hold" },
+      expressKeys: []
+    };
+  }
+
+  function obterCursorPadraoFerramenta() {
+    if (spacePressed || activeTool === "pan" || expressHoldState?.acao === "pan_hold") return "grab";
+    if (["pen", "shape", "matrix", "text", "sticky", "swatch", "crochet"].includes(activeTool)) {
+      return "crosshair";
+    }
+    return "default";
+  }
+
+  function sincronizarCursorCanvas(forcarCursor = null) {
+    if (!canvas) return;
+    const cfgMesa = obterConfigMesa();
+    const emBorrachaAtiva =
+      pointerInsideCanvas &&
+      (activeTool === "eraser" || interaction?.mode === "erase" || expressHoldState?.acao === "eraser_hold");
+    const usaOverlayPrecisao =
+      pointerInsideCanvas &&
+      cfgMesa.estiloCursor !== "nativo" &&
+      (emBorrachaAtiva || activeTool === "pen" || activeTool === "matrix");
+
+    canvas.classList.toggle("modo-borracha", emBorrachaAtiva || usaOverlayPrecisao);
+    canvas.style.cursor = forcarCursor || (emBorrachaAtiva || usaOverlayPrecisao ? "none" : obterCursorPadraoFerramenta());
+
+    // Sincroniza cursor de software contextual (GPU translate3d) — baixa latência no Linux/Web/Desktop
+    if (typeof window !== "undefined" && window.InputCursorPT?.definirContextoCanvas) {
+      const m = obterMetricasCanvas(false);
+      const fatorCss = m && m.scaleX > 0 ? 1 / m.scaleX : 1;
+      let ctxCursor;
+      if (emBorrachaAtiva || activeTool === "eraser") {
+        ctxCursor = {
+          mode: "eraser",
+          sizePx: Math.max(8, toolOpts.eraserSize * fatorCss),
+          dashed: toolOpts.eraserMode === "object",
+          active: interaction?.mode === "erase"
+        };
+      } else if (forcarCursor === "grabbing" || interaction?.mode === "pan") {
+        ctxCursor = { mode: "grabbing" };
+      } else if (spacePressed || activeTool === "pan" || expressHoldState?.acao === "pan_hold") {
+        ctxCursor = { mode: "pan" };
+      } else if (activeTool === "pen" || activeTool === "matrix") {
+        const penTypeAtivo = toolOpts.penType || (toolOpts.penHighlighter ? "highlighter" : "fineliner");
+        const baseDiam = typeof window !== "undefined" && window.LousaPinceis?.calcularDiametroVisualCursor
+          ? window.LousaPinceis.calcularDiametroVisualCursor(penTypeAtivo, toolOpts.penWidth)
+          : (toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth);
+        ctxCursor = {
+          mode: cfgMesa.estiloCursor === "mira" ? "crosshair" : "brush",
+          sizePx: Math.max(6, baseDiam * state.camera.zoom * fatorCss),
+          color: toolOpts.penColor
+        };
+      } else if (["shape", "text", "sticky", "swatch", "crochet"].includes(activeTool)) {
+        ctxCursor = { mode: "crosshair" };
+      } else {
+        ctxCursor = { mode: "arrow" };
+      }
+      window.InputCursorPT.definirContextoCanvas("lousa-canvas", ctxCursor);
+    }
+  }
+
+  function resolverTipoPonteiro(e) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.resolverTipoPonteiro) {
+      return window.InputCursorPT.resolverTipoPonteiro(e);
+    }
+    return e?.pointerType || "mouse";
+  }
+
+  function normalizarPressaoCaneta(e, anterior = null) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.normalizarPressao) {
+      return window.InputCursorPT.normalizarPressao(e, anterior);
+    }
+    if (!e || e.pointerType !== "pen") return 0.5;
+    const raw = (typeof e.pressure === "number" && Number.isFinite(e.pressure) && e.pressure > 0)
+      ? clamp(e.pressure, 0.05, 1)
+      : 0.5;
+    if (typeof anterior === "number" && Number.isFinite(anterior)) {
+      return clamp(anterior * 0.65 + raw * 0.35, 0.05, 1);
+    }
+    return raw;
+  }
+
+  function ehEventoMouseSinteticoDuplicado(e) {
+    if (typeof window !== "undefined" && window.InputCursorPT?.ehMouseSinteticoDuplicado) {
+      return window.InputCursorPT.ehMouseSinteticoDuplicado(e);
+    }
+    if (!e || e.pointerType !== "mouse") return false;
+    return Date.now() - lastPenEventAt < 80 || Boolean(e.sourceCapabilities?.firesTouchEvents);
+  }
+
+  function resetarEstadoPonteiro(e = null) {
+    if (e && e.pointerId !== undefined) {
+      activePointers.delete(e.pointerId);
+      try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
+    } else {
+      activePointers.clear();
+    }
+    if (strokeRafId) {
+      cancelAnimationFrame(strokeRafId);
+      strokeRafId = null;
+    }
+    strokeInputQueue = [];
+    if (activeStroke) {
+      limparCanvasAtivo();
+      activeStroke = null;
+    }
+    smartGuides = [];
+    interaction = null;
+    if (!pointerInsideCanvas) {
+      hoverPenScreen = null;
+      hoverEraserScreen = null;
+    } else if (activeTool !== "eraser") {
+      hoverEraserScreen = null;
+    }
+    sincronizarCursorCanvas();
+    solicitarRender();
+  }
+
   // --------------------------------------------------------------------------
   // ESTADO PADRÃO E UTILITÁRIOS
   // --------------------------------------------------------------------------
@@ -83,6 +230,7 @@ const Lousa = (() => {
     return {
       version: 1,
       camera: { x: 0, y: 0, zoom: 1 },
+      backgroundTexture: "liso", // liso | algodao | kraft | linho
       grid: {
         mode: "dots", // dots | square | gauge | none
         size: 32,
@@ -109,13 +257,31 @@ const Lousa = (() => {
     return JSON.parse(JSON.stringify(obj));
   }
 
-  function mostrarToast(msg) {
+  function mostrarToast(msg, opts = {}) {
     const el = document.getElementById("lousa-toast");
     if (!el) return;
-    el.textContent = msg;
+    el.innerHTML = "";
+    el.classList.remove("com-acao");
+    const span = document.createElement("span");
+    span.textContent = msg;
+    el.appendChild(span);
+    if (opts && opts.acaoLabel && typeof opts.onAcao === "function") {
+      el.classList.add("com-acao");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lousa-toast-btn";
+      btn.textContent = opts.acaoLabel;
+      btn.addEventListener("click", () => {
+        clearTimeout(toastTimer);
+        el.classList.remove("visivel", "com-acao");
+        opts.onAcao();
+      });
+      el.appendChild(btn);
+    }
     el.classList.add("visivel");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("visivel"), 2400);
+    const duracao = Number(opts?.duracao) > 0 ? Number(opts.duracao) : 2400;
+    toastTimer = setTimeout(() => el.classList.remove("visivel", "com-acao"), duracao);
   }
 
   function obterProjetoAtivoSafe() {
@@ -231,12 +397,54 @@ const Lousa = (() => {
   }
   // --------------------------------------------------------------------------
   // COORDENADAS, GRADE & SNAP (RF01, RF02, RF03, RN02)
+  // Pipeline único 1:1: clientX/Y -> getBoundingClientRect + DPR/Escala CSS -> Câmera
   // --------------------------------------------------------------------------
-  function screenToWorld(sx, sy) {
+  function invalidarCanvasRectCache() {
+    cachedCanvasRect = null;
+  }
+
+  function atualizarCanvasRectCache() {
+    if (!canvas) return null;
+    cachedCanvasRect = canvas.getBoundingClientRect();
+    return cachedCanvasRect;
+  }
+
+  function obterMetricasCanvas(forcarRect = false, rectForcado = null) {
+    if (!canvas) return null;
+    const rect = rectForcado || (forcarRect ? atualizarCanvasRectCache() : (cachedCanvasRect || atualizarCanvasRectCache()));
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+    const dprAtual = Math.max(0.5, dpr || 1);
+    const viewW = canvas.width > 0 ? canvas.width / dprAtual : (canvas.clientWidth || rect.width);
+    const viewH = canvas.height > 0 ? canvas.height / dprAtual : (canvas.clientHeight || rect.height);
+    const scaleX = viewW / rect.width;
+    const scaleY = viewH / rect.height;
+    return { rect, viewW, viewH, scaleX, scaleY, dpr: dprAtual };
+  }
+
+  function clientToCanvas(clientX, clientY, rectForcado = null) {
+    const m = obterMetricasCanvas(false, rectForcado);
+    if (!m) return { x: 0, y: 0 };
+    return {
+      x: (clientX - m.rect.left) * m.scaleX,
+      y: (clientY - m.rect.top) * m.scaleY
+    };
+  }
+
+  function canvasToWorld(sx, sy) {
     return {
       x: (sx - state.camera.x) / state.camera.zoom,
       y: (sy - state.camera.y) / state.camera.zoom
     };
+  }
+
+  /**
+   * Função única e centralizada: converte coordenadas de viewport (clientX, clientY)
+   * para coordenadas do mundo da Lousa, considerando bounding rect, DPR, escala CSS
+   * (ex.: zoom de acessibilidade em `main`) e transformações de câmera (Pan & Zoom).
+   */
+  function screenToWorld(clientX, clientY, rectForcado = null) {
+    const local = clientToCanvas(clientX, clientY, rectForcado);
+    return canvasToWorld(local.x, local.y);
   }
 
   function worldToScreen(wx, wy) {
@@ -278,11 +486,12 @@ const Lousa = (() => {
       cx = canvas ? canvas.clientWidth / 2 : 400;
       cy = canvas ? canvas.clientHeight / 2 : 300;
     }
-    const worldAntes = screenToWorld(cx, cy);
+    const worldAntes = canvasToWorld(cx, cy);
     state.camera.zoom = z;
     state.camera.x = cx - worldAntes.x * z;
     state.camera.y = cy - worldAntes.y * z;
     atualizarZoomHUD();
+    sincronizarCursorCanvas();
     agendarSalvamento();
     solicitarRender();
   }
@@ -768,7 +977,7 @@ const Lousa = (() => {
     const escala = 1.6;
     const w = def.w * escala;
     const h = def.h * escala;
-    const center = wx !== undefined ? { x: wx, y: wy } : screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const center = wx !== undefined ? { x: wx, y: wy } : canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
     return adicionarNode({
       type: "crochet",
       symbolId: def.id,
@@ -784,7 +993,7 @@ const Lousa = (() => {
   // RF12 - Disposição Circular (Mandalas / Gráficos Redondos)
   function gerarDisposicaoCircular({ symbolId, count, radius, startDeg, endDeg, autoRotate }) {
     const def = TODOS_SIMBOLOS_LOUSA.find((s) => s.id === symbolId) || SIMBOLOS_CROCHE[4];
-    const center = screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const center = canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
     const escala = 1.4;
     const w = def.w * escala;
     const h = def.h * escala;
@@ -834,7 +1043,7 @@ const Lousa = (() => {
     const cellH = customH ? Math.max(6, customH / r) : 16;
     const w = c * cellW;
     const h = r * cellH;
-    const center = wx !== undefined ? { x: wx, y: wy } : screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const center = wx !== undefined ? { x: wx, y: wy } : canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
     return adicionarNode({
       type: "matrix",
       x: snapValor(center.x - w / 2, state.grid.size),
@@ -906,7 +1115,7 @@ const Lousa = (() => {
 
   // RF17 - Sticky Notes & Caixas de Texto
   function inserirNotaOuTexto(isSticky, wx, wy) {
-    const center = wx !== undefined ? { x: wx, y: wy } : screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const center = wx !== undefined ? { x: wx, y: wy } : canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
     const w = isSticky ? 190 : 240;
     const h = isSticky ? 160 : 90;
     const node = adicionarNode({
@@ -991,7 +1200,7 @@ const Lousa = (() => {
         const displayScale = Math.min(1, 360 / Math.max(iw, ih));
         const dw = Math.round(iw * displayScale);
         const dh = Math.round(ih * displayScale);
-        const center = wx !== undefined ? { x: wx, y: wy } : screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+        const center = wx !== undefined ? { x: wx, y: wy } : canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
         adicionarNode({
           type: "image",
           x: center.x - dw / 2,
@@ -1009,21 +1218,26 @@ const Lousa = (() => {
     reader.readAsDataURL(file);
   }
 
-  // RF19 - Amostra de Cor / Fio
-  function inserirAmostraCor({ hex, nome, marca, lote, formato = "circle" }) {
-    const center = screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+  // RF19 - Amostra de Cor / Fio (suporta card completo do inventário)
+  function inserirAmostraCor({ hex, nome, marca, lote, tex, agulha, formato = "circle" }) {
+    const center = canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+    const ehCard = formato === "card" || Boolean(tex || agulha);
+    const w = ehCard ? 196 : 90;
+    const h = ehCard ? 104 : 110;
     return adicionarNode({
       type: "swatch",
-      x: center.x - 45,
-      y: center.y - 45,
-      width: 90,
-      height: 110,
-      styles: { color: hex || "#ff7eb6", shape: formato },
+      x: center.x - w / 2,
+      y: center.y - h / 2,
+      width: w,
+      height: h,
+      styles: { color: hex || "#ff7eb6", shape: ehCard ? "card" : formato },
       meta: {
         hex: hex || "#ff7eb6",
         nome: nome || "Fio Personalizado",
         marca: marca || "",
-        lote: lote || ""
+        lote: lote || "",
+        tex: tex || "",
+        agulha: agulha || ""
       }
     });
   }
@@ -1037,6 +1251,7 @@ const Lousa = (() => {
     getView: () => ({
       canvas,
       ctx,
+      activeCanvas,
       dpr,
       minimapCanvas,
       minimapCtx,
@@ -1049,8 +1264,10 @@ const Lousa = (() => {
       toolOpts
     }),
     obterDimensoesCelulaGrade,
+    canvasToWorld,
     screenToWorld,
     worldToScreen,
+    invalidarRectCache: invalidarCanvasRectCache,
     obterBoundsNode,
     calcularBoundsLista,
     calcularBoundsTodos,
@@ -1077,20 +1294,317 @@ const Lousa = (() => {
     }
   }
 
+  function atualizarChipVoltarConteudo() {
+    const btn = document.getElementById("lousa-btn-voltar-conteudo");
+    if (!btn || !canvas) return;
+    if (!Array.isArray(state.nodes) || state.nodes.length === 0 || canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+      btn.hidden = true;
+      return;
+    }
+    const b = calcularBoundsTodos();
+    const tl = canvasToWorld(0, 0);
+    const br = canvasToWorld(canvas.clientWidth, canvas.clientHeight);
+    const foraViewport = b.maxX < tl.x || b.minX > br.x || b.maxY < tl.y || b.minY > br.y;
+    btn.hidden = !foraViewport;
+  }
+
   function renderLoop() {
     rafId = null;
     if (needsRender) {
       needsRender = false;
       renderizarCanvas();
       renderizarMinimap();
+      atualizarChipVoltarConteudo();
     }
   }
   // --------------------------------------------------------------------------
   // POINTER EVENTS (MOUSE, TOUCH 2 DEDOS, STYLUS PALM REJECTION) (RNF05)
   // --------------------------------------------------------------------------
-  function getCanvasPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  function getCanvasPos(e, rectForcado = null) {
+    return clientToCanvas(e.clientX, e.clientY, rectForcado);
+  }
+
+  function sincronizarTamanhoCanvasAtivo() {
+    if (!canvas || !activeCanvas) return;
+    if (activeCanvas.width !== canvas.width || activeCanvas.height !== canvas.height) {
+      activeCanvas.width = canvas.width;
+      activeCanvas.height = canvas.height;
+    }
+  }
+
+  function limparCanvasAtivo() {
+    if (!activeCanvas || !activeCtx) return;
+    activeCtx.save();
+    activeCtx.setTransform(1, 0, 0, 1, 0, 0);
+    activeCtx.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+    activeCtx.restore();
+  }
+
+  function prepararTransformacaoCanvasAtivo() {
+    if (!activeCanvas || !activeCtx) return false;
+    activeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    activeCtx.translate(state.camera.x, state.camera.y);
+    activeCtx.scale(state.camera.zoom, state.camera.zoom);
+    return true;
+  }
+
+  function desenharIncrementoTracoAtivo(st, idxInicio) {
+    if (!activeCtx || !st || st.points.length === 0) return;
+    const pts = st.points;
+    const opts = st.styles;
+    const mesa = typeof window !== "undefined" ? window.MesaDigitalizadoraPT : null;
+    const pinceis = typeof window !== "undefined" ? window.LousaPinceis : null;
+    const temaClaro = typeof document !== "undefined" && document.documentElement?.dataset?.temaBase === "claro";
+
+    if (pinceis?.desenharIncrementoAtivo) {
+      activeCtx.save();
+      prepararTransformacaoCanvasAtivo();
+      const incrementalOk = pinceis.desenharIncrementoAtivo(activeCtx, pts, opts, idxInicio, { temaClaro });
+      activeCtx.restore();
+      if (!incrementalOk) {
+        limparCanvasAtivo();
+        activeCtx.save();
+        prepararTransformacaoCanvasAtivo();
+        pinceis.desenharTraco(activeCtx, pts, opts, { temaClaro });
+        activeCtx.restore();
+      }
+      return;
+    }
+
+    activeCtx.save();
+    prepararTransformacaoCanvasAtivo();
+    activeCtx.strokeStyle = opts.color;
+    activeCtx.fillStyle = opts.color;
+    activeCtx.globalAlpha = opts.opacity;
+    activeCtx.lineCap = "round";
+    activeCtx.lineJoin = "round";
+
+    if (pts.length === 1 && idxInicio === 0) {
+      const w = mesa
+        ? mesa.calcularLarguraTraco(opts.strokeWidth, pts[0].p, opts.pressureSensitive)
+        : opts.strokeWidth;
+      if (opts.dinamicaOpacidade && mesa) {
+        activeCtx.globalAlpha = mesa.calcularOpacidadeTraco(opts.opacity, pts[0].p, true);
+      }
+      activeCtx.beginPath();
+      activeCtx.arc(pts[0].x, pts[0].y, w * 0.5, 0, Math.PI * 2);
+      activeCtx.fill();
+      activeCtx.restore();
+      return;
+    }
+
+    if (opts.opacity < 0.99 || opts.dinamicaOpacidade) {
+      activeCtx.restore();
+      limparCanvasAtivo();
+      activeCtx.save();
+      prepararTransformacaoCanvasAtivo();
+      if (mesa?.desenharTracoCompleto) {
+        mesa.desenharTracoCompleto(activeCtx, pts, opts);
+      }
+      activeCtx.restore();
+      return;
+    }
+
+    const de = Math.max(1, idxInicio);
+    for (let i = de; i < pts.length; i++) {
+      if (i === 1) {
+        const pAvg = ((pts[0].p ?? 0.5) + (pts[1].p ?? 0.5)) * 0.5;
+        activeCtx.lineWidth = mesa
+          ? mesa.calcularLarguraTraco(opts.strokeWidth, pAvg, opts.pressureSensitive)
+          : opts.strokeWidth;
+        activeCtx.beginPath();
+        activeCtx.moveTo(pts[0].x, pts[0].y);
+        activeCtx.lineTo((pts[0].x + pts[1].x) * 0.5, (pts[0].y + pts[1].y) * 0.5);
+        activeCtx.stroke();
+      } else if (i >= 2 && mesa?.desenharSegmentoBezier) {
+        mesa.desenharSegmentoBezier(
+          activeCtx,
+          pts[i - 2],
+          pts[i - 1],
+          pts[i],
+          opts.strokeWidth,
+          opts.pressureSensitive,
+          opts.opacity,
+          false
+        );
+      }
+    }
+    activeCtx.restore();
+  }
+
+  function processarFilaTracoAtivo() {
+    strokeRafId = null;
+    if (!activeStroke || strokeInputQueue.length === 0) return;
+
+    const st = activeStroke;
+    const mesa = typeof window !== "undefined" ? window.MesaDigitalizadoraPT : null;
+    const cfg = obterConfigMesa();
+    const minDist = st.isPen
+      ? 0.9 / Math.max(0.25, state.camera.zoom)
+      : 1.4 / Math.max(0.25, state.camera.zoom);
+
+    const fila = strokeInputQueue;
+    strokeInputQueue = [];
+    const idxAntes = st.points.length;
+
+    for (let i = 0; i < fila.length; i++) {
+      const sample = fila[i];
+      const last = st.points[st.points.length - 1];
+      const dt = Math.max(1, sample.t - st.lastSampleTime);
+      const distScreen = Math.hypot(sample.sx - st.lastSampleSx, sample.sy - st.lastSampleSy);
+      const vel = distScreen / dt;
+
+      let pressao = sample.p;
+      if (st.styles.pressureSensitive) {
+        if (!sample.hasRealPressure && cfg.pressaoPorVelocidade && mesa) {
+          pressao = mesa.calcularPressaoPorVelocidade(vel, lastPenPressure);
+        } else if (mesa) {
+          pressao = mesa.aplicarCurvaPressao(pressao, cfg.curvaPressao);
+        }
+      }
+      lastPenPressure = pressao;
+      st.lastSampleTime = sample.t;
+      st.lastSampleSx = sample.sx;
+      st.lastSampleSy = sample.sy;
+
+      const smooth = st.suavizador
+        ? st.suavizador.adicionar(sample.wx, sample.wy, pressao, sample.t)
+        : { x: sample.wx, y: sample.wy, p: pressao };
+
+      if (!last || Math.hypot(smooth.x - last.x, smooth.y - last.y) >= minDist) {
+        st.points.push({ x: smooth.x, y: smooth.y, p: smooth.p });
+        st.minX = Math.min(st.minX, smooth.x);
+        st.minY = Math.min(st.minY, smooth.y);
+        st.maxX = Math.max(st.maxX, smooth.x);
+        st.maxY = Math.max(st.maxY, smooth.y);
+      }
+    }
+
+    if (st.points.length > idxAntes) {
+      desenharIncrementoTracoAtivo(st, idxAntes);
+    }
+  }
+
+  function agendarProcessamentoTracoAtivo() {
+    if (!strokeRafId) {
+      strokeRafId = requestAnimationFrame(processarFilaTracoAtivo);
+    }
+  }
+
+  function consolidarTracoAtivo(posFinalScreen = null) {
+    if (!activeStroke) return;
+    if (strokeRafId) {
+      cancelAnimationFrame(strokeRafId);
+      strokeRafId = null;
+    }
+    if (strokeInputQueue.length > 0) {
+      processarFilaTracoAtivo();
+    }
+    const st = activeStroke;
+    if (posFinalScreen && st.suavizador) {
+      const wEnd = canvasToWorld(posFinalScreen.x, posFinalScreen.y);
+      const cauda = st.suavizador.finalizar(wEnd.x, wEnd.y, lastPenPressure);
+      if (cauda) {
+        st.points.push({ x: cauda.x, y: cauda.y, p: cauda.p });
+        st.minX = Math.min(st.minX, cauda.x);
+        st.minY = Math.min(st.minY, cauda.y);
+        st.maxX = Math.max(st.maxX, cauda.x);
+        st.maxY = Math.max(st.maxY, cauda.y);
+      }
+    }
+
+    const minX = isFinite(st.minX) ? st.minX : st.startWorld.x;
+    const minY = isFinite(st.minY) ? st.minY : st.startWorld.y;
+    const maxX = isFinite(st.maxX) ? st.maxX : minX;
+    const maxY = isFinite(st.maxY) ? st.maxY : minY;
+
+    const node = {
+      id: gerarId("pen"),
+      type: "pen",
+      x: minX,
+      y: minY,
+      width: Math.max(8, maxX - minX),
+      height: Math.max(8, maxY - minY),
+      points: st.points.map((p) => ({
+        x: p.x - minX,
+        y: p.y - minY,
+        p: p.p
+      })),
+      rotation: 0,
+      zIndex: state.nodes.length + 1,
+      styles: { ...st.styles }
+    };
+
+    state.nodes.push(node);
+    activeStroke = null;
+    strokeInputQueue = [];
+    limparCanvasAtivo();
+    agendarSalvamento();
+    solicitarRender();
+  }
+
+  function executarAcaoMesa(acao, contexto = {}) {
+    switch (acao) {
+      case "undo":
+        desfazer();
+        return true;
+      case "redo":
+        refazer();
+        return true;
+      case "toggle_pen_eraser":
+        definirFerramenta(activeTool === "eraser" ? "pen" : "eraser");
+        mostrarToast(activeTool === "eraser" ? "Borracha ativa" : "Caneta ativa");
+        return true;
+      case "zoom_in":
+        aplicarZoom(state.camera.zoom * 1.22);
+        return true;
+      case "zoom_out":
+        aplicarZoom(state.camera.zoom / 1.22);
+        return true;
+      case "clear_canvas":
+        abrirModalLimparLousa();
+        return true;
+      case "brush_inc":
+        if (activeTool === "eraser") {
+          toolOpts.eraserSize = clamp(toolOpts.eraserSize + 4, 4, 120);
+          mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
+        } else {
+          toolOpts.penWidth = clamp(toolOpts.penWidth + 1, 1, 40);
+          mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
+        }
+        atualizarInspetor();
+        sincronizarCursorCanvas();
+        return true;
+      case "brush_dec":
+        if (activeTool === "eraser") {
+          toolOpts.eraserSize = clamp(toolOpts.eraserSize - 4, 4, 120);
+          mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
+        } else {
+          toolOpts.penWidth = clamp(toolOpts.penWidth - 1, 1, 40);
+          mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
+        }
+        atualizarInspetor();
+        sincronizarCursorCanvas();
+        return true;
+      case "cycle_color": {
+        penQuickPaletteIndex = (penQuickPaletteIndex + 1) % PEN_QUICK_PALETTE.length;
+        const novaCor = PEN_QUICK_PALETTE[penQuickPaletteIndex];
+        toolOpts.penColor = novaCor;
+        toolOpts.matrixColor = novaCor;
+        atualizarInspetor();
+        sincronizarCursorCanvas();
+        mostrarToast(`Cor do pincel: ${novaCor}`);
+        return true;
+      }
+      case "eyedropper":
+        if (contexto.world) {
+          capturarCorNaPosicaoLousa(contexto.world.x, contexto.world.y);
+          sincronizarCursorCanvas();
+        }
+        return true;
+      default:
+        return false;
+    }
   }
 
   function calcularGuiasMagneticasBounds(bounds, newX, newY) {
@@ -1231,17 +1745,26 @@ const Lousa = (() => {
 
   function onPointerDown(e) {
     if (!canvas) return;
-    // RNF05: Rejeição de palma — ignora touch enquanto stylus está ativo ou contato largo
-    if (e.pointerType === "pen") {
-      stylusActiveUntil = Date.now() + 1000;
+    if (ehEventoMouseSinteticoDuplicado(e)) return;
+    const cfgMesa = obterConfigMesa();
+    const tipoPonteiro = resolverTipoPonteiro(e);
+    // RNF05: Rejeição de palma — ignora touch ou mouse acidental enquanto stylus está ativo
+    if (tipoPonteiro === "pen") {
+      lastPenEventAt = Date.now();
+      stylusActiveUntil = lastPenEventAt + 1000;
       tabletDetected = true;
     }
-    if (e.pointerType === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
+    if (cfgMesa.palmRejection && tipoPonteiro === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
       return;
     }
+    if (tipoPonteiro === "pen" || e.button === 2 || e.button === 1 || e.buttons === 2 || e.buttons === 4 || (e.buttons & 32)) {
+      e.preventDefault();
+    }
 
+    pointerInsideCanvas = true;
     fecharEditorTexto(true);
-    const pos = getCanvasPos(e);
+    const rectAtual = atualizarCanvasRectCache();
+    const pos = getCanvasPos(e, rectAtual);
     activePointers.set(e.pointerId, pos);
     try { canvas.setPointerCapture(e.pointerId); } catch {}
 
@@ -1260,34 +1783,61 @@ const Lousa = (() => {
     }
 
     const ehPontaBorracha = e.button === 5 || (e.buttons & 32) !== 0;
-    const ehBotaoDireito = e.button === 2 || (e.pointerType === "pen" && e.buttons === 2);
+    const ehBotaoLateral1 = e.button === 2 || (tipoPonteiro === "pen" && (e.buttons & 2) !== 0);
+    const ehBotaoLateral2 = e.button === 1 || (e.buttons & 4) !== 0;
+    const world = screenToWorld(e.clientX, e.clientY, rectAtual);
 
-    // Botão 4 (e.buttons === 4 / middle / botão 3) => Pan/Drag de viewport
-    if (e.buttons === 4 || e.button === 1 || (ehBotaoDireito && toolOpts.penRightAction === "pan") || spacePressed || activeTool === "pan") {
-      interaction = { mode: "pan", lastScreen: pos };
+    // Resolve ação configurada para botões da caneta / mesa
+    let acaoBotao = null;
+    if (ehPontaBorracha) {
+      acaoBotao = cfgMesa.botoesCaneta?.eraserTip || "eraser_hold";
+    } else if (ehBotaoLateral1) {
+      acaoBotao = cfgMesa.botoesCaneta?.barrel1 || toolOpts.penRightAction || "pan_hold";
+    } else if (ehBotaoLateral2) {
+      acaoBotao = cfgMesa.botoesCaneta?.barrel2 || "pan_hold";
+    }
+
+    if (acaoBotao && acaoBotao !== "none") {
+      if (acaoBotao === "pan_hold" || acaoBotao === "pan") {
+        interaction = { mode: "pan", lastScreen: pos, transient: true };
+        sincronizarCursorCanvas("grabbing");
+        return;
+      }
+      if (acaoBotao === "eraser_hold" || acaoBotao === "eraser") {
+        const snapshot = JSON.stringify({ nodes: state.nodes, grid: state.grid, guides: state.guides });
+        interaction = { mode: "erase", recordedUndo: false, snapshot, lastWorld: world };
+        hoverEraserScreen = { x: pos.x, y: pos.y };
+        sincronizarCursorCanvas();
+        if (apagarComBorracha(world.x, world.y, obterRaioBorrachaMundo())) {
+          registrarHistoricoBorracha();
+        }
+        solicitarRender();
+        return;
+      }
+      if (executarAcaoMesa(acaoBotao, { world })) {
+        return;
+      }
+    }
+
+    // Pan via Barra de Espaço, Express Key (pan_hold) ou Ferramenta Mão
+    if (spacePressed || expressHoldState?.acao === "pan_hold" || activeTool === "pan") {
+      interaction = { mode: "pan", lastScreen: pos, transient: activeTool !== "pan" && !spacePressed };
+      sincronizarCursorCanvas("grabbing");
       return;
     }
 
-    // Ponta borracha da caneta (button 5 / buttons 32) ou botão lateral (e.buttons === 2) para switch transitório de borracha
-    if (ehPontaBorracha || (ehBotaoDireito && (toolOpts.penRightAction === "eraser" || e.pointerType === "pen")) || (activeTool === "eraser" && e.button === 0 && !spacePressed)) {
-      const worldErase = screenToWorld(pos.x, pos.y);
+    // Borracha ativa (ferramenta ou Express Key eraser_hold)
+    if ((activeTool === "eraser" || expressHoldState?.acao === "eraser_hold") && e.button === 0 && !spacePressed) {
       const snapshot = JSON.stringify({ nodes: state.nodes, grid: state.grid, guides: state.guides });
-      interaction = { mode: "erase", recordedUndo: false, snapshot, lastWorld: worldErase };
+      interaction = { mode: "erase", recordedUndo: false, snapshot, lastWorld: world };
       hoverEraserScreen = { x: pos.x, y: pos.y };
-      if (apagarComBorracha(worldErase.x, worldErase.y, obterRaioBorrachaMundo())) {
+      sincronizarCursorCanvas();
+      if (apagarComBorracha(world.x, world.y, obterRaioBorrachaMundo())) {
         registrarHistoricoBorracha();
       }
       solicitarRender();
       return;
     }
-
-    if (ehBotaoDireito && toolOpts.penRightAction === "eyedropper") {
-      const worldPick = screenToWorld(pos.x, pos.y);
-      capturarCorNaPosicaoLousa(worldPick.x, worldPick.y);
-      return;
-    }
-
-    const world = screenToWorld(pos.x, pos.y);
 
     // Verificar arraste de Réguas H/V (RF13)
     if (state.guides.h.enabled && !state.guides.h.locked) {
@@ -1305,32 +1855,62 @@ const Lousa = (() => {
       }
     }
 
-    // Ferramenta Pincel / Marca-texto (RF06)
+    // Ferramenta Pincel / Canetas & Texturas (RF06) — Camada dedicada de baixa latência (active stroke)
     if (activeTool === "pen") {
+      sincronizarTamanhoCanvasAtivo();
       registrarHistorico();
-      const pressaoIni = e.pointerType === "pen" ? clamp(e.pressure || 0.5, 0.05, 1) : 0.5;
-      const usarPressao = Boolean(toolOpts.penPressure && e.pointerType === "pen" && !toolOpts.penHighlighter);
-      const node = {
-        id: gerarId("pen"),
-        type: "pen",
-        x: world.x,
-        y: world.y,
-        width: 10,
-        height: 10,
-        points: [{ x: 0, y: 0, p: pressaoIni, tiltX: e.tiltX || 0, tiltY: e.tiltY || 0 }],
-        rawPoints: [{ x: world.x, y: world.y, p: pressaoIni, tiltX: e.tiltX || 0, tiltY: e.tiltY || 0 }],
-        rotation: 0,
-        zIndex: state.nodes.length + 1,
+      const mesa = typeof window !== "undefined" ? window.MesaDigitalizadoraPT : null;
+      const pinceis = typeof window !== "undefined" ? window.LousaPinceis : null;
+      const penTypeAtivo = toolOpts.penType || (toolOpts.penHighlighter ? "highlighter" : "fineliner");
+      const preset = pinceis?.obterPreset ? pinceis.obterPreset(penTypeAtivo) : null;
+      const ehMarcaTexto = penTypeAtivo === "highlighter" || toolOpts.penHighlighter;
+      const pressaoReal = mesa ? mesa.temPressaoReal(e) : (tipoPonteiro === "pen" && e.pressure > 0);
+      const pressaoBruta = pressaoReal ? e.pressure : 0.55;
+      const pressaoIni = mesa ? mesa.aplicarCurvaPressao(pressaoBruta, cfgMesa.curvaPressao) : normalizarPressaoCaneta(e);
+      lastPenPressure = pressaoIni;
+      lastPenTiltX = e.tiltX || 0;
+      lastPenTiltY = e.tiltY || 0;
+      const usarPressao = Boolean(
+        (cfgMesa.pressaoAtiva ?? toolOpts.penPressure) &&
+        !ehMarcaTexto &&
+        (preset ? preset.usePressure : true) &&
+        (tipoPonteiro === "pen" || cfgMesa.pressaoPorVelocidade)
+      );
+      const suavizador = mesa ? mesa.criarSuavizador(cfgMesa.estabilizador) : null;
+      const pIni = suavizador ? suavizador.adicionar(world.x, world.y, pressaoIni, e.timeStamp || performance.now()) : { x: world.x, y: world.y, p: pressaoIni };
+      const larguraEfetiva = pinceis?.calcularDiametroVisualCursor
+        ? pinceis.calcularDiametroVisualCursor(penTypeAtivo, toolOpts.penWidth)
+        : (ehMarcaTexto ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth);
+      const opacidadeEfetiva = ehMarcaTexto
+        ? clamp(toolOpts.penOpacity, 0.15, 0.55)
+        : toolOpts.penOpacity;
+
+      activeStroke = {
+        isPen: tipoPonteiro === "pen",
+        startWorld: { x: pIni.x, y: pIni.y },
+        minX: pIni.x,
+        minY: pIni.y,
+        maxX: pIni.x,
+        maxY: pIni.y,
+        lastSampleTime: e.timeStamp || performance.now(),
+        lastSampleSx: pos.x,
+        lastSampleSy: pos.y,
+        suavizador,
+        points: [{ x: pIni.x, y: pIni.y, p: pIni.p }],
         styles: {
+          penType: penTypeAtivo,
+          penTexture: toolOpts.penTexture || (preset ? preset.defaultTexture : "smooth"),
           color: toolOpts.penColor,
-          strokeWidth: toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth,
-          opacity: toolOpts.penHighlighter ? 0.38 : toolOpts.penOpacity,
-          pressureSensitive: usarPressao
+          strokeWidth: larguraEfetiva,
+          opacity: opacidadeEfetiva,
+          pressureSensitive: usarPressao,
+          dinamicaOpacidade: Boolean(cfgMesa.dinamicaOpacidade && usarPressao && !ehMarcaTexto)
         }
       };
-      state.nodes.push(node);
-      interaction = { mode: "drawPen", node };
-      solicitarRender();
+      strokeInputQueue = [];
+      limparCanvasAtivo();
+      desenharIncrementoTracoAtivo(activeStroke, 0);
+      interaction = { mode: "drawPen" };
       return;
     }
 
@@ -1507,26 +2087,80 @@ const Lousa = (() => {
 
   function onPointerMove(e) {
     if (!canvas) return;
-    const pos = getCanvasPos(e);
-    if (e.pointerType === "pen") {
-      stylusActiveUntil = Date.now() + 1000;
+    if (ehEventoMouseSinteticoDuplicado(e)) return;
+    const rect = cachedCanvasRect || atualizarCanvasRectCache();
+    if (!rect) return;
+    pointerInsideCanvas = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+    const pos = getCanvasPos(e, rect);
+    const tipoPonteiro = resolverTipoPonteiro(e);
+
+    // Caminho quente (zero layout thrashing, zero redraw do canvas principal) durante traço ativo
+    if (interaction?.mode === "drawPen" && activeStroke) {
+      if (tipoPonteiro === "touch" && obterConfigMesa().palmRejection) return;
+      if (tipoPonteiro === "pen") {
+        lastPenEventAt = Date.now();
+        stylusActiveUntil = lastPenEventAt + 1000;
+      }
+      const mesa = typeof window !== "undefined" ? window.MesaDigitalizadoraPT : null;
+      const listaEv =
+        typeof window !== "undefined" && window.InputCursorPT?.obterEventosCoalescidos
+          ? window.InputCursorPT.obterEventosCoalescidos(e)
+          : (typeof e.getCoalescedEvents === "function" && e.getCoalescedEvents()?.length
+              ? e.getCoalescedEvents()
+              : [e]);
+
+      for (let i = 0; i < listaEv.length; i++) {
+        const ev = listaEv[i];
+        const ptCanvas = clientToCanvas(ev.clientX, ev.clientY, rect);
+        const ptWorld = screenToWorld(ev.clientX, ev.clientY, rect);
+        const hasRealPressure = mesa ? mesa.temPressaoReal(ev) : (tipoPonteiro === "pen" && ev.pressure > 0);
+        strokeInputQueue.push({
+          sx: ptCanvas.x,
+          sy: ptCanvas.y,
+          wx: ptWorld.x,
+          wy: ptWorld.y,
+          p: hasRealPressure ? ev.pressure : 0.55,
+          hasRealPressure,
+          t: ev.timeStamp || performance.now()
+        });
+      }
+      agendarProcessamentoTracoAtivo();
+      return;
+    }
+
+    const overlayGpuAtivo =
+      typeof window !== "undefined" && window.InputCursorPT?.overlayAtivoNoCanvas?.("lousa-canvas");
+
+    if (tipoPonteiro === "pen") {
+      lastPenEventAt = Date.now();
+      stylusActiveUntil = lastPenEventAt + 1000;
       tabletDetected = true;
-      hoverPenScreen = { x: pos.x, y: pos.y, pressure: e.pressure || 0 };
-      if (!interaction && (activeTool === "pen" || activeTool === "matrix")) {
+      hoverPenScreen = pointerInsideCanvas ? { x: pos.x, y: pos.y, pressure: normalizarPressaoCaneta(e) } : null;
+      if (!interaction && pointerInsideCanvas && !overlayGpuAtivo) {
         solicitarRender();
       }
-    } else if (hoverPenScreen && e.pointerType === "mouse") {
+      if (interaction?.mode === "erase" && activeTool !== "eraser" && expressHoldState?.acao !== "eraser_hold" && (e.buttons & 2) === 0 && (e.buttons & 32) === 0 && (e.buttons & 4) === 0) {
+        onPointerUp(e);
+        return;
+      }
+      if (interaction?.mode === "pan" && interaction.transient && expressHoldState?.acao !== "pan_hold" && (e.buttons & 4) === 0 && (e.buttons & 2) === 0) {
+        onPointerUp(e);
+        return;
+      }
+    } else if (hoverPenScreen && tipoPonteiro === "mouse") {
       hoverPenScreen = null;
     }
     if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, pos);
-    if (activeTool === "eraser" || interaction?.mode === "erase") {
+    if (pointerInsideCanvas && (activeTool === "eraser" || interaction?.mode === "erase")) {
       hoverEraserScreen = { x: pos.x, y: pos.y };
-      solicitarRender();
-    } else if (hoverEraserScreen) {
+      sincronizarCursorCanvas();
+      if (!overlayGpuAtivo) solicitarRender();
+    } else if (hoverEraserScreen || (canvas.classList.contains("modo-borracha") && activeTool !== "pen" && activeTool !== "matrix")) {
       hoverEraserScreen = null;
+      sincronizarCursorCanvas();
     }
     if (!interaction) {
-      if (!spacePressed && activeTool === "select") {
+      if (!spacePressed && activeTool === "select" && pointerInsideCanvas) {
         atualizarCursorSelecaoHover(pos.x, pos.y);
       }
       return;
@@ -1551,7 +2185,7 @@ const Lousa = (() => {
       return;
     }
 
-    const world = screenToWorld(pos.x, pos.y);
+    const world = screenToWorld(e.clientX, e.clientY, rect);
 
     if (interaction.mode === "guideH") {
       state.guides.h.y = world.y;
@@ -1581,35 +2215,6 @@ const Lousa = (() => {
     }
 
     if (interaction.mode === "drawPen") {
-      const n = interaction.node;
-      const evs = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
-      const listaEv = evs && evs.length > 0 ? evs : [e];
-      const minDist = e.pointerType === "pen" ? 1.3 / Math.max(0.25, state.camera.zoom) : 2.5;
-      let adicionou = false;
-
-      for (const ev of listaEv) {
-        const pScreen = getCanvasPos(ev);
-        const wpt = screenToWorld(pScreen.x, pScreen.y);
-        const last = n.rawPoints[n.rawPoints.length - 1];
-        if (Math.hypot(wpt.x - last.x, wpt.y - last.y) >= minDist) {
-          const pr = ev.pointerType === "pen" ? clamp(ev.pressure || 0.5, 0.05, 1) : 0.5;
-          n.rawPoints.push({ x: wpt.x, y: wpt.y, p: pr });
-          adicionou = true;
-        }
-      }
-
-      if (adicionou) {
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const p of n.rawPoints) {
-          minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
-          maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
-        }
-        n.x = minX; n.y = minY;
-        n.width = Math.max(8, maxX - minX);
-        n.height = Math.max(8, maxY - minY);
-        n.points = n.rawPoints.map((p) => ({ x: p.x - minX, y: p.y - minY, p: p.p }));
-        solicitarRender();
-      }
       return;
     }
 
@@ -1855,8 +2460,8 @@ const Lousa = (() => {
 
     if (interaction.mode === "marquee") {
       interaction.currScreen = pos;
-      const p1 = screenToWorld(interaction.startScreen.x, interaction.startScreen.y);
-      const p2 = screenToWorld(interaction.currScreen.x, interaction.currScreen.y);
+      const p1 = canvasToWorld(interaction.startScreen.x, interaction.startScreen.y);
+      const p2 = canvasToWorld(interaction.currScreen.x, interaction.currScreen.y);
       const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x);
       const minY = Math.min(p1.y, p2.y), maxY = Math.max(p1.y, p2.y);
       selectedIds = new Set(interaction.baseSelection || []);
@@ -1908,7 +2513,7 @@ const Lousa = (() => {
       canvas.style.cursor = "pointer";
       return;
     }
-    const world = screenToWorld(sx, sy);
+    const world = canvasToWorld(sx, sy);
     const hit = encontrarNodeEm(world.x, world.y);
     if (hit || (sel.length > 1 && pontoNaCaixaGrupo(world.x, world.y, sel))) {
       canvas.style.cursor = "move";
@@ -1920,8 +2525,10 @@ const Lousa = (() => {
   function onPointerUp(e) {
     activePointers.delete(e.pointerId);
     try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
+    const pos = getCanvasPos(e);
     if (!interaction) {
-      if (!spacePressed && activeTool === "select") {
+      sincronizarCursorCanvas();
+      if (!spacePressed && activeTool === "select" && pointerInsideCanvas) {
         atualizarCursorSelecaoHover(pos.x, pos.y);
       }
       return;
@@ -1931,12 +2538,11 @@ const Lousa = (() => {
       if (interaction.recordedUndo) agendarSalvamento();
       if (activeTool !== "eraser") hoverEraserScreen = null;
       solicitarRender();
-    } else if (interaction.mode === "drawPen" && interaction.node) {
-      delete interaction.node.rawPoints;
-      agendarSalvamento();
+    } else if (interaction.mode === "drawPen") {
+      consolidarTracoAtivo(pos);
     } else if (interaction.mode === "marquee") {
-      const p1 = screenToWorld(interaction.startScreen.x, interaction.startScreen.y);
-      const p2 = screenToWorld(interaction.currScreen.x, interaction.currScreen.y);
+      const p1 = canvasToWorld(interaction.startScreen.x, interaction.startScreen.y);
+      const p2 = canvasToWorld(interaction.currScreen.x, interaction.currScreen.y);
       const minX = Math.min(p1.x, p2.x), maxX = Math.max(p1.x, p2.x);
       const minY = Math.min(p1.y, p2.y), maxY = Math.max(p1.y, p2.y);
       selectedIds = new Set(interaction.baseSelection || []);
@@ -1957,8 +2563,8 @@ const Lousa = (() => {
       }
       atualizarInspetor();
     } else if (interaction.mode === "marqueeMatrix") {
-      const p1 = screenToWorld(interaction.startScreen.x, interaction.startScreen.y);
-      const p2 = screenToWorld(interaction.currScreen.x, interaction.currScreen.y);
+      const p1 = canvasToWorld(interaction.startScreen.x, interaction.startScreen.y);
+      const p2 = canvasToWorld(interaction.currScreen.x, interaction.currScreen.y);
       const w = Math.abs(p2.x - p1.x);
       const h = Math.abs(p2.y - p1.y);
       if (w > 30 && h > 30) {
@@ -1994,12 +2600,16 @@ const Lousa = (() => {
 
     smartGuides = [];
     interaction = null;
+    sincronizarCursorCanvas();
+    if (!spacePressed && activeTool === "select" && pointerInsideCanvas) {
+      atualizarCursorSelecaoHover(pos.x, pos.y);
+    }
     solicitarRender();
   }
 
   function onDoubleClick(e) {
-    const pos = getCanvasPos(e);
-    const world = screenToWorld(pos.x, pos.y);
+    const rect = atualizarCanvasRectCache();
+    const world = screenToWorld(e.clientX, e.clientY, rect);
     const hit = encontrarNodeEm(world.x, world.y);
     if (hit && (hit.type === "text" || hit.type === "sticky") && !hit.locked) {
       abrirEditorTexto(hit);
@@ -2100,9 +2710,18 @@ const Lousa = (() => {
       `;
 
       if (sel.length === 1 && sel[0].type === "image") {
+        const opPct = Math.round(clamp(sel[0].styles?.opacity ?? 1, 0.15, 1) * 100);
         html += `
           <div class="lousa-prop-grupo">
-            <span class="lousa-prop-titulo">Imagem (RF18)</span>
+            <span class="lousa-prop-titulo">Imagem &amp; Papel Vegetal (Tracing)</span>
+            <div class="lousa-prop-linha">
+              <label style="width:100%;">Opacidade: <b id="lousa-img-opacity-lbl">${opPct}%</b>
+                <input type="range" id="lousa-img-opacity" min="15" max="100" step="1" value="${opPct}" style="width:100%;margin-top:3px;">
+              </label>
+            </div>
+            <div class="lousa-prop-linha">
+              <button type="button" class="lousa-pill-btn ${sel[0].locked && opPct <= 50 ? "ativo" : ""}" data-act="traceLock" title="Define 45% de opacidade e trava a imagem para desenhar por cima">${SVG_ICONS.lock} Travar como Referência</button>
+            </div>
             <div class="lousa-prop-linha">
               <button type="button" class="lousa-pill-btn" data-act="rot90">${SVG_ICONS.rot90} 90°</button>
               <button type="button" class="lousa-pill-btn" data-act="cropCenter">${SVG_ICONS.crop} Corte 4:3</button>
@@ -2115,31 +2734,82 @@ const Lousa = (() => {
 
     // Painel específico da Ferramenta Ativa
     if (activeTool === "pen") {
-      if (sel.length === 0) titulo.textContent = "Pincel & Marca-texto";
+      const cfgMesa = obterConfigMesa();
+      const pinceis = typeof window !== "undefined" ? window.LousaPinceis : null;
+      const penPresets = pinceis?.PEN_PRESETS || [
+        { id: "fineliner", curto: "Técnica", desc: "Caneta Técnica" },
+        { id: "pencil", curto: "Lápis", desc: "Lápis Grafite" },
+        { id: "highlighter", curto: "Marca-texto", desc: "Marca-texto" },
+        { id: "calligraphy", curto: "Caligráfica", desc: "Caneta Caligráfica" },
+        { id: "watercolor", curto: "Aquarela", desc: "Pincel Aquarela" },
+        { id: "chalk", curto: "Giz/Carvão", desc: "Giz e Carvão" }
+      ];
+      const strokeTextures = pinceis?.STROKE_TEXTURES || [
+        { id: "smooth", nome: "Liso" },
+        { id: "graphite", nome: "Grafite" },
+        { id: "rough_paper", nome: "Papel Rugoso" },
+        { id: "charcoal", nome: "Carvão" }
+      ];
+      const penIcons = {
+        fineliner: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/></svg>`,
+        pencil: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>`,
+        highlighter: SVG_ICONS.highlighter,
+        calligraphy: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg>`,
+        watercolor: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`,
+        chalk: `<svg class="lousa-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 2"/><path d="M8 12h8M8 8h5M8 16h6"/></svg>`
+      };
+      const penTypeAtivo = toolOpts.penType || (toolOpts.penHighlighter ? "highlighter" : "fineliner");
+      const opPct = Math.round(clamp(toolOpts.penOpacity ?? 1, 0.1, 1) * 100);
+      if (sel.length === 0) titulo.textContent = "Canetas & Texturas";
       html += `
         <div class="lousa-prop-grupo">
-          <span class="lousa-prop-titulo">Traço (RF06)</span>
+          <span class="lousa-prop-titulo">Tipo de Caneta</span>
+          <div class="lousa-pinceis-grid">
+            ${penPresets.map(
+              (p) => `
+              <button type="button" class="lousa-pincel-btn ${penTypeAtivo === p.id ? "ativo" : ""}" data-pen-type="${p.id}" title="${p.desc || p.nome}">
+                ${penIcons[p.id] || SVG_ICONS.pen}
+                <span>${p.curto || p.nome}</span>
+              </button>`
+            ).join("")}
+          </div>
+        </div>
+        <div class="lousa-prop-grupo">
+          <span class="lousa-prop-titulo">Textura do Traço</span>
+          <div class="lousa-prop-linha lousa-textura-pills">
+            ${strokeTextures.map(
+              (t) => `<button type="button" class="lousa-pill-btn ${toolOpts.penTexture === t.id ? "ativo" : ""}" data-pen-texture="${t.id}">${t.nome}</button>`
+            ).join("")}
+          </div>
+        </div>
+        <div class="lousa-prop-grupo">
+          <span class="lousa-prop-titulo">Cor, Ponta &amp; Opacidade</span>
           <div class="lousa-prop-linha">
             <label>Cor <input type="color" id="lousa-opt-pen-cor" value="${toolOpts.penColor}"></label>
-            <label>Espessura <input type="number" id="lousa-opt-pen-w" min="1" max="40" value="${toolOpts.penWidth}"></label>
+            <label>Ponta <input type="number" id="lousa-opt-pen-w" min="1" max="40" value="${toolOpts.penWidth}"></label>
+          </div>
+          <div class="lousa-prop-linha lousa-swatches-rapidos">
+            ${PEN_QUICK_PALETTE.map(
+              (c) => `<button type="button" class="lousa-cor-bolinha ${toolOpts.penColor.toLowerCase() === c.toLowerCase() ? "ativo" : ""}" data-pen-swatch="${c}" style="background:${c};" title="${c}"></button>`
+            ).join("")}
           </div>
           <div class="lousa-prop-linha">
-            <button type="button" class="lousa-pill-btn ${!toolOpts.penHighlighter ? "ativo" : ""}" id="lousa-opt-pen-normal">${SVG_ICONS.pen} Caneta</button>
-            <button type="button" class="lousa-pill-btn ${toolOpts.penHighlighter ? "ativo" : ""}" id="lousa-opt-pen-mark">${SVG_ICONS.highlighter} Marca-texto</button>
+            <label style="width:100%;">Opacidade: <b id="lousa-opt-pen-op-lbl">${opPct}%</b>
+              <input type="range" id="lousa-opt-pen-op" min="15" max="100" step="1" value="${opPct}" style="width:100%;margin-top:3px;">
+            </label>
           </div>
-          <span class="lousa-prop-titulo" style="margin-top:6px;">Mesa Digitalizadora (5080 LPI)</span>
+          <span class="lousa-prop-titulo" style="margin-top:4px;">Mesa Digitalizadora</span>
+          <div class="lousa-prop-linha">
+            <label style="width:100%;">Estabilizador: <b id="lousa-opt-estab-lbl">${cfgMesa.estabilizador}%</b>
+              <input type="range" id="lousa-opt-estab" min="0" max="100" step="1" value="${cfgMesa.estabilizador}" style="width:100%;margin-top:3px;">
+            </label>
+          </div>
           <label class="lousa-prop-linha" style="gap:6px;cursor:pointer;">
-            <input type="checkbox" id="lousa-opt-pen-pressure" ${toolOpts.penPressure ? "checked" : ""}>
-            <span>Sensibilidade à pressão</span>
+            <input type="checkbox" id="lousa-opt-pen-pressure" ${cfgMesa.pressaoAtiva ? "checked" : ""}>
+            <span>Sensibilidade à pressão (${cfgMesa.curvaPressao})</span>
           </label>
           <div class="lousa-prop-linha">
-            <label style="width:100%;">Botão lateral da caneta
-              <select id="lousa-opt-pen-right" style="width:100%;margin-top:3px;">
-                <option value="pan" ${toolOpts.penRightAction === "pan" ? "selected" : ""}>Mover tela (Pan)</option>
-                <option value="eraser" ${toolOpts.penRightAction === "eraser" ? "selected" : ""}>Borracha rápida</option>
-                <option value="eyedropper" ${toolOpts.penRightAction === "eyedropper" ? "selected" : ""}>Conta-gotas</option>
-              </select>
-            </label>
+            <button type="button" class="lousa-pill-btn ativo" id="lousa-btn-abrir-config-mesa-insp" style="width:100%;justify-content:center;">⚙ Configurar Mesa Digitalizadora</button>
           </div>
           <div class="lousa-prop-linha" style="font-size:11px;opacity:0.78;">
             ${tabletDetected ? "✓ Caneta / Mesa detectada" : "Dica: atalhos B/P, [ e ] espessura"}
@@ -2311,7 +2981,60 @@ const Lousa = (() => {
 
     corpo.innerHTML = html;
     vincularEventosInspetor(corpo);
+    sincronizarRecolhimentoInspetor();
     if (activeTool === "palette") carregarFiosInventario();
+  }
+
+  function atualizarEstadoBotaoInspetor() {
+    const painel = document.getElementById("lousa-inspetor");
+    const btn = document.getElementById("lousa-btn-toggle-inspetor");
+    if (!painel || !btn) return;
+    const recolhido = painel.classList.contains("recolhido");
+    btn.textContent = recolhido ? "▴" : "▾";
+    btn.setAttribute("aria-expanded", String(!recolhido));
+  }
+
+  function sincronizarRecolhimentoInspetor() {
+    const painel = document.getElementById("lousa-inspetor");
+    if (!painel) return;
+    const ehMobile = typeof window !== "undefined" && window.innerWidth <= 768;
+    if (ehMobile) {
+      // No mobile (<= 768px), o bottom sheet permanece recolhido por padrão até o usuário expandir
+      atualizarEstadoBotaoInspetor();
+      return;
+    }
+    const sel = obterSelecionados();
+    const ferramentasCriacao = ["pen", "eraser", "shape", "crochet", "matrix", "text", "palette"];
+    const deveRecolher = (activeTool === "select" || activeTool === "pan") && sel.length === 0;
+    const deveExpandir = sel.length > 0 || ferramentasCriacao.includes(activeTool);
+    if (deveRecolher) {
+      painel.classList.add("recolhido");
+    } else if (deveExpandir) {
+      painel.classList.remove("recolhido");
+    }
+    atualizarEstadoBotaoInspetor();
+  }
+
+  function atualizarAlturaHudTopo() {
+    const shell = document.getElementById("lousa-shell");
+    const hud = document.querySelector("#secao-lousa .lousa-hud-topo");
+    if (!shell || !hud) return;
+    const altura = Math.ceil(hud.getBoundingClientRect().height || hud.offsetHeight || 56);
+    if (altura > 0) {
+      shell.style.setProperty("--lousa-hud-altura", `${altura}px`);
+    }
+  }
+
+  function atualizarIndicadorScrollDock() {
+    const dock = document.getElementById("lousa-dock");
+    if (!dock) return;
+    const temOverflow = dock.scrollWidth - dock.clientWidth > 4;
+    if (!temOverflow) {
+      dock.classList.remove("tem-scroll-esq", "tem-scroll-dir");
+      return;
+    }
+    dock.classList.toggle("tem-scroll-esq", dock.scrollLeft > 4);
+    dock.classList.toggle("tem-scroll-dir", dock.scrollLeft + dock.clientWidth < dock.scrollWidth - 4);
   }
 
   async function carregarFiosInventario() {
@@ -2323,22 +3046,47 @@ const Lousa = (() => {
         el.innerHTML = `<span style="opacity:.65">Nenhum fio cadastrado</span>`;
         return;
       }
-      el.innerHTML = fios.slice(0, 12).map((f) => {
+      el.classList.remove("lousa-paleta-resumo");
+      el.classList.add("lousa-fios-inv-lista");
+      el.innerHTML = fios.slice(0, 16).map((f) => {
         const hex = f.cor_hex || "#c9a0dc";
         const nome = String(f.nome || f.cor_nome || "Fio").replace(/</g, "&lt;");
-        return `<span class="lousa-cor-chip" data-inv-fio-id="${f.id}" title="Adicionar ${nome} à Lousa"><i class="lousa-cor-bolinha" style="background:${hex}"></i>${nome}</span>`;
+        return `
+          <div class="lousa-fio-inv-item">
+            <button type="button" class="lousa-fio-inv-cor" data-inv-fio-cor="${hex}" data-inv-fio-nome="${nome}" title="Aplicar cor ${hex} ao pincel">
+              <i class="lousa-cor-bolinha" style="background:${hex}"></i>
+              <span>${nome}</span>
+            </button>
+            <button type="button" class="lousa-fio-card-btn" data-inv-fio-card="${f.id}" title="Inserir cartão completo de ${nome} na Lousa">+ Card</button>
+          </div>
+        `;
       }).join("");
-      el.querySelectorAll("[data-inv-fio-id]").forEach((chip) => {
-        chip.addEventListener("click", () => {
-          const fio = fios.find((x) => String(x.id) === String(chip.dataset.invFioId));
+      el.querySelectorAll("[data-inv-fio-cor]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hex = btn.dataset.invFioCor;
+          if (!hex) return;
+          toolOpts.penColor = hex;
+          toolOpts.matrixColor = hex;
+          toolOpts.swatchColor = hex;
+          toolOpts.crochetColor = hex;
+          sincronizarCursorCanvas();
+          mostrarToast(`Cor de "${btn.dataset.invFioNome}" (${hex}) aplicada ao pincel`);
+        });
+      });
+      el.querySelectorAll("[data-inv-fio-card]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fio = fios.find((x) => String(x.id) === String(btn.dataset.invFioCard));
           if (fio) {
             inserirAmostraCor({
               hex: fio.cor_hex || "#c9a0dc",
-              nome: fio.cor_nome || fio.nome,
+              nome: fio.nome || fio.cor_nome || "Fio",
               marca: fio.marca || "",
-              lote: fio.lote || ""
+              lote: fio.lote || "",
+              tex: fio.tex || "",
+              agulha: fio.agulha || "",
+              formato: "card"
             });
-            mostrarToast(`Fio "${fio.nome}" adicionado à Lousa`);
+            mostrarToast(`Card do fio "${fio.nome || fio.cor_nome || "Fio"}" inserido na Lousa`);
           }
         });
       });
@@ -2394,24 +3142,108 @@ const Lousa = (() => {
             s.crop = { sx: 0, sy: 0, sw: s.naturalWidth || s.width, sh: s.naturalHeight || s.height };
             solicitarRender();
           }
+        } else if (act === "traceLock") {
+          const s = obterSelecionados()[0];
+          if (s && s.type === "image") {
+            registrarHistorico();
+            s.styles = { ...(s.styles || {}), opacity: 0.45 };
+            s.locked = true;
+            atualizarInspetor();
+            agendarSalvamento();
+            solicitarRender();
+            mostrarToast("Imagem travada como referência (45% opacidade)");
+          }
         }
       });
     });
+
+    const sliderOp = corpo.querySelector("#lousa-img-opacity");
+    if (sliderOp) {
+      let historicoOpRegistrado = false;
+      sliderOp.addEventListener("pointerdown", () => { historicoOpRegistrado = false; });
+      sliderOp.addEventListener("input", (e) => {
+        const s = obterSelecionados()[0];
+        if (!s || s.type !== "image") return;
+        if (!historicoOpRegistrado) {
+          registrarHistorico();
+          historicoOpRegistrado = true;
+        }
+        const pct = clamp(Number(e.target.value) || 100, 15, 100);
+        s.styles = { ...(s.styles || {}), opacity: pct / 100 };
+        const lbl = corpo.querySelector("#lousa-img-opacity-lbl");
+        if (lbl) lbl.textContent = `${pct}%`;
+        solicitarRender();
+      });
+      sliderOp.addEventListener("change", () => {
+        historicoOpRegistrado = false;
+        agendarSalvamento();
+      });
+    }
 
     corpo.querySelectorAll("[data-align]").forEach((btn) => {
       btn.addEventListener("click", () => alinharSelecionados(btn.dataset.align));
     });
 
-    corpo.querySelector("#lousa-opt-pen-cor")?.addEventListener("input", (e) => { toolOpts.penColor = e.target.value; });
-    corpo.querySelector("#lousa-opt-pen-w")?.addEventListener("change", (e) => { toolOpts.penWidth = clamp(Number(e.target.value), 1, 40); });
-    corpo.querySelector("#lousa-opt-pen-normal")?.addEventListener("click", () => { toolOpts.penHighlighter = false; atualizarInspetor(); });
-    corpo.querySelector("#lousa-opt-pen-mark")?.addEventListener("click", () => { toolOpts.penHighlighter = true; atualizarInspetor(); });
-    corpo.querySelector("#lousa-opt-pen-pressure")?.addEventListener("change", (e) => { toolOpts.penPressure = Boolean(e.target.checked); });
-    corpo.querySelector("#lousa-opt-pen-right")?.addEventListener("change", (e) => { toolOpts.penRightAction = e.target.value; });
+    corpo.querySelector("#lousa-opt-pen-cor")?.addEventListener("input", (e) => { toolOpts.penColor = e.target.value; sincronizarCursorCanvas(); });
+    corpo.querySelector("#lousa-opt-pen-w")?.addEventListener("change", (e) => { toolOpts.penWidth = clamp(Number(e.target.value), 1, 40); sincronizarCursorCanvas(); });
+    corpo.querySelectorAll("[data-pen-type]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tipo = btn.dataset.penType;
+        toolOpts.penType = tipo;
+        toolOpts.penHighlighter = tipo === "highlighter";
+        const preset = typeof window !== "undefined" ? window.LousaPinceis?.obterPreset?.(tipo) : null;
+        if (preset) {
+          toolOpts.penTexture = preset.defaultTexture;
+          toolOpts.penOpacity = preset.defaultOpacity;
+        }
+        atualizarInspetor();
+        sincronizarCursorCanvas();
+        solicitarRender();
+      });
+    });
+    corpo.querySelectorAll("[data-pen-texture]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toolOpts.penTexture = btn.dataset.penTexture;
+        atualizarInspetor();
+      });
+    });
+    corpo.querySelectorAll("[data-pen-swatch]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toolOpts.penColor = btn.dataset.penSwatch;
+        atualizarInspetor();
+        sincronizarCursorCanvas();
+      });
+    });
+    corpo.querySelector("#lousa-opt-pen-op")?.addEventListener("input", (e) => {
+      const pct = clamp(Number(e.target.value) || 100, 15, 100);
+      toolOpts.penOpacity = pct / 100;
+      const lbl = corpo.querySelector("#lousa-opt-pen-op-lbl");
+      if (lbl) lbl.textContent = `${pct}%`;
+    });
+    corpo.querySelector("#lousa-opt-estab")?.addEventListener("input", (e) => {
+      const val = clamp(Number(e.target.value) || 0, 0, 100);
+      const lbl = corpo.querySelector("#lousa-opt-estab-lbl");
+      if (lbl) lbl.textContent = `${val}%`;
+      if (typeof window !== "undefined" && window.MesaDigitalizadoraPT?.salvarConfig) {
+        window.MesaDigitalizadoraPT.salvarConfig({ estabilizador: val });
+      }
+    });
+    corpo.querySelector("#lousa-opt-pen-pressure")?.addEventListener("change", (e) => {
+      toolOpts.penPressure = Boolean(e.target.checked);
+      if (typeof window !== "undefined" && window.MesaDigitalizadoraPT?.salvarConfig) {
+        window.MesaDigitalizadoraPT.salvarConfig({ pressaoAtiva: toolOpts.penPressure });
+      }
+    });
+    corpo.querySelector("#lousa-btn-abrir-config-mesa-insp")?.addEventListener("click", () => {
+      if (typeof window !== "undefined" && window.MesaConfigModalPT?.abrir) {
+        window.MesaConfigModalPT.abrir();
+      }
+    });
     corpo.querySelectorAll("[data-eraser-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         toolOpts.eraserMode = btn.dataset.eraserMode;
         atualizarInspetor();
+        sincronizarCursorCanvas();
         solicitarRender();
       });
     });
@@ -2419,6 +3251,7 @@ const Lousa = (() => {
       toolOpts.eraserSize = clamp(Number(e.target.value) || 20, 4, 120);
       const lbl = corpo.querySelector("#lousa-opt-eraser-size-lbl");
       if (lbl) lbl.textContent = `${toolOpts.eraserSize}px`;
+      sincronizarCursorCanvas();
       solicitarRender();
     });
 
@@ -2489,7 +3322,7 @@ const Lousa = (() => {
       const proj = obterProjetoAtivoSafe();
       const txt = proj?.receita?.texto;
       if (!txt) return;
-      const center = screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
+      const center = canvasToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
       adicionarNode({
         type: "sticky",
         x: center.x - 110,
@@ -2542,11 +3375,11 @@ const Lousa = (() => {
     document.querySelectorAll(".lousa-dock-btn").forEach((b) => {
       b.classList.toggle("ativo", b.dataset.lousaTool === tool);
     });
-    if (canvas) canvas.classList.toggle("modo-borracha", tool === "eraser");
     if (tool !== "eraser" && hoverEraserScreen) {
       hoverEraserScreen = null;
-      solicitarRender();
     }
+    sincronizarCursorCanvas();
+    solicitarRender();
     if (tool === "image") {
       document.getElementById("lousa-input-imagem")?.click();
     }
@@ -2556,6 +3389,8 @@ const Lousa = (() => {
   function sincronizarControlesTopo() {
     const sel = document.getElementById("lousa-select-grade");
     if (sel) sel.value = state.grid.mode;
+    const selPapel = document.getElementById("lousa-select-papel");
+    if (selPapel) selPapel.value = state.backgroundTexture || "liso";
     document.getElementById("lousa-btn-snap")?.classList.toggle("ativo", state.grid.snap);
     document.getElementById("lousa-btn-regua-h")?.classList.toggle("ativo", state.guides.h.enabled);
     document.getElementById("lousa-btn-regua-v")?.classList.toggle("ativo", state.guides.v.enabled);
@@ -2570,8 +3405,15 @@ const Lousa = (() => {
     const w = cont.clientWidth;
     const h = cont.clientHeight;
     if (w > 0 && h > 0) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      canvas.width = tw;
+      canvas.height = th;
+      if (activeCanvas) {
+        activeCanvas.width = tw;
+        activeCanvas.height = th;
+      }
+      cachedCanvasRect = canvas.getBoundingClientRect();
       if (state.camera.x === 0 && state.camera.y === 0 && state.nodes.length === 0) {
         state.camera.x = w / 2;
         state.camera.y = h / 2;
@@ -2584,22 +3426,39 @@ const Lousa = (() => {
     canvas.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
-    canvas.addEventListener("pointerleave", () => {
-      if (hoverPenScreen || hoverEraserScreen) {
-        hoverPenScreen = null;
-        if (interaction?.mode !== "erase") hoverEraserScreen = null;
-        solicitarRender();
-      }
+    window.addEventListener("pointercancel", resetarEstadoPonteiro);
+    canvas.addEventListener("lostpointercapture", resetarEstadoPonteiro);
+    canvas.addEventListener("pointerenter", () => {
+      pointerInsideCanvas = true;
+      atualizarCanvasRectCache();
+      sincronizarCursorCanvas();
     });
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("pointerleave", () => {
+      pointerInsideCanvas = false;
+      hoverPenScreen = null;
+      hoverEraserScreen = null;
+      sincronizarCursorCanvas();
+      solicitarRender();
+    });
+    window.addEventListener("blur", () => {
+      spacePressed = false;
+      shiftPressed = false;
+      expressHoldState = null;
+      pointerInsideCanvas = false;
+      resetarEstadoPonteiro();
+    });
+    canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
     canvas.addEventListener("dblclick", onDoubleClick);
 
     canvas.addEventListener(
       "wheel",
       (e) => {
         e.preventDefault();
-        const pos = getCanvasPos(e);
+        const rect = atualizarCanvasRectCache();
+        const pos = getCanvasPos(e, rect);
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
         aplicarZoom(state.camera.zoom * factor, pos.x, pos.y);
       },
@@ -2610,8 +3469,8 @@ const Lousa = (() => {
     canvas.addEventListener("dragover", (e) => e.preventDefault());
     canvas.addEventListener("drop", (e) => {
       e.preventDefault();
-      const pos = getCanvasPos(e);
-      const world = screenToWorld(pos.x, pos.y);
+      const rect = atualizarCanvasRectCache();
+      const world = screenToWorld(e.clientX, e.clientY, rect);
       const sym = e.dataTransfer.getData("text/lousa-simbolo");
       if (sym) {
         inserirSimboloCroche(sym, world.x, world.y);
@@ -2637,6 +3496,11 @@ const Lousa = (() => {
         document.getElementById("lousa-modal-gauge").hidden = false;
       }
       state.grid.mode = modo;
+      agendarSalvamento();
+      solicitarRender();
+    });
+    document.getElementById("lousa-select-papel")?.addEventListener("change", (e) => {
+      state.backgroundTexture = e.target.value || "liso";
       agendarSalvamento();
       solicitarRender();
     });
@@ -2675,22 +3539,23 @@ const Lousa = (() => {
     });
     document.getElementById("lousa-btn-regua-h")?.addEventListener("click", (e) => {
       state.guides.h.enabled = !state.guides.h.enabled;
-      if (state.guides.h.enabled) state.guides.h.y = screenToWorld(0, canvas.clientHeight / 2).y;
+      if (state.guides.h.enabled) state.guides.h.y = canvasToWorld(0, canvas.clientHeight / 2).y;
       e.currentTarget.classList.toggle("ativo", state.guides.h.enabled);
       solicitarRender();
     });
     document.getElementById("lousa-btn-regua-v")?.addEventListener("click", (e) => {
       state.guides.v.enabled = !state.guides.v.enabled;
-      if (state.guides.v.enabled) state.guides.v.x = screenToWorld(canvas.clientWidth / 2, 0).x;
+      if (state.guides.v.enabled) state.guides.v.x = canvasToWorld(canvas.clientWidth / 2, 0).x;
       e.currentTarget.classList.toggle("ativo", state.guides.v.enabled);
       solicitarRender();
     });
 
-    // Zoom HUD
+    // Zoom HUD & Chip Voltar ao Desenho
     document.getElementById("lousa-zoom-in")?.addEventListener("click", () => aplicarZoom(state.camera.zoom * 1.25));
     document.getElementById("lousa-zoom-out")?.addEventListener("click", () => aplicarZoom(state.camera.zoom / 1.25));
     document.getElementById("lousa-zoom-reset")?.addEventListener("click", () => aplicarZoom(1));
     document.getElementById("lousa-zoom-fit")?.addEventListener("click", ajustarATela);
+    document.getElementById("lousa-btn-voltar-conteudo")?.addEventListener("click", ajustarATela);
 
     // Minimap clique/arraste
     document.getElementById("lousa-minimap-toggle")?.addEventListener("click", () => {
@@ -2712,10 +3577,26 @@ const Lousa = (() => {
       solicitarRender();
     });
 
-    // Inspetor toggle
-    document.getElementById("lousa-btn-toggle-inspetor")?.addEventListener("click", () => {
+    // Inspetor toggle (botão e cabeçalho clicável no mobile)
+    const alternarInspetor = () => {
       document.getElementById("lousa-inspetor")?.classList.toggle("recolhido");
+      atualizarEstadoBotaoInspetor();
+    };
+    document.getElementById("lousa-btn-toggle-inspetor")?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      alternarInspetor();
     });
+    document.querySelector("#lousa-inspetor .lousa-inspetor-header")?.addEventListener("click", () => {
+      if (window.innerWidth <= 768) alternarInspetor();
+    });
+
+    // Gaveta mobile da barra topo: atualiza variável --lousa-hud-altura
+    document.getElementById("lousa-btn-gaveta-mob")?.addEventListener("click", () => {
+      requestAnimationFrame(atualizarAlturaHudTopo);
+    });
+
+    // Indicador visual de scroll horizontal no Dock
+    document.getElementById("lousa-dock")?.addEventListener("scroll", atualizarIndicadorScrollDock, { passive: true });
 
     // Menu Exportar
     const btnMenu = document.getElementById("lousa-btn-menu-export");
@@ -2733,9 +3614,6 @@ const Lousa = (() => {
     });
     document.getElementById("lousa-btn-limpar")?.addEventListener("click", () => {
       document.getElementById("lousa-menu-export")?.setAttribute("hidden", "");
-      abrirModalLimparLousa();
-    });
-    document.getElementById("lousa-btn-limpar-tudo")?.addEventListener("click", () => {
       abrirModalLimparLousa();
     });
     document.getElementById("lousa-modal-limpar-cancelar")?.addEventListener("click", () => {
@@ -2818,12 +3696,21 @@ const Lousa = (() => {
       solicitarRender();
     });
 
-    // Modal Atalhos
+    // Modal Atalhos e Modal Mesa Digitalizadora
     document.getElementById("lousa-btn-atalhos")?.addEventListener("click", () => {
       document.getElementById("lousa-modal-atalhos").hidden = false;
     });
     document.getElementById("lousa-atalhos-fechar")?.addEventListener("click", () => {
       document.getElementById("lousa-modal-atalhos").hidden = true;
+    });
+    document.getElementById("lousa-btn-mesa-config")?.addEventListener("click", () => {
+      if (typeof window !== "undefined" && window.MesaConfigModalPT?.abrir) {
+        window.MesaConfigModalPT.abrir();
+      }
+    });
+    window.addEventListener("ponto-trama:mesa-config-alterada", () => {
+      sincronizarCursorCanvas();
+      if (activeTool === "pen") atualizarInspetor();
     });
 
     // Ctrl+V imagens da área de transferência (RF18)
@@ -2839,15 +3726,35 @@ const Lousa = (() => {
       }
     });
 
-    // Atalhos de Teclado (RNF04)
+    // Atalhos de Teclado e Express Keys da Mesa (RNF04)
     window.addEventListener("keydown", (e) => {
       const sec = document.getElementById("secao-lousa");
       if (!sec || sec.style.display === "none") return;
+      if (typeof window !== "undefined" && window.MesaConfigModalPT?.estaAberto?.()) return;
       if (e.key === "Shift") shiftPressed = true;
       const emInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
       if (emInput) {
         if (e.key === "Escape") fecharEditorTexto(true);
         return;
+      }
+
+      // Express Keys personalizadas da Mesa Digitalizadora têm prioridade
+      if (typeof window !== "undefined" && window.MesaDigitalizadoraPT?.resolverAcaoExpressKey) {
+        const match = window.MesaDigitalizadoraPT.resolverAcaoExpressKey(e);
+        if (match) {
+          e.preventDefault();
+          if (match.acao === "pan_hold" || match.acao === "eraser_hold") {
+            if (!e.repeat && !expressHoldState) {
+              expressHoldState = { combo: match.combo, acao: match.acao };
+              sincronizarCursorCanvas();
+            }
+            return;
+          }
+          if (!e.repeat || match.acao === "brush_inc" || match.acao === "brush_dec" || match.acao === "zoom_in" || match.acao === "zoom_out") {
+            executarAcaoMesa(match.acao);
+          }
+          return;
+        }
       }
 
       if (e.code === "Space") {
@@ -2928,21 +3835,25 @@ const Lousa = (() => {
         else if (e.key === "[" && activeTool === "eraser") {
           toolOpts.eraserSize = clamp(toolOpts.eraserSize - 4, 4, 120);
           atualizarInspetor();
+          sincronizarCursorCanvas();
           solicitarRender();
           mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
         } else if (e.key === "]" && activeTool === "eraser") {
           toolOpts.eraserSize = clamp(toolOpts.eraserSize + 4, 4, 120);
           atualizarInspetor();
+          sincronizarCursorCanvas();
           solicitarRender();
           mostrarToast(`Tamanho da borracha: ${toolOpts.eraserSize}px`);
         } else if (e.key === "[") {
           toolOpts.penWidth = clamp(toolOpts.penWidth - 1, 1, 40);
           atualizarInspetor();
+          sincronizarCursorCanvas();
           solicitarRender();
           mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
         } else if (e.key === "]") {
           toolOpts.penWidth = clamp(toolOpts.penWidth + 1, 1, 40);
           atualizarInspetor();
+          sincronizarCursorCanvas();
           solicitarRender();
           mostrarToast(`Espessura do pincel: ${toolOpts.penWidth}px`);
         } else if (e.key === "+" || e.key === "=") {
@@ -2955,16 +3866,89 @@ const Lousa = (() => {
 
     window.addEventListener("keyup", (e) => {
       if (e.key === "Shift") shiftPressed = false;
+      if (expressHoldState) {
+        const combo = typeof window !== "undefined" && window.MesaDigitalizadoraPT?.normalizarComboTecla
+          ? window.MesaDigitalizadoraPT.normalizarComboTecla(e)
+          : "";
+        if (!combo || combo.toLowerCase() === expressHoldState.combo.toLowerCase() || e.code === "Space") {
+          expressHoldState = null;
+          sincronizarCursorCanvas();
+        }
+      }
       if (e.code === "Space") {
         spacePressed = false;
-        if (canvas) canvas.style.cursor = "default";
+        sincronizarCursorCanvas();
       }
     });
 
-    window.addEventListener("resize", redimensionarCanvas);
+    window.addEventListener("resize", () => {
+      redimensionarCanvas();
+      atualizarAlturaHudTopo();
+      atualizarIndicadorScrollDock();
+      sincronizarCursorCanvas();
+    });
+    window.addEventListener("scroll", invalidarCanvasRectCache, { capture: true, passive: true });
+    document.querySelector(".barraLateral")?.addEventListener("transitionend", () => {
+      redimensionarCanvas();
+      sincronizarCursorCanvas();
+    });
+    const agendarRedimensionamentoFS = () => {
+      redimensionarCanvas();
+      atualizarAlturaHudTopo();
+      atualizarIndicadorScrollDock();
+      sincronizarCursorCanvas();
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(redimensionarCanvas);
+      setTimeout(() => {
+        redimensionarCanvas();
+        sincronizarCursorCanvas();
+      }, 90);
+    };
+    document.addEventListener("fullscreenchange", agendarRedimensionamentoFS);
+    document.addEventListener("webkitfullscreenchange", agendarRedimensionamentoFS);
+    window.addEventListener("ponto-trama:fullscreen-alterado", agendarRedimensionamentoFS);
+
+    // Observador de troca de monitor / DPR (devicePixelRatio)
+    const observarMudancaDpr = () => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+      const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      const onDprChange = () => {
+        redimensionarCanvas();
+        sincronizarCursorCanvas();
+        observarMudancaDpr();
+      };
+      if (typeof mq.addEventListener === "function") {
+        mq.addEventListener("change", onDprChange, { once: true });
+      }
+    };
+    observarMudancaDpr();
+    if (typeof ResizeObserver === "function") {
+      const contObs = document.getElementById("lousa-canvas-container");
+      if (contObs) {
+        const ro = new ResizeObserver(() => redimensionarCanvas());
+        ro.observe(contObs);
+      }
+      const hudObs = document.querySelector("#secao-lousa .lousa-hud-topo");
+      if (hudObs) {
+        const roHud = new ResizeObserver(() => atualizarAlturaHudTopo());
+        roHud.observe(hudObs);
+      }
+      const dockObs = document.getElementById("lousa-dock");
+      if (dockObs) {
+        const roDock = new ResizeObserver(() => atualizarIndicadorScrollDock());
+        roDock.observe(dockObs);
+      }
+    }
+    if (typeof MutationObserver === "function") {
+      const moTema = new MutationObserver(() => solicitarRender());
+      moTema.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema", "data-tema-base"] });
+    }
     window.addEventListener("ponto-trama:ferramenta-alterada", (e) => {
       if (e.detail?.ferramenta === "lousa") {
-        setTimeout(redimensionarCanvas, 30);
+        setTimeout(() => {
+          redimensionarCanvas();
+          atualizarAlturaHudTopo();
+          atualizarIndicadorScrollDock();
+        }, 30);
       }
     });
     window.addEventListener("ponto-trama:projeto-ativo-mudou", () => {
@@ -2975,22 +3959,38 @@ const Lousa = (() => {
   function init() {
     if (initialized) {
       redimensionarCanvas();
+      atualizarAlturaHudTopo();
+      atualizarIndicadorScrollDock();
       return;
     }
     initialized = true;
     canvas = document.getElementById("lousa-canvas");
     if (!canvas) return;
-    ctx = canvas.getContext("2d");
+    ctx = canvas.getContext("2d", { desynchronized: true }) || canvas.getContext("2d");
+    activeCanvas = document.getElementById("lousa-canvas-ativo");
+    activeCtx = activeCanvas
+      ? (activeCanvas.getContext("2d", { desynchronized: true }) || activeCanvas.getContext("2d"))
+      : null;
     minimapCanvas = document.getElementById("lousa-minimap");
     minimapCtx = minimapCanvas ? minimapCanvas.getContext("2d") : null;
 
+    if (window.innerWidth <= 768) {
+      document.getElementById("lousa-inspetor")?.classList.add("recolhido");
+    }
     vincularEventos();
+    if (typeof window !== "undefined" && window.LousaPinceis?.preaquecerTexturas) {
+      window.LousaPinceis.preaquecerTexturas();
+    }
     carregarDoProjetoOuLocal();
     redimensionarCanvas();
+    atualizarAlturaHudTopo();
+    atualizarIndicadorScrollDock();
+    atualizarEstadoBotaoInspetor();
   }
 
   return {
     init,
+    screenToWorld,
     carregarDoProjeto: carregarDoProjetoOuLocal,
     flushParaProjeto,
     limparDoProjeto,

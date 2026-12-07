@@ -81,6 +81,8 @@ const EditorGraficosCanvas = (() => {
   function criarRenderizadorGrade(deps) {
     let rafId = null;
     let precisaRedesenhar = true;
+    let resizeObserver = null;
+    let wrapObservado = null;
     const {
       estado,
       impEstado,
@@ -89,6 +91,32 @@ const EditorGraficosCanvas = (() => {
       yParaCarreira,
       obterSentidoCarreira
     } = deps;
+
+    function agendarRedesenhoTransicao() {
+      solicitarRedesenho();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => solicitarRedesenho());
+      }
+      setTimeout(() => solicitarRedesenho(), 80);
+    }
+
+    function garantirObservadorPalco() {
+      if (typeof ResizeObserver !== "function" || typeof document === "undefined") return;
+      const wrap = document.getElementById("graf-palco-wrap");
+      if (!wrap || wrap === wrapObservado) return;
+      if (resizeObserver) resizeObserver.disconnect();
+      wrapObservado = wrap;
+      resizeObserver = new ResizeObserver(() => solicitarRedesenho());
+      resizeObserver.observe(wrap);
+    }
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("fullscreenchange", agendarRedesenhoTransicao);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("ponto-trama:fullscreen-alterado", agendarRedesenhoTransicao);
+    }
+    garantirObservadorPalco();
 
   function obterMetricasCelula() {
     const cw = estado.cellBasePx * estado.zoom * estado.proporcaoCelula;
@@ -135,10 +163,11 @@ const EditorGraficosCanvas = (() => {
   }
 
   function renderizarCanvas() {
-    const { previaForma, celulaHover, ponteiroAtivo } = deps.getRuntime();
+    const { previaForma, celulaHover, ponteiroAtivo, hoverPenScreen } = deps.getRuntime();
     const canvas = document.getElementById("canvas-editor-graficos");
     const wrap = document.getElementById("graf-palco-wrap");
     if (!canvas || !wrap) return;
+    garantirObservadorPalco();
 
     const rect = wrap.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
@@ -357,6 +386,35 @@ const EditorGraficosCanvas = (() => {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 1.6;
       ctx.strokeRect(ox + celulaHover.x * cw + 0.5, oy + celulaHover.y * ch + 0.5, Math.max(2, cw - 1), Math.max(2, ch - 1));
+      ctx.restore();
+    }
+
+    // 6c. Retículo de alto contraste da caneta em hover (evita duplicação quando overlay GPU está ativo)
+    const overlayGpuAtivo =
+      typeof window !== "undefined" && window.InputCursorPT?.overlayAtivoNoCanvas?.("canvas-editor-graficos");
+    if (hoverPenScreen && !overlayGpuAtivo) {
+      ctx.save();
+      // Contorno escuro externo + cruz clara interna (visível em tema claro e escuro)
+      ctx.strokeStyle = "rgba(4, 8, 20, 0.9)";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(hoverPenScreen.x - 7, hoverPenScreen.y);
+      ctx.lineTo(hoverPenScreen.x + 7, hoverPenScreen.y);
+      ctx.moveTo(hoverPenScreen.x, hoverPenScreen.y - 7);
+      ctx.lineTo(hoverPenScreen.x, hoverPenScreen.y + 7);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(hoverPenScreen.x - 6, hoverPenScreen.y);
+      ctx.lineTo(hoverPenScreen.x + 6, hoverPenScreen.y);
+      ctx.moveTo(hoverPenScreen.x, hoverPenScreen.y - 6);
+      ctx.lineTo(hoverPenScreen.x, hoverPenScreen.y + 6);
+      ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.7, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 

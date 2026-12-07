@@ -1933,6 +1933,52 @@
     bottom: max(8px, env(safe-area-inset-bottom, 0px)) !important;
   }
 
+  .lousa-inspetor {
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-height: 36dvh !important;
+    z-index: 22;
+  }
+
+  .lousa-inspetor-header {
+    min-height: 44px;
+    padding: 2px 6px 2px 12px;
+  }
+
+  .lousa-inspetor .lousa-btn-mini {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .lousa-zoom-hud {
+    bottom: calc(130px + env(safe-area-inset-bottom, 0px)) !important;
+    left: 8px !important;
+  }
+
+  .lousa-ilha-esq .lousa-titulo {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .lousa-ilha-esq .lousa-status-salvo {
+    display: none;
+  }
+
+  .lousa-badge-projeto {
+    min-width: 0;
+    max-width: 112px;
+    padding: 4px 7px;
+  }
+
+  .lousa-badge-projeto span:first-of-type {
+    max-width: 72px;
+  }
+
   /* Editor de Gráficos: painéis secundários em gavetas retráteis para maximizar canvas */
   .graf-barra-gavetas-mob {
     display: grid !important;

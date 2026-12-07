@@ -157,6 +157,12 @@ const LousaHistorico = (() => {
     }
 
     function executarLimpezaTotalLousa() {
+      const state = deps.getState();
+      if (!Array.isArray(state.nodes) || state.nodes.length === 0) {
+        deps.mostrarToast("A Lousa já está vazia");
+        return;
+      }
+      registrarHistorico();
       const { canvas, ctx } = deps.getCanvasCtx();
       if (ctx && canvas) {
         ctx.save();
@@ -164,17 +170,17 @@ const LousaHistorico = (() => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.restore();
       }
-      const state = deps.getState();
-      if (Array.isArray(state.nodes)) state.nodes.length = 0;
-      else state.nodes = [];
+      state.nodes.length = 0;
       deps.selectedIds.clear();
-      undoStack = [];
-      redoStack = [];
       atualizarBotoesHistorico();
       deps.atualizarInspetor();
       agendarSalvamento();
       deps.solicitarRender();
-      deps.mostrarToast("Lousa limpa completamente");
+      deps.mostrarToast("Lousa limpa.", {
+        duracao: 5000,
+        acaoLabel: "↩ Desfazer",
+        onAcao: () => desfazer()
+      });
     }
 
     function limparDoProjeto() {

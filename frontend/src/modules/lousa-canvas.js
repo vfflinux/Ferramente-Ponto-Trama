@@ -54,6 +54,7 @@ const LousaCanvas = (() => {
     const imageCache = new Map();
     const {
       obterDimensoesCelulaGrade,
+      canvasToWorld: canvasToWorldDep,
       screenToWorld,
       worldToScreen,
       obterBoundsNode,
@@ -63,8 +64,14 @@ const LousaCanvas = (() => {
       solicitarRender,
       gerarId,
       obterProjetoAtivoSafe,
-      calcularResumoCores
+      calcularResumoCores,
+      invalidarRectCache
     } = deps;
+    const toWorldCanvas = canvasToWorldDep || screenToWorld;
+
+  function ehTemaClaroAtivo() {
+    return typeof document !== "undefined" && document.documentElement?.dataset?.temaBase === "claro";
+  }
 
   function desenharGrade(c, viewW, viewH) {
     const state = deps.getState();
@@ -76,14 +83,15 @@ const LousaCanvas = (() => {
     const stepY = ch * z;
     if (stepX < 8 || stepY < 8) return; // evita sobrecarga em zoom muito distante
 
-    const startWorld = screenToWorld(0, 0);
+    const startWorld = toWorldCanvas(0, 0);
     const firstX = Math.floor(startWorld.x / cw) * cw;
     const firstY = Math.floor(startWorld.y / ch) * ch;
-    const endWorld = screenToWorld(viewW, viewH);
+    const endWorld = toWorldCanvas(viewW, viewH);
+    const temaClaro = ehTemaClaroAtivo();
 
     c.save();
     if (mode === "dots") {
-      c.fillStyle = "rgba(247, 244, 235, 0.22)";
+      c.fillStyle = temaClaro ? "rgba(22, 38, 77, 0.28)" : "rgba(247, 244, 235, 0.22)";
       const r = clamp(1.3 * Math.min(z, 1.4), 0.8, 2.2);
       for (let wx = firstX; wx <= endWorld.x; wx += cw) {
         const sx = wx * z + state.camera.x;
@@ -93,7 +101,11 @@ const LousaCanvas = (() => {
         }
       }
     } else {
-      c.strokeStyle = mode === "gauge" ? "rgba(122, 162, 247, 0.22)" : "rgba(247, 244, 235, 0.12)";
+      if (mode === "gauge") {
+        c.strokeStyle = temaClaro ? "rgba(42, 86, 189, 0.24)" : "rgba(122, 162, 247, 0.22)";
+      } else {
+        c.strokeStyle = temaClaro ? "rgba(22, 38, 77, 0.14)" : "rgba(247, 244, 235, 0.12)";
+      }
       c.lineWidth = 1;
       c.beginPath();
       for (let wx = firstX; wx <= endWorld.x; wx += cw) {
@@ -321,49 +333,50 @@ const LousaCanvas = (() => {
     if (n.type === "pen") {
       const pts = n.points || [];
       if (pts.length > 0) {
-        const baseW = n.styles?.strokeWidth || 4;
-        c.globalAlpha = n.styles?.opacity ?? 1;
-        c.strokeStyle = n.styles?.color || "#f7f4eb";
-        c.fillStyle = n.styles?.color || "#f7f4eb";
-        c.lineCap = "round";
-        c.lineJoin = "round";
+        if (typeof window !== "undefined" && window.LousaPinceis?.desenharTraco) {
+          window.LousaPinceis.desenharTraco(c, pts, {
+            strokeWidth: n.styles?.strokeWidth || 4,
+            color: n.styles?.color || "#f7f4eb",
+            opacity: n.styles?.opacity ?? 1,
+            penType: n.styles?.penType,
+            penTexture: n.styles?.penTexture,
+            pressureSensitive: Boolean(n.styles?.pressureSensitive && pts.some((p) => typeof p.p === "number")),
+            dinamicaOpacidade: Boolean(n.styles?.dinamicaOpacidade)
+          }, { temaClaro: ehTemaClaroAtivo() });
+        } else if (typeof window !== "undefined" && window.MesaDigitalizadoraPT?.desenharTracoCompleto) {
+          window.MesaDigitalizadoraPT.desenharTracoCompleto(c, pts, {
+            strokeWidth: n.styles?.strokeWidth || 4,
+            color: n.styles?.color || "#f7f4eb",
+            opacity: n.styles?.opacity ?? 1,
+            pressureSensitive: Boolean(n.styles?.pressureSensitive && pts.some((p) => typeof p.p === "number")),
+            dinamicaOpacidade: Boolean(n.styles?.dinamicaOpacidade)
+          });
+        } else {
+          const baseW = n.styles?.strokeWidth || 4;
+          c.globalAlpha = n.styles?.opacity ?? 1;
+          c.strokeStyle = n.styles?.color || "#f7f4eb";
+          c.fillStyle = n.styles?.color || "#f7f4eb";
+          c.lineCap = "round";
+          c.lineJoin = "round";
 
-        if (pts.length === 1) {
-          const p0 = pts[0];
-          const r = Math.max(0.8, (n.styles?.pressureSensitive && typeof p0.p === "number" ? baseW * (0.25 + 1.15 * p0.p) : baseW) / 2);
-          c.beginPath();
-          c.arc(p0.x, p0.y, r, 0, Math.PI * 2);
-          c.fill();
-        } else if (n.styles?.pressureSensitive && pts.some((p) => typeof p.p === "number")) {
-          for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i];
-            const b = pts[i + 1];
-            const pAvg = ((a.p ?? 0.5) + (b.p ?? 0.5)) * 0.5;
-            c.lineWidth = Math.max(0.8, baseW * (0.22 + 1.25 * pAvg));
+          if (pts.length === 1) {
+            const p0 = pts[0];
+            const r = Math.max(0.8, (n.styles?.pressureSensitive && typeof p0.p === "number" ? baseW * (0.2 + 1.25 * p0.p) : baseW) / 2);
             c.beginPath();
-            c.moveTo(a.x, a.y);
-            if (i < pts.length - 2) {
-              const midX = (b.x + pts[i + 2].x) / 2;
-              const midY = (b.y + pts[i + 2].y) / 2;
-              c.quadraticCurveTo(b.x, b.y, (a.x + b.x) / 2 + (midX - a.x) * 0.15, (a.y + b.y) / 2 + (midY - a.y) * 0.15);
-            } else {
-              c.lineTo(b.x, b.y);
+            c.arc(p0.x, p0.y, r, 0, Math.PI * 2);
+            c.fill();
+          } else {
+            c.lineWidth = baseW;
+            c.beginPath();
+            c.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length - 1; i++) {
+              const midX = (pts[i].x + pts[i + 1].x) / 2;
+              const midY = (pts[i].y + pts[i + 1].y) / 2;
+              c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
             }
+            c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
             c.stroke();
           }
-        } else {
-          c.lineWidth = baseW;
-          c.beginPath();
-          c.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const midX = (pts[i].x + pts[i + 1].x) / 2;
-            const midY = (pts[i].y + pts[i + 1].y) / 2;
-            c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
-          }
-          if (pts.length > 1) {
-            c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-          }
-          c.stroke();
         }
       }
     } else if (n.type === "rect" || n.type === "ellipse" || n.type === "polygon") {
@@ -455,6 +468,8 @@ const LousaCanvas = (() => {
         img.src = n.src;
         imageCache.set(n.src, img);
       }
+      const prevAlpha = c.globalAlpha;
+      c.globalAlpha = clamp(n.styles?.opacity ?? 1, 0.1, 1);
       if (img.complete && img.naturalWidth > 0) {
         const cr = n.crop || { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight };
         c.drawImage(img, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, w, h);
@@ -462,35 +477,75 @@ const LousaCanvas = (() => {
         c.fillStyle = "rgba(247, 244, 235, 0.1)";
         c.fillRect(0, 0, w, h);
       }
+      c.globalAlpha = prevAlpha;
     } else if (n.type === "swatch") {
       const hex = n.meta?.hex || n.styles?.color || "#ff7eb6";
-      c.fillStyle = "rgba(11, 22, 68, 0.88)";
-      c.strokeStyle = "rgba(247, 244, 235, 0.25)";
+      const ehCardFio = n.styles?.shape === "card" || Boolean(n.meta?.tex || n.meta?.agulha);
+      const temaClaro = ehTemaClaroAtivo();
+      c.fillStyle = temaClaro ? "rgba(255, 255, 255, 0.96)" : "rgba(11, 22, 68, 0.92)";
+      c.strokeStyle = temaClaro ? "rgba(22, 38, 77, 0.25)" : "rgba(247, 244, 235, 0.28)";
       c.lineWidth = 1.2;
       c.beginPath();
       c.roundRect ? c.roundRect(0, 0, w, h, 10) : c.rect(0, 0, w, h);
       c.fill();
       c.stroke();
 
-      c.fillStyle = hex;
-      if (n.styles?.shape === "square") {
-        c.fillRect(w / 2 - 24, 10, 48, 48);
-      } else {
+      if (ehCardFio) {
+        const corTexto = temaClaro ? "#16264d" : "#f7f4eb";
+        const corSub = temaClaro ? "#233b72" : "#b7d0ff";
+        const corMeta = temaClaro ? "rgba(22, 38, 77, 0.78)" : "rgba(247, 244, 235, 0.8)";
+        c.fillStyle = hex;
         c.beginPath();
-        c.arc(w / 2, 34, 24, 0, Math.PI * 2);
+        c.arc(28, 32, 18, 0, Math.PI * 2);
         c.fill();
-      }
-      c.fillStyle = "#f7f4eb";
-      c.font = "700 11px sans-serif";
-      c.textAlign = "center";
-      c.fillText(n.meta?.nome || "Fio", w / 2, 68, w - 10);
-      c.fillStyle = "#b7d0ff";
-      c.font = "600 10px monospace";
-      c.fillText(hex.toUpperCase(), w / 2, 84, w - 10);
-      if (n.meta?.marca || n.meta?.lote) {
-        c.fillStyle = "rgba(247,244,235,0.7)";
-        c.font = "500 9.5px sans-serif";
-        c.fillText(`${n.meta.marca || ""} ${n.meta.lote || ""}`.trim(), w / 2, 98, w - 10);
+        c.strokeStyle = temaClaro ? "rgba(22, 38, 77, 0.28)" : "rgba(255, 255, 255, 0.35)";
+        c.lineWidth = 1.2;
+        c.stroke();
+
+        const tx = 54;
+        const maxTw = Math.max(40, w - tx - 10);
+        c.textAlign = "left";
+        c.textBaseline = "top";
+        c.fillStyle = corTexto;
+        c.font = "700 12px sans-serif";
+        c.fillText(n.meta?.nome || "Fio", tx, 14, maxTw);
+
+        c.fillStyle = corSub;
+        c.font = "600 10.5px sans-serif";
+        const linhaMarca = [n.meta?.marca, hex.toUpperCase()].filter(Boolean).join(" • ");
+        c.fillText(linhaMarca, tx, 31, maxTw);
+
+        c.fillStyle = corMeta;
+        c.font = "600 10px sans-serif";
+        const meta1 = [
+          n.meta?.tex ? `TEX ${n.meta.tex}` : "",
+          n.meta?.lote ? `Lote ${n.meta.lote}` : ""
+        ].filter(Boolean).join("  |  ");
+        if (meta1) c.fillText(meta1, 12, 62, w - 24);
+        if (n.meta?.agulha) {
+          c.fillText(`Agulha: ${n.meta.agulha}`, 12, 79, w - 24);
+        }
+      } else {
+        c.fillStyle = hex;
+        if (n.styles?.shape === "square") {
+          c.fillRect(w / 2 - 24, 10, 48, 48);
+        } else {
+          c.beginPath();
+          c.arc(w / 2, 34, 24, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = temaClaro ? "#16264d" : "#f7f4eb";
+        c.font = "700 11px sans-serif";
+        c.textAlign = "center";
+        c.fillText(n.meta?.nome || "Fio", w / 2, 68, w - 10);
+        c.fillStyle = temaClaro ? "#233b72" : "#b7d0ff";
+        c.font = "600 10px monospace";
+        c.fillText(hex.toUpperCase(), w / 2, 84, w - 10);
+        if (n.meta?.marca || n.meta?.lote) {
+          c.fillStyle = temaClaro ? "rgba(22, 38, 77, 0.72)" : "rgba(247,244,235,0.7)";
+          c.font = "500 9.5px sans-serif";
+          c.fillText(`${n.meta.marca || ""} ${n.meta.lote || ""}`.trim(), w / 2, 98, w - 10);
+        }
       }
     }
 
@@ -510,15 +565,32 @@ const LousaCanvas = (() => {
   }
 
   function renderizarCanvas() {
-    const { canvas, ctx, dpr, selectedIds, smartGuides, interaction, hoverPenScreen, hoverEraserScreen, activeTool, toolOpts } = deps.getView();
+    const { canvas, ctx, activeCanvas, dpr, selectedIds, smartGuides, interaction, hoverPenScreen, hoverEraserScreen, activeTool, toolOpts } = deps.getView();
     const state = deps.getState();
     if (!canvas || !ctx) return;
     const viewW = canvas.clientWidth;
     const viewH = canvas.clientHeight;
     if (viewW === 0 || viewH === 0) return;
 
+    const targetW = Math.round(viewW * dpr);
+    const targetH = Math.round(viewH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      if (activeCanvas && (activeCanvas.width !== targetW || activeCanvas.height !== targetH)) {
+        activeCanvas.width = targetW;
+        activeCanvas.height = targetH;
+      }
+      if (typeof invalidarRectCache === "function") invalidarRectCache();
+    }
+
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
+
+    // 0. Textura de fundo da Lousa (tile offscreen pré-gerado — 1 fillRect)
+    if (typeof window !== "undefined" && window.LousaPinceis?.desenharTexturaFundo && state.backgroundTexture && state.backgroundTexture !== "liso") {
+      window.LousaPinceis.desenharTexturaFundo(ctx, viewW, viewH, state.camera, state.backgroundTexture, ehTemaClaroAtivo());
+    }
 
     // 1. Grade
     desenharGrade(ctx, viewW, viewH);
@@ -528,8 +600,8 @@ const LousaCanvas = (() => {
     ctx.translate(state.camera.x, state.camera.y);
     ctx.scale(state.camera.zoom, state.camera.zoom);
 
-    const tl = screenToWorld(0, 0);
-    const br = screenToWorld(viewW, viewH);
+    const tl = toWorldCanvas(0, 0);
+    const br = toWorldCanvas(viewW, viewH);
     const ordenados = [...state.nodes].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
 
     for (const n of ordenados) {
@@ -635,26 +707,65 @@ const LousaCanvas = (() => {
       ctx.restore();
     }
 
-    // 6. Cursor de precisão da caneta (Mesa Digitalizadora 5080 LPI)
-    if (hoverPenScreen && interaction?.mode !== "erase" && (activeTool === "pen" || activeTool === "matrix")) {
-      const baseDiam = toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth;
-      const r = Math.max(3, (baseDiam * state.camera.zoom) / 2);
+    const overlayGpuAtivo =
+      typeof window !== "undefined" && window.InputCursorPT?.overlayAtivoNoCanvas?.("lousa-canvas");
+
+    // 6. Cursor de precisão da caneta (Mesa Digitalizadora 5080 LPI — contraste duplo)
+    if (!overlayGpuAtivo && hoverPenScreen && interaction?.mode !== "erase" && activeTool !== "eraser") {
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = toolOpts.penColor;
-      ctx.beginPath();
-      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      if (activeTool === "pen" || activeTool === "matrix") {
+        const baseDiam = typeof window !== "undefined" && window.LousaPinceis?.calcularDiametroVisualCursor
+          ? window.LousaPinceis.calcularDiametroVisualCursor(toolOpts.penType || (toolOpts.penHighlighter ? "highlighter" : "fineliner"), toolOpts.penWidth)
+          : (toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth);
+        const r = Math.max(3, (baseDiam * state.camera.zoom) / 2);
+        // Contorno escuro externo + anel claro interno (nunca some em tema claro ou escuro)
+        ctx.strokeStyle = "rgba(4, 8, 20, 0.88)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r + 0.8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(4, 8, 20, 0.9)";
+        ctx.beginPath();
+        ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = toolOpts.penColor;
+        ctx.beginPath();
+        ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Retículo duplo de alto contraste
+        ctx.strokeStyle = "rgba(4, 8, 20, 0.9)";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(hoverPenScreen.x - 7, hoverPenScreen.y);
+        ctx.lineTo(hoverPenScreen.x + 7, hoverPenScreen.y);
+        ctx.moveTo(hoverPenScreen.x, hoverPenScreen.y - 7);
+        ctx.lineTo(hoverPenScreen.x, hoverPenScreen.y + 7);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(hoverPenScreen.x - 6, hoverPenScreen.y);
+        ctx.lineTo(hoverPenScreen.x + 6, hoverPenScreen.y);
+        ctx.moveTo(hoverPenScreen.x, hoverPenScreen.y - 6);
+        ctx.lineTo(hoverPenScreen.x, hoverPenScreen.y + 6);
+        ctx.stroke();
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     // 7. Cursor da Borracha (círculo do tamanho real da área apagada)
     const posBorracha = hoverEraserScreen || (interaction?.mode === "erase" ? hoverPenScreen : null);
-    if (posBorracha && (activeTool === "eraser" || interaction?.mode === "erase")) {
+    if (!overlayGpuAtivo && posBorracha && (activeTool === "eraser" || interaction?.mode === "erase")) {
       const r = Math.max(2, toolOpts.eraserSize / 2);
       const apagando = interaction?.mode === "erase";
       ctx.save();
@@ -816,8 +927,9 @@ const LousaCanvas = (() => {
     if (!minimapCanvas || !minimapCtx || !canvas) return;
     const mw = minimapCanvas.width;
     const mh = minimapCanvas.height;
+    const temaClaro = ehTemaClaroAtivo();
     minimapCtx.clearRect(0, 0, mw, mh);
-    minimapCtx.fillStyle = "#081034";
+    minimapCtx.fillStyle = temaClaro ? "#e8e0cf" : "#081034";
     minimapCtx.fillRect(0, 0, mw, mh);
 
     const b = calcularBoundsTodos();
@@ -832,7 +944,9 @@ const LousaCanvas = (() => {
     minimapCtx.translate((mw - spanW * scale) / 2, (mh - spanH * scale) / 2);
     for (const n of state.nodes) {
       const nb = obterBoundsNode(n);
-      minimapCtx.fillStyle = selectedIds.has(n.id) ? "#f6c945" : "rgba(183, 208, 255, 0.55)";
+      minimapCtx.fillStyle = selectedIds.has(n.id)
+        ? (temaClaro ? "#2a56bd" : "#f6c945")
+        : (temaClaro ? "rgba(22, 38, 77, 0.45)" : "rgba(183, 208, 255, 0.55)");
       minimapCtx.fillRect(
         (nb.x - minX) * scale,
         (nb.y - minY) * scale,
@@ -1057,6 +1171,16 @@ const LousaCanvas = (() => {
           const [cc, rr] = k.split(",").map(Number);
           parts.push(`<rect x="${n.x + cc * cw}" y="${n.y + rr * ch}" width="${cw}" height="${ch}" fill="${n.cells[k]}"/>`);
         }
+      } else if (n.type === "swatch") {
+        const hex = n.meta?.hex || n.styles?.color || "#ff7eb6";
+        const esc = (v) => String(v || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        parts.push(`<rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="10" fill="#0b1644" stroke="rgba(247,244,235,0.28)"/>`);
+        parts.push(`<circle cx="${n.x + 28}" cy="${n.y + 32}" r="18" fill="${hex}"/>`);
+        parts.push(`<text x="${n.x + 54}" y="${n.y + 26}" fill="#f7f4eb" font-size="12" font-weight="700" font-family="sans-serif">${esc(n.meta?.nome || "Fio")}</text>`);
+        const sub = [n.meta?.marca, hex.toUpperCase()].filter(Boolean).join(" • ");
+        parts.push(`<text x="${n.x + 54}" y="${n.y + 42}" fill="#b7d0ff" font-size="10.5" font-family="sans-serif">${esc(sub)}</text>`);
+        const metaTxt = [n.meta?.tex ? `TEX ${n.meta.tex}` : "", n.meta?.lote ? `Lote ${n.meta.lote}` : "", n.meta?.agulha ? `Agulha: ${n.meta.agulha}` : ""].filter(Boolean).join(" | ");
+        if (metaTxt) parts.push(`<text x="${n.x + 12}" y="${n.y + 74}" fill="#f7f4eb" font-size="10" font-family="sans-serif">${esc(metaTxt)}</text>`);
       }
     }
     parts.push("</svg>");
