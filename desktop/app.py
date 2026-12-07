@@ -454,6 +454,8 @@ class PontoTramaDesktopApp:
 
     def _ao_fechar(self, *_args) -> None:
         try:
+            if hasattr(server, "CANAL_SSE"):
+                server.CANAL_SSE.encerrar_todos()
             if hasattr(server, "SYNC_MANAGER"):
                 server.SYNC_MANAGER.encerrar()
             self.http_server.shutdown()

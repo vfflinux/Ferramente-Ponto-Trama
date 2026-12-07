@@ -22,6 +22,30 @@
     { "mm": 15.0, "us": "Q", "uk": "—", "letra": "Q", "uso_comum": "Mantas gigantes, puffes" }
   ],
 
+  "agulhas_trico": [
+    { "mm": 2.0, "us": "0", "uk": "14", "letra": "—", "uso_comum": "Meias finas, rendas (Lace / Fingering)" },
+    { "mm": 2.25, "us": "1", "uk": "13", "letra": "—", "uso_comum": "Meias, luvas, peças de bebê" },
+    { "mm": 2.5, "us": "1.5", "uk": "12", "letra": "—", "uso_comum": "Meias anatômicas, barras delicadas" },
+    { "mm": 2.75, "us": "2", "uk": "12", "letra": "—", "uso_comum": "Meias, punhos, fios Fingering" },
+    { "mm": 3.0, "us": "2.5", "uk": "11", "letra": "—", "uso_comum": "Peças infantis, xales leves" },
+    { "mm": 3.25, "us": "3", "uk": "10", "letra": "—", "uso_comum": "Fios Sport / Baby, barras finas" },
+    { "mm": 3.5, "us": "4", "uk": "—", "letra": "—", "uso_comum": "Blusas leves, xales, fios Sport" },
+    { "mm": 3.75, "us": "5", "uk": "9", "letra": "—", "uso_comum": "Fios DK, suéteres meia-estação" },
+    { "mm": 4.0, "us": "6", "uk": "8", "letra": "—", "uso_comum": "Fios DK, barras de suéter, toucas" },
+    { "mm": 4.5, "us": "7", "uk": "7", "letra": "—", "uso_comum": "Lãs médias (Worsted), suéteres, golas" },
+    { "mm": 5.0, "us": "8", "uk": "6", "letra": "—", "uso_comum": "Suéteres clássicos, cachecóis, mantas" },
+    { "mm": 5.5, "us": "9", "uk": "5", "letra": "—", "uso_comum": "Fios Aran, coletes, cardigãs quentes" },
+    { "mm": 6.0, "us": "10", "uk": "4", "letra": "—", "uso_comum": "Fios Bulky, gorros e golas volumosas" },
+    { "mm": 6.5, "us": "10.5", "uk": "3", "letra": "—", "uso_comum": "Mantas encorpadas, casacos de inverno" },
+    { "mm": 7.0, "us": "10.75", "uk": "2", "letra": "—", "uso_comum": "Fios grossos, tricô solto" },
+    { "mm": 8.0, "us": "11", "uk": "0", "letra": "—", "uso_comum": "Fios Bulky / Chunky, cachecóis rápidos" },
+    { "mm": 9.0, "us": "13", "uk": "00", "letra": "—", "uso_comum": "Fios Super Bulky, golas maxi" },
+    { "mm": 10.0, "us": "15", "uk": "000", "letra": "—", "uso_comum": "Mantas chunky, peças estruturadas" },
+    { "mm": 12.0, "us": "17", "uk": "—", "letra": "—", "uso_comum": "Fios Jumbo, mantas maxi" },
+    { "mm": 15.0, "us": "19", "uk": "—", "letra": "—", "uso_comum": "Tricô gigante, lãs super grossas" },
+    { "mm": 19.0, "us": "35", "uk": "—", "letra": "—", "uso_comum": "Tricô extremo, mantas de braço" }
+  ],
+
   "espessura_fios": [
     {
       "cyc": 0,

@@ -1,0 +1,41 @@
+# Ponto & Trama — Bloqueio de ruído, caches, binários e dados sensíveis para IA
+__pycache__/
+*.pyc
+*.py[cod]
+.venv/
+venv/
+.vscode/
+node_modules/
+vendor/
+build/
+coverage/
+
+# Bancos locais, backups automáticos e chaves
+*.db
+*.db-wal
+*.db-shm
+*.keystore
+*.jks
+backup_pre_sync.json
+backend/database/.app-webview-data/
+
+# Artefatos gerados de empacotamento e cópias espelhadas
+dist/
+dist/*.deb
+*.deb
+*.apk
+*.apk.idsig
+mobile/android/assets/frontend/
+mobile/android/build/
+
+# Logs, mídias pesadas e minificados
+*.log
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.pdf
+*.zip
+*.min.js
+*.min.css

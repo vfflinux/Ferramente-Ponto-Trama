@@ -11,7 +11,8 @@ MOBILE_DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT_DIR="$(cd "$MOBILE_DIR/.." && pwd)"
 ANDROID_DIR="$MOBILE_DIR/android"
 ASSETS_FRONTEND="$ANDROID_DIR/assets/frontend"
-KEYSTORE="$MOBILE_DIR/ponto-e-trama-debug.keystore"
+KEYSTORE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/ponto-e-trama-keys"
+KEYSTORE="${PONTO_TRAMA_KEYSTORE:-$KEYSTORE_DIR/ponto-e-trama-debug.keystore}"
 APK_SAIDA="$MOBILE_DIR/ponto-e-trama.apk"
 VERSAO="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 
@@ -49,8 +50,8 @@ echo "🔄 Sincronizando frontend/ -> mobile/android/assets/frontend/..."
 rm -rf "$ASSETS_FRONTEND"
 mkdir -p "$ASSETS_FRONTEND"
 cp -r "$ROOT_DIR/frontend/." "$ASSETS_FRONTEND/"
-# Higiene e segurança: garante que nenhum .db ou .keystore entre nos assets empacotados do APK
-find "$ASSETS_FRONTEND" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" \) -exec rm -rf {} +
+# Higiene e segurança: garante que nenhum .db, .keystore, backup ou __pycache__ entre nos assets empacotados do APK
+find "$ASSETS_FRONTEND" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
 if [ -f "$ROOT_DIR/scripts/otimizar-build.py" ]; then
   python3 "$ROOT_DIR/scripts/otimizar-build.py" "$ASSETS_FRONTEND"
 fi
@@ -88,6 +89,8 @@ echo "📐 Alinhando APK (zipalign)..."
 
 if [ ! -f "$KEYSTORE" ]; then
   echo "🔑 Gerando chave de assinatura local..."
+  mkdir -p "$(dirname "$KEYSTORE")"
+  chmod 700 "$(dirname "$KEYSTORE")"
   keytool -genkeypair -v \
     -keystore "$KEYSTORE" \
     -storepass pontoetrama \

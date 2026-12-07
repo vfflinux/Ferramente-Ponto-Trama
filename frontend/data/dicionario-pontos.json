@@ -345,7 +345,15 @@
       "categoria": "especiais",
       "siglas": { "pt": ["mt", "meia torcido"], "us": ["ktbl", "k1tbl"], "uk": ["ktbl", "k1tbl"], "es": ["der ret", "dt"] },
       "nomes": { "pt": "Meia Torcido (Alça de Trás)", "us": "Knit Through Back Loop", "uk": "Knit Through Back Loop", "es": "Derecho Retorcido" },
-      "descricao": "Tricota o ponto meia pegando pela alça traseira, torcendo a base do ponto."
+      "descricao": "Tricota o mesmo ponto pela alça traseira, torcendo a base do ponto."
+    },
+    {
+      "id": "ponto_borda",
+      "tecnica": "trico",
+      "categoria": "especiais",
+      "siglas": { "pt": ["p.borda", "pborda", "p.b."], "us": ["edge st", "selvage"], "uk": ["edge st", "selvedge"], "es": ["p. orillo", "orillo"] },
+      "nomes": { "pt": "Ponto de Borda", "us": "Selvage / Edge Stitch", "uk": "Selvedge / Edge Stitch", "es": "Punto de Orillo" },
+      "descricao": "Primeiro e último ponto da carreira usados para dar acabamento reto ou facilitar costuras no tricô."
     },
     {
       "id": "wyif",

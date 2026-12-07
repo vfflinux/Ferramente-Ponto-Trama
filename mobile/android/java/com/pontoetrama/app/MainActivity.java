@@ -11,6 +11,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.LruCache;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,11 +29,16 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -42,7 +48,6 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -63,23 +68,33 @@ public class MainActivity extends Activity {
     private static final int REQ_ZXING_SCANNER = 1004;
     private static final String HOST_LOCAL = "appassets.androidplatform.net";
     private static final String URL_INICIAL = "https://" + HOST_LOCAL + "/index.html";
+    private static final String STATE_ARQUIVO_PENDENTE = "pt_arquivo_pendente_salvar";
+    private static final int LIMITE_CACHE_ASSETS_BYTES = 6 * 1024 * 1024;
 
     private FrameLayout rootContainer;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebCameraRequest;
     private boolean aguardandoPermissaoParaWeb = false;
-    private String conteudoPendenteSalvar;
-    private byte[] bytesPendentesSalvar;
-    private final Map<String, byte[]> cacheAssets = new ConcurrentHashMap<>();
+    private String caminhoArquivoTempSalvar;
+    private final LruCache<String, byte[]> cacheAssets = new LruCache<String, byte[]>(LIMITE_CACHE_ASSETS_BYTES) {
+        @Override
+        protected int sizeOf(String key, byte[] value) {
+            return value != null ? value.length : 0;
+        }
+    };
     private final ExecutorService lanExecutor = Executors.newCachedThreadPool();
     private volatile boolean interceptarBotoesVolume = false;
+    private OnBackInvokedCallback predictiveBackCallback;
 
     @SuppressLint("SetJavaScriptEnabled")
     @SuppressWarnings("deprecation")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            caminhoArquivoTempSalvar = savedInstanceState.getString(STATE_ARQUIVO_PENDENTE);
+        }
 
         final int corInicial = Color.parseColor("#010736");
         aplicarCorBarrasSistema(corInicial);
@@ -135,7 +150,7 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
-        settings.setAllowFileAccess(true);
+        settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(false);
@@ -260,7 +275,54 @@ public class MainActivity extends Activity {
             }
         });
 
+        if (Build.VERSION.SDK_INT >= 33) {
+            predictiveBackCallback = this::processarNavegacaoVoltar;
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                predictiveBackCallback
+            );
+        }
+
         webView.loadUrl(URL_INICIAL);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (caminhoArquivoTempSalvar != null) {
+            outState.putString(STATE_ARQUIVO_PENDENTE, caminhoArquivoTempSalvar);
+        }
+    }
+
+    private boolean gravarBytesTempParaSalvar(byte[] dados) {
+        limparArquivoTempSalvar();
+        if (dados == null) return false;
+        try {
+            File temp = File.createTempFile("pt_pending_save_", ".tmp", getCacheDir());
+            try (FileOutputStream fos = new FileOutputStream(temp)) {
+                fos.write(dados);
+                fos.flush();
+            }
+            caminhoArquivoTempSalvar = temp.getAbsolutePath();
+            return true;
+        } catch (IOException e) {
+            caminhoArquivoTempSalvar = null;
+            return false;
+        }
+    }
+
+    private void limparArquivoTempSalvar() {
+        if (caminhoArquivoTempSalvar != null) {
+            try {
+                File f = new File(caminhoArquivoTempSalvar);
+                if (f.exists()) {
+                    //noinspection ResultOfMethodCallIgnored
+                    f.delete();
+                }
+            } catch (Exception ignored) {
+            }
+            caminhoArquivoTempSalvar = null;
+        }
     }
 
     private static boolean isHostLanPrivado(String host) {
@@ -320,16 +382,34 @@ public class MainActivity extends Activity {
             if (rootContainer != null) {
                 rootContainer.setBackgroundColor(cor);
             }
+            double r = Color.red(cor) / 255.0;
+            double g = Color.green(cor) / 255.0;
+            double b = Color.blue(cor) / 255.0;
+            double luminancia = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            boolean fundoClaro = luminancia > 0.5;
+
             if (Build.VERSION.SDK_INT >= 30) {
                 WindowInsetsController ctrl = getWindow().getInsetsController();
                 if (ctrl != null) {
-                    // Ícones brancos nítidos sobre a barra escura da marca em todos os temas
-                    ctrl.setSystemBarsAppearance(
-                        0,
-                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    );
+                    int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    ctrl.setSystemBarsAppearance(fundoClaro ? mask : 0, mask);
                 }
+            } else {
+                View decor = getWindow().getDecorView();
+                int flags = decor.getSystemUiVisibility();
+                if (fundoClaro) {
+                    flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                } else {
+                    flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    }
+                }
+                decor.setSystemUiVisibility(flags);
             }
         } catch (Exception ignored) {
         }
@@ -382,8 +462,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void salvarArquivo(final String nomeArquivo, final String conteudo) {
-            conteudoPendenteSalvar = conteudo;
-            bytesPendentesSalvar = null;
+            byte[] dados = (conteudo != null ? conteudo : "").getBytes(StandardCharsets.UTF_8);
+            if (!gravarBytesTempParaSalvar(dados)) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erro ao preparar arquivo temporário.", Toast.LENGTH_SHORT).show());
+                return;
+            }
             runOnUiThread(() -> {
                 try {
                     Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -392,7 +475,7 @@ public class MainActivity extends Activity {
                     intent.putExtra(Intent.EXTRA_TITLE, nomeArquivo != null ? nomeArquivo : "ponto-e-trama-backup.json");
                     startActivityForResult(intent, REQ_SAVE_FILE);
                 } catch (Exception e) {
-                    conteudoPendenteSalvar = null;
+                    limparArquivoTempSalvar();
                     Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
                 }
             });
@@ -400,11 +483,15 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void salvarArquivoBase64(final String nomeArquivo, final String mimeType, final String base64Conteudo) {
+            byte[] decodificado;
             try {
-                bytesPendentesSalvar = android.util.Base64.decode(base64Conteudo, android.util.Base64.DEFAULT);
-                conteudoPendenteSalvar = null;
+                decodificado = android.util.Base64.decode(base64Conteudo, android.util.Base64.DEFAULT);
             } catch (Exception e) {
-                bytesPendentesSalvar = null;
+                limparArquivoTempSalvar();
+                return;
+            }
+            if (!gravarBytesTempParaSalvar(decodificado)) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Erro ao preparar arquivo temporário.", Toast.LENGTH_SHORT).show());
                 return;
             }
             runOnUiThread(() -> {
@@ -415,7 +502,7 @@ public class MainActivity extends Activity {
                     intent.putExtra(Intent.EXTRA_TITLE, nomeArquivo != null ? nomeArquivo : "ponto-e-trama-arquivo.png");
                     startActivityForResult(intent, REQ_SAVE_FILE);
                 } catch (Exception e) {
-                    bytesPendentesSalvar = null;
+                    limparArquivoTempSalvar();
                     Toast.makeText(MainActivity.this, "Não foi possível abrir o seletor de arquivos.", Toast.LENGTH_SHORT).show();
                 }
             });
@@ -551,23 +638,26 @@ public class MainActivity extends Activity {
             return;
         }
         if (requestCode == REQ_SAVE_FILE) {
-            if (resultCode == RESULT_OK && data != null && data.getData() != null && (conteudoPendenteSalvar != null || bytesPendentesSalvar != null)) {
-                try (OutputStream os = getContentResolver().openOutputStream(data.getData())) {
-                    if (os != null) {
-                        if (bytesPendentesSalvar != null) {
-                            os.write(bytesPendentesSalvar);
-                        } else {
-                            os.write(conteudoPendenteSalvar.getBytes(StandardCharsets.UTF_8));
+            if (resultCode == RESULT_OK && data != null && data.getData() != null && caminhoArquivoTempSalvar != null) {
+                File arquivoOrigem = new File(caminhoArquivoTempSalvar);
+                if (arquivoOrigem.exists()) {
+                    try (InputStream fis = new FileInputStream(arquivoOrigem);
+                         OutputStream os = getContentResolver().openOutputStream(data.getData())) {
+                        if (os != null) {
+                            byte[] buf = new byte[8192];
+                            int lidos;
+                            while ((lidos = fis.read(buf)) != -1) {
+                                os.write(buf, 0, lidos);
+                            }
+                            os.flush();
+                            Toast.makeText(this, "Arquivo salvo no celular!", Toast.LENGTH_SHORT).show();
                         }
-                        os.flush();
-                        Toast.makeText(this, "Arquivo salvo no celular!", Toast.LENGTH_SHORT).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Erro ao salvar arquivo.", Toast.LENGTH_SHORT).show();
                     }
-                } catch (Exception e) {
-                    Toast.makeText(this, "Erro ao salvar arquivo.", Toast.LENGTH_SHORT).show();
                 }
             }
-            conteudoPendenteSalvar = null;
-            bytesPendentesSalvar = null;
+            limparArquivoTempSalvar();
             return;
         }
         if (requestCode == REQ_ZXING_SCANNER) {
@@ -600,9 +690,7 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
-    @SuppressWarnings("deprecation")
-    @Override
-    public void onBackPressed() {
+    private void processarNavegacaoVoltar() {
         if (webView != null) {
             webView.evaluateJavascript(
                 "(function(){" +
@@ -623,13 +711,28 @@ public class MainActivity extends Activity {
                 "})()",
                 value -> {
                     if (value == null || value.contains("exit")) {
-                        runOnUiThread(MainActivity.super::onBackPressed);
+                        runOnUiThread(this::encerrarOuMinimizarApp);
                     }
                 }
             );
         } else {
+            encerrarOuMinimizarApp();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void encerrarOuMinimizarApp() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            finish();
+        } else {
             super.onBackPressed();
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        processarNavegacaoVoltar();
     }
 
     @Override
@@ -654,8 +757,18 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (Build.VERSION.SDK_INT >= 33 && predictiveBackCallback != null) {
+            try {
+                getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(predictiveBackCallback);
+            } catch (Exception ignored) {
+            }
+            predictiveBackCallback = null;
+        }
+        if (isFinishing()) {
+            limparArquivoTempSalvar();
+        }
         lanExecutor.shutdownNow();
-        cacheAssets.clear();
+        cacheAssets.evictAll();
         if (webView != null) {
             webView.destroy();
         }

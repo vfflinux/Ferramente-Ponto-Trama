@@ -1411,11 +1411,59 @@ const CalculadoraPrecificacao = (() => {
     }
   }
 
+  function calcularValoresPuros({ linhas = [], horasGastas = 0, valorHora = 0, valorAcessorios = 0, margemLucro = 0 } = {}) {
+    let subtotalLinhas = 0;
+    const listaDiscriminada = [];
+
+    for (const l of linhas) {
+      if (!l || typeof l !== "object") continue;
+      const valorDigitado = Math.max(0, parseFloat(l.valor) || 0);
+      const qtdDigitada = Math.max(0, parseFloat(l.qtd) || 0);
+      const unidade = l.unidade === "g" ? "g" : "un";
+      const pesoNovelo = Number(l.peso_novelo_g ?? l.fio?.peso_novelo_g) || 0;
+      if (valorDigitado <= 0 || qtdDigitada <= 0) continue;
+
+      let custoItem = 0;
+      if (unidade === "g" && pesoNovelo > 0) {
+        custoItem = (valorDigitado / pesoNovelo) * qtdDigitada;
+      } else {
+        custoItem = valorDigitado * qtdDigitada;
+      }
+      subtotalLinhas += custoItem;
+      listaDiscriminada.push({
+        nome: l.nome || "Linha de crochê/tricô",
+        valorOriginal: valorDigitado,
+        qtd: qtdDigitada,
+        unidade,
+        custoItem
+      });
+    }
+
+    const subtotalMaoObra = Math.max(0, parseFloat(horasGastas) || 0) * Math.max(0, parseFloat(valorHora) || 0);
+    const subtotalAcessorios = Math.max(0, parseFloat(valorAcessorios) || 0);
+    const custoTotal = subtotalLinhas + subtotalMaoObra + subtotalAcessorios;
+    const margemPercentual = Math.max(0, parseFloat(margemLucro) || 0);
+    const precoVenda = custoTotal * (1 + margemPercentual / 100);
+    const lucroReal = precoVenda - custoTotal;
+
+    return {
+      subtotalLinhas,
+      subtotalMaoObra,
+      subtotalAcessorios,
+      custoTotal,
+      margemPercentual,
+      precoVenda,
+      lucroReal,
+      listaDiscriminada
+    };
+  }
+
   return {
     init,
     carregarDoProjeto,
     flushParaProjeto,
     limparDoProjeto,
+    calcularValoresPuros,
     calcularPrecificacao,
     adicionarLinha,
     removerLinha,

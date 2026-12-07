@@ -35,6 +35,29 @@ const TabelasConversao = (() => {
       { mm: 12.0, us: "P-16", uk: "—", letra: "P", uso_comum: "Maxi crochê, fios jumbo" },
       { mm: 15.0, us: "Q", uk: "—", letra: "Q", uso_comum: "Mantas gigantes, puffes" }
     ],
+    agulhas_trico: [
+      { mm: 2.0, us: "0", uk: "14", letra: "—", uso_comum: "Meias finas, rendas (Lace / Fingering)" },
+      { mm: 2.25, us: "1", uk: "13", letra: "—", uso_comum: "Meias, luvas, peças de bebê" },
+      { mm: 2.5, us: "1.5", uk: "12", letra: "—", uso_comum: "Meias anatômicas, barras delicadas" },
+      { mm: 2.75, us: "2", uk: "12", letra: "—", uso_comum: "Meias, punhos, fios Fingering" },
+      { mm: 3.0, us: "2.5", uk: "11", letra: "—", uso_comum: "Peças infantis, xales leves" },
+      { mm: 3.25, us: "3", uk: "10", letra: "—", uso_comum: "Fios Sport / Baby, barras finas" },
+      { mm: 3.5, us: "4", uk: "—", letra: "—", uso_comum: "Blusas leves, xales, fios Sport" },
+      { mm: 3.75, us: "5", uk: "9", letra: "—", uso_comum: "Fios DK, suéteres meia-estação" },
+      { mm: 4.0, us: "6", uk: "8", letra: "—", uso_comum: "Fios DK, barras de suéter, toucas" },
+      { mm: 4.5, us: "7", uk: "7", letra: "—", uso_comum: "Lãs médias (Worsted), suéteres, golas" },
+      { mm: 5.0, us: "8", uk: "6", letra: "—", uso_comum: "Suéteres clássicos, cachecóis, mantas" },
+      { mm: 5.5, us: "9", uk: "5", letra: "—", uso_comum: "Fios Aran, coletes, cardigãs quentes" },
+      { mm: 6.0, us: "10", uk: "4", letra: "—", uso_comum: "Fios Bulky, gorros e golas volumosas" },
+      { mm: 6.5, us: "10.5", uk: "3", letra: "—", uso_comum: "Mantas encorpadas, casacos de inverno" },
+      { mm: 7.0, us: "10.75", uk: "2", letra: "—", uso_comum: "Fios grossos, tricô solto" },
+      { mm: 8.0, us: "11", uk: "0", letra: "—", uso_comum: "Fios Bulky / Chunky, cachecóis rápidos" },
+      { mm: 9.0, us: "13", uk: "00", letra: "—", uso_comum: "Fios Super Bulky, golas maxi" },
+      { mm: 10.0, us: "15", uk: "000", letra: "—", uso_comum: "Mantas chunky, peças estruturadas" },
+      { mm: 12.0, us: "17", uk: "—", letra: "—", uso_comum: "Fios Jumbo, mantas maxi" },
+      { mm: 15.0, us: "19", uk: "—", letra: "—", uso_comum: "Tricô gigante, lãs super grossas" },
+      { mm: 19.0, us: "35", uk: "—", letra: "—", uso_comum: "Tricô extremo, mantas de braço" }
+    ],
     espessura_fios: [
       { cyc: 0, nome_internacional: "Lace", nome_pt: "Renda / Super Fino", tex_min: 0, tex_max: 150, agulha_sugerida_mm: "1.25 – 2.25", exemplos_br: ["Cléa 1000 (151)", "Cléa 5 (196 - transição)", "Anne dupla não se aplica"] },
       { cyc: 1, nome_internacional: "Super Fine (Fingering / Sock)", nome_pt: "Fino / Bebê", tex_min: 151, tex_max: 250, agulha_sugerida_mm: "2.25 – 3.5", exemplos_br: ["Mais Bebê (200)", "Fio Brisa (200)", "Cléa 5 (196)"] },
@@ -271,6 +294,7 @@ const TabelasConversao = (() => {
 
   let dados = DADOS_EMBUTIDOS;
   let abaAtiva = "agulhas"; // 'agulhas' | 'fios' | 'medidas'
+  let tecnicaAgulha = "croche"; // 'croche' | 'trico'
   let subcategoriaAtiva = "toucas";
   let unidadeAtiva = "cm"; // 'cm' | 'pol'
   let termoBusca = "";
@@ -469,8 +493,17 @@ const TabelasConversao = (() => {
   // LÓGICA DO CONVERSOR RÁPIDO (RF02)
   // ==========================================================================
 
+  function obterListaAgulhasAtiva() {
+    if (tecnicaAgulha === "trico") {
+      return Array.isArray(dados.agulhas_trico) && dados.agulhas_trico.length > 0
+        ? dados.agulhas_trico
+        : DADOS_EMBUTIDOS.agulhas_trico;
+    }
+    return dados.agulhas_croche || DADOS_EMBUTIDOS.agulhas_croche;
+  }
+
   function buscarConversaoAgulha(sistema, entradaBruta) {
-    const lista = dados.agulhas_croche || [];
+    const lista = obterListaAgulhasAtiva();
     const txt = String(entradaBruta || "").trim();
     if (!txt) return { item: null, exato: false, vazio: true };
 
@@ -562,7 +595,7 @@ const TabelasConversao = (() => {
   // ==========================================================================
 
   function filtrarAgulhas(q) {
-    const lista = dados.agulhas_croche || [];
+    const lista = obterListaAgulhasAtiva();
     if (!q) return lista;
     const normQ = normalizar(q).replace(/mm$/i, "").trim();
     const numQ = parseFloat(normQ.replace(",", "."));
@@ -833,7 +866,7 @@ const TabelasConversao = (() => {
     if (el.datalistConversor) {
       let opcoes = [];
       if (abaAtiva === "agulhas") {
-        const lista = dados.agulhas_croche || [];
+        const lista = obterListaAgulhasAtiva();
         if (sistemaAtual === "mm") opcoes = lista.map((a) => String(a.mm));
         else if (sistemaAtual === "us") opcoes = lista.filter((a) => a.us !== "—").map((a) => a.us);
         else if (sistemaAtual === "uk") opcoes = lista.filter((a) => a.uk !== "—").map((a) => a.uk);
@@ -1000,22 +1033,44 @@ const TabelasConversao = (() => {
     const q = termoBusca.trim();
 
     if (abaAtiva === "agulhas") {
+      const listaBase = obterListaAgulhasAtiva();
       const linhas = filtrarAgulhas(q);
-      atualizarStatusContagem(linhas.length, (dados.agulhas_croche || []).length, "agulha(s)");
+      const isTrico = tecnicaAgulha === "trico";
+      atualizarStatusContagem(linhas.length, listaBase.length, isTrico ? "agulha(s) de tricô" : "agulha(s) de crochê");
+
+      const barraTecnicaHtml = `
+        <div class="conv-subbarra-tecnica" role="group" aria-label="Separar conversão de agulhas por técnica" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+          <div style="display:inline-flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="conv-chip-sub ${!isTrico ? "ativo" : ""}" data-ag-tec="croche" aria-pressed="${!isTrico}">Agulhas de Crochê</button>
+            <button type="button" class="conv-chip-sub ${isTrico ? "ativo" : ""}" data-ag-tec="trico" aria-pressed="${isTrico}">Agulhas de Tricô</button>
+          </div>
+          <span style="font-size:12px;opacity:0.78">${isTrico ? "Numeração US/UK de Tricô (sem letras)" : "Numeração US/UK e Letras de Crochê"}</span>
+        </div>
+      `;
 
       if (linhas.length === 0) {
         renderizarEstadoVazio(q);
+        el.tabelaArea.insertAdjacentHTML("afterbegin", barraTecnicaHtml);
+        el.tabelaArea.querySelectorAll("[data-ag-tec]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            tecnicaAgulha = btn.dataset.agTec === "trico" ? "trico" : "croche";
+            if (tecnicaAgulha === "trico" && sistemaAgulha === "letra") sistemaAgulha = "mm";
+            renderizarConversor();
+            renderizarTabela();
+          });
+        });
         return;
       }
 
       el.tabelaArea.innerHTML = `
-        <table class="conv-tabela" aria-label="Tabela de conversão de agulhas de crochê">
+        ${barraTecnicaHtml}
+        <table class="conv-tabela" aria-label="Tabela de conversão de agulhas de ${isTrico ? "tricô" : "crochê"}">
           <thead>
             <tr>
               <th scope="col">Milímetros (mm)</th>
-              <th scope="col">Padrão US</th>
-              <th scope="col">Padrão UK</th>
-              <th scope="col">Letra</th>
+              <th scope="col">Padrão US (${isTrico ? "Tricô" : "Crochê"})</th>
+              <th scope="col">Padrão UK / Canadá</th>
+              ${isTrico ? "" : '<th scope="col">Letra</th>'}
               <th scope="col">Uso Comum</th>
               <th scope="col" class="col-acao">Ação</th>
             </tr>
@@ -1023,15 +1078,15 @@ const TabelasConversao = (() => {
           <tbody>
             ${linhas
               .map((a) => {
-                const rowId = `agulha:${a.mm}`;
+                const rowId = `agulha:${tecnicaAgulha}:${a.mm}`;
                 const dest = linhasDestacadas.has(rowId);
                 const copia = textoCopiaAgulha(a);
                 return `
                   <tr class="${dest ? "linha-destacada" : ""}" data-row-id="${escapeHtml(rowId)}" tabindex="0" aria-selected="${dest}">
                     <td data-label="Milímetros (mm)"><strong>${escapeHtml(formatarMm(a.mm))}</strong></td>
                     <td data-label="Padrão US">${escapeHtml(a.us)}</td>
-                    <td data-label="Padrão UK">${escapeHtml(a.uk)}</td>
-                    <td data-label="Letra">${escapeHtml(a.letra)}</td>
+                    <td data-label="Padrão UK / Canadá">${escapeHtml(a.uk)}</td>
+                    ${isTrico ? "" : `<td data-label="Letra">${escapeHtml(a.letra)}</td>`}
                     <td data-label="Uso Comum" class="col-descricao">${escapeHtml(a.uso_comum)}</td>
                     <td data-label="Ação" class="col-acao">
                       <button type="button" class="btn-conv-copiar" data-copiar="${escapeHtml(copia)}" title="Copiar referência da agulha">
@@ -1046,6 +1101,14 @@ const TabelasConversao = (() => {
           </tbody>
         </table>
       `;
+      el.tabelaArea.querySelectorAll("[data-ag-tec]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tecnicaAgulha = btn.dataset.agTec === "trico" ? "trico" : "croche";
+          if (tecnicaAgulha === "trico" && sistemaAgulha === "letra") sistemaAgulha = "mm";
+          renderizarConversor();
+          renderizarTabela();
+        });
+      });
       return;
     }
 

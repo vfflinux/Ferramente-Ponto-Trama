@@ -1,6 +1,6 @@
 /* ==========================================================================
    PONTO & TRAMA — SISTEMA DE TEMAS HARMONIZADOS, FONTE E ACESSIBILIDADE
-   Carregado por último no index.html para harmonizar todas as 10 ferramentas
+   Carregado por último no index.html para harmonizar todas as 13+ ferramentas
    com contraste AA/AAA nos modos:
      1. Clássico (padrão :root em global.css)
      2. Noite Profunda ([data-tema="noite"])
@@ -76,12 +76,23 @@
   --azul-medio-opacidade-55: rgba(28, 47, 92, 0.62);
   --azul-medio-opacidade-50: rgba(28, 47, 92, 0.54);
   --azul-medio-opacidade-40: rgba(28, 47, 92, 0.42);
+
+  --superficie-input: #060b18;
+  --dt-bar: #050812;
+  --dt-header: #111b36;
+  --dt-header-border: rgba(247, 241, 222, 0.14);
+  --dt-bg: #0a1020;
+  --dt-surface: #0f172b;
+  --dt-surface-2: #131e38;
+  --dt-modal: #0d1529;
+  --dt-input: #060b18;
+  --dt-border: rgba(247, 241, 222, 0.15);
+  --dt-ink: #f7f1de;
+  --dt-grad-hero: linear-gradient(135deg, #131e38 0%, #070d1c 100%);
 }
 
-:root[data-tema="noite"] .barraLateral,
-:root[data-tema="noite"] .barraLateral .icon,
-:root[data-tema="noite"] .nav-mobile-inferior {
-  background-color: #050812;
+:root[data-tema="noite"] :is(.barraLateral, .barraLateral .icon, .nav-mobile-inferior) {
+  background-color: var(--dt-bar);
   border-right: 1px solid rgba(247, 241, 222, 0.1);
 }
 
@@ -91,13 +102,13 @@
 }
 
 :root[data-tema="noite"] .nav-mob-btn.ativo {
-  background-color: #18284d;
-  color: #f7f1de;
+  background-color: var(--cor-destaque);
+  color: var(--dt-ink);
 }
 
 :root[data-tema="noite"] .cabecalho {
-  background-color: #111b36;
-  border-bottom: 1px solid rgba(247, 241, 222, 0.14);
+  background-color: var(--dt-header);
+  border-bottom: 1px solid var(--dt-header-border);
 }
 
 :root[data-tema="noite"] .barra-projeto-ativo {
@@ -105,35 +116,28 @@
   border-bottom-color: rgba(247, 241, 222, 0.16);
 }
 
-/* Superfícies elevadas coesas em Noite Profunda */
-:root[data-tema="noite"] .bloco-config,
-:root[data-tema="noite"] .ws-card,
-:root[data-tema="noite"] .barra-controle-projetos,
-:root[data-tema="noite"] .barra-controle-banco,
-:root[data-tema="noite"] .barra-filtros-fios,
-:root[data-tema="noite"] .barra-abas-biblioteca,
-:root[data-tema="noite"] .coluna-editor-receita,
-:root[data-tema="noite"] .coluna-leitor-linhas,
-:root[data-tema="noite"] .barra-arquivo-receita,
-:root[data-tema="noite"] .area-viewer-receita,
-:root[data-tema="noite"] .bloco-precificacao,
-:root[data-tema="noite"] .card-amostra,
-:root[data-tema="noite"] .card-banco-amostra,
-:root[data-tema="noite"] .card-fio,
-:root[data-tema="noite"] .card-bib,
-:root[data-tema="noite"] .card-contador,
-:root[data-tema="noite"] .tabela-wrapper-biblioteca {
-  background: #0f172b;
-  border-color: rgba(247, 241, 222, 0.15);
+/* Superfícies elevadas coesas em Noite Profunda (via tokens --dt-*) */
+:root[data-tema="noite"] :is(
+  .bloco-config, .ws-card, .barra-controle-projetos, .barra-controle-banco,
+  .barra-filtros-fios, .barra-abas-biblioteca, .coluna-editor-receita,
+  .coluna-leitor-linhas, .barra-arquivo-receita, .area-viewer-receita,
+  .bloco-precificacao, .card-amostra, .card-banco-amostra, .card-fio,
+  .card-bib, .card-contador, .tabela-wrapper-biblioteca,
+  .graf-barra-ferramentas, .graf-barra-palco, .graf-barra-config-exec,
+  .graf-palco-wrap, .graf-painel-paleta, .graf-barra-execucao, .modal-box-graf,
+  .card-calc-aum-dim, .barra-controles-tradutor, .coluna-tradutor-entrada,
+  .coluna-tradutor-saida, .tabela-dicionario-wrap,
+  .home-metrica-card, .home-atalho-btn, .home-recente-card
+) {
+  background: var(--dt-surface);
+  border-color: var(--dt-border);
 }
 
 :root[data-tema="noite"] .card-bib:hover {
   background: #14203b;
 }
 
-:root[data-tema="noite"] .card-resultado-precificacao,
-:root[data-tema="noite"] .card-resultado-amostra,
-:root[data-tema="noite"] .card-modo-avancado {
+:root[data-tema="noite"] :is(.card-resultado-precificacao, .card-resultado-amostra, .card-modo-avancado) {
   background: linear-gradient(180deg, #13203d 0%, #091020 100%);
   border-color: rgba(247, 241, 222, 0.18);
 }
@@ -148,165 +152,77 @@
   border-color: rgba(247, 241, 222, 0.2);
 }
 
-:root[data-tema="noite"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo {
-  background: #f7f1de;
-  color: #050812;
-  border-color: #f7f1de;
+:root[data-tema="noite"] :is(.card-pasta-projeto.projeto-na-bancada .pasta-aba-topo, .btn-dossie-retirar) {
+  background: var(--dt-ink);
+  color: var(--dt-bar);
+  border-color: var(--dt-ink);
 }
 
 /* Modais, Drawers e Dropdowns em Noite Profunda */
-:root[data-tema="noite"] .telinha-dossie-pasta,
-:root[data-tema="noite"] .drawer-form-proj,
-:root[data-tema="noite"] .drawer-proj-rodape,
-:root[data-tema="noite"] .modal-box-cfg,
-:root[data-tema="noite"] .modal-confirmar-proj,
-:root[data-tema="noite"] .modal-conteudo-fio,
-:root[data-tema="noite"] .modal-conteudo-detalhes,
-:root[data-tema="noite"] .modal-conteudo-confirmar,
-:root[data-tema="noite"] .modal-conteudo-banco,
-:root[data-tema="noite"] .modal-confirmar-banco,
-:root[data-tema="noite"] .modal-confirmar-bib,
-:root[data-tema="noite"] .modal-box-amostra,
-:root[data-tema="noite"] .drawer-consulta-estoque,
-:root[data-tema="noite"] .drawer-painel-bib,
-:root[data-tema="noite"] .dropdown-pasta-card,
-:root[data-tema="noite"] .menu-status-ws,
-:root[data-tema="noite"] .menu-backup-popup,
-:root[data-tema="noite"] .dropdown-card-banco,
-:root[data-tema="noite"] .lightbox-proj-box {
-  background: #0d1529;
+:root[data-tema="noite"] :is(
+  .telinha-dossie-pasta, .drawer-form-proj, .drawer-proj-rodape, .modal-box-cfg,
+  .modal-confirmar-proj, .modal-conteudo-fio, .modal-conteudo-detalhes,
+  .modal-conteudo-confirmar, .modal-conteudo-banco, .modal-confirmar-banco,
+  .modal-confirmar-bib, .modal-box-amostra, .drawer-consulta-estoque,
+  .drawer-painel-bib, .dropdown-pasta-card, .menu-status-ws, .menu-backup-popup,
+  .dropdown-card-banco, .lightbox-proj-box, .modal-conteudo-simulador,
+  .dock-simulador-cores, .modal-busca-global-caixa
+) {
+  background: var(--dt-modal);
   border-color: rgba(247, 241, 222, 0.22);
 }
 
-:root[data-tema="noite"] .modal-banco-topo,
-:root[data-tema="noite"] .modal-banco-rodape,
-:root[data-tema="noite"] .modal-amostra-topo,
-:root[data-tema="noite"] .modal-cfg-topo,
-:root[data-tema="noite"] .drawer-topo,
-:root[data-tema="noite"] .drawer-busca,
-:root[data-tema="noite"] .drawer-rodape-aviamentos,
-:root[data-tema="noite"] .drawer-bib-topo,
-:root[data-tema="noite"] .drawer-bib-rodape,
-:root[data-tema="noite"] .detalhes-cabecalho,
-:root[data-tema="noite"] .detalhes-rodape,
-:root[data-tema="noite"] .abas-modal-fio,
-:root[data-tema="noite"] .tabela-biblioteca thead th {
-  background-color: #131e38;
-  border-color: rgba(247, 241, 222, 0.14);
+/* Sub-superfícies elevadas e topos de modal em Noite Profunda */
+:root[data-tema="noite"] :is(
+  .modal-banco-topo, .modal-banco-rodape, .modal-amostra-topo, .modal-cfg-topo,
+  .drawer-topo, .drawer-busca, .drawer-rodape-aviamentos, .drawer-bib-topo,
+  .drawer-bib-rodape, .detalhes-cabecalho, .detalhes-rodape, .abas-modal-fio,
+  .tabela-biblioteca thead th, .ws-contador-principal, .ficha-arquivo,
+  .diagnostico-banco-cfg, .ws-etapa-item, .ws-fio-card, .ws-agulha-linha,
+  .ws-atalho-card, .accordion-proj, .sobre-item-cfg, .stepper-amostra,
+  .preview-amostra-box, .resumo-densidade-amostra, .item-amostra-salva,
+  .tarja-materiais-avancado, .box-novo-ponto-rapido, .bloco-consumo-fio-amostra,
+  .bloco-form-banco, .det-info-box, .det-banco-link-box, .det-banco-notas-box,
+  .linha-info-estoque, .card-fio-drawer, .bloco-identificacao-destaque,
+  .detalhes-secao-card, .bloco-campos-dinamicos, .calc-pacote-bib, .card-tema-cfg,
+  .dic-cabecalho-lista, .pills-tecnica-dic, .btn-sync-dir, .sync-url-box,
+  .resultado-calc-aum-dim, .receita-pronta-ad, .grupo-pill-ad,
+  .saida-tradutor-receita, .popover-termo-traduzido, .item-baixa-estoque
+) {
+  background: var(--dt-surface-2);
+  border-color: var(--dt-border);
 }
 
-/* Sub-superfícies elevadas em Noite Profunda */
-:root[data-tema="noite"] .ws-contador-principal,
-:root[data-tema="noite"] .ficha-arquivo,
-:root[data-tema="noite"] .diagnostico-banco-cfg,
-:root[data-tema="noite"] .ws-etapa-item,
-:root[data-tema="noite"] .ws-fio-card,
-:root[data-tema="noite"] .ws-agulha-linha,
-:root[data-tema="noite"] .ws-atalho-card,
-:root[data-tema="noite"] .accordion-proj,
-:root[data-tema="noite"] .sobre-item-cfg,
-:root[data-tema="noite"] .stepper-amostra,
-:root[data-tema="noite"] .preview-amostra-box,
-:root[data-tema="noite"] .resumo-densidade-amostra,
-:root[data-tema="noite"] .item-amostra-salva,
-:root[data-tema="noite"] .tarja-materiais-avancado,
-:root[data-tema="noite"] .box-novo-ponto-rapido,
-:root[data-tema="noite"] .bloco-consumo-fio-amostra,
-:root[data-tema="noite"] .bloco-form-banco,
-:root[data-tema="noite"] .det-info-box,
-:root[data-tema="noite"] .det-banco-link-box,
-:root[data-tema="noite"] .det-banco-notas-box,
-:root[data-tema="noite"] .linha-info-estoque,
-:root[data-tema="noite"] .card-fio-drawer,
-:root[data-tema="noite"] .bloco-identificacao-destaque,
-:root[data-tema="noite"] .detalhes-secao-card,
-:root[data-tema="noite"] .bloco-campos-dinamicos,
-:root[data-tema="noite"] .calc-pacote-bib,
-:root[data-tema="noite"] .card-tema-cfg {
-  background: #131e38;
-  border-color: rgba(247, 241, 222, 0.14);
-}
-
-:root[data-tema="noite"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
-:root[data-tema="noite"] select,
-:root[data-tema="noite"] textarea {
-  background-color: #060b18;
+:root[data-tema="noite"] :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+  select, textarea
+) {
+  background-color: var(--dt-input);
   border-color: rgba(247, 241, 222, 0.24);
-  color: #f7f1de;
-  -webkit-text-fill-color: #f7f1de;
-  caret-color: #f7f1de;
+  color: var(--dt-ink);
+  -webkit-text-fill-color: var(--dt-ink);
+  caret-color: var(--dt-ink);
 }
 
-:root[data-tema="noite"] select option,
-:root[data-tema="noite"] select optgroup {
-  background-color: #060b18;
-  color: #f7f1de;
-}
-
-:root[data-tema="noite"] input:focus,
-:root[data-tema="noite"] select:focus,
-:root[data-tema="noite"] textarea:focus {
-  border-color: #80abff;
+:root[data-tema="noite"] :is(input, select, textarea):focus {
+  border-color: var(--cor-foco-destaque);
   background-color: #091126;
-  color: #f7f1de;
-  -webkit-text-fill-color: #f7f1de;
-}
-
-:root[data-tema="noite"] .btn-dossie-retirar {
-  background: #f7f1de;
-  color: #050812;
+  color: var(--dt-ink);
+  -webkit-text-fill-color: var(--dt-ink);
 }
 
 :root[data-tema="noite"] .info-tag.tag-sobra {
   background: rgba(247, 241, 222, 0.14);
-  color: #f7f1de;
+  color: var(--dt-ink);
 }
 
-:root[data-tema="noite"] .toast-projetos,
-:root[data-tema="noite"] .toast-configuracoes,
-:root[data-tema="noite"] .toast-amostra,
-:root[data-tema="noite"] .toast-banco-amostras,
-:root[data-tema="noite"] .toast-receitas,
-:root[data-tema="noite"] .toast-graficos {
+:root[data-tema="noite"] :is(
+  .toast-projetos, .toast-configuracoes, .toast-amostra,
+  .toast-banco-amostras, .toast-receitas, .toast-graficos
+) {
   background: #162547;
-  color: #f7f1de;
+  color: var(--dt-ink);
   border: 1px solid rgba(247, 241, 222, 0.3);
-}
-
-/* Editor de Gráficos em Noite Profunda */
-:root[data-tema="noite"] .graf-barra-ferramentas,
-:root[data-tema="noite"] .graf-barra-palco,
-:root[data-tema="noite"] .graf-barra-config-exec,
-:root[data-tema="noite"] .graf-palco-wrap,
-:root[data-tema="noite"] .graf-painel-paleta,
-:root[data-tema="noite"] .graf-barra-execucao,
-:root[data-tema="noite"] .modal-box-graf {
-  background: #0f172b;
-  border-color: rgba(247, 241, 222, 0.16);
-}
-
-/* Novos módulos em Noite Profunda: Aumentos/Dim, Tela Toda, Tradutor, Dicionário, Baixa Estoque */
-:root[data-tema="noite"] .card-calc-aum-dim,
-:root[data-tema="noite"] .barra-controles-tradutor,
-:root[data-tema="noite"] .coluna-tradutor-entrada,
-:root[data-tema="noite"] .coluna-tradutor-saida,
-:root[data-tema="noite"] .tabela-dicionario-wrap {
-  background: #0f172b;
-  border-color: rgba(247, 241, 222, 0.15);
-}
-
-:root[data-tema="noite"] .dic-cabecalho-lista,
-:root[data-tema="noite"] .pills-tecnica-dic,
-:root[data-tema="noite"] .btn-sync-dir,
-:root[data-tema="noite"] .sync-url-box,
-:root[data-tema="noite"] .resultado-calc-aum-dim,
-:root[data-tema="noite"] .receita-pronta-ad,
-:root[data-tema="noite"] .grupo-pill-ad,
-:root[data-tema="noite"] .saida-tradutor-receita,
-:root[data-tema="noite"] .popover-termo-traduzido,
-:root[data-tema="noite"] .item-baixa-estoque {
-  background: #131e38;
-  border-color: rgba(247, 241, 222, 0.16);
 }
 
 :root[data-tema="noite"] .overlay-contador-tela-toda {
@@ -357,11 +273,9 @@
   --sombra-card-hover: 0 12px 28px rgba(22, 38, 77, 0.16);
 }
 
-/* 1. Barra Lateral & Cabeçalho: mantêm o azul-marinho da marca com texto creme claro */
-:root[data-tema-base="claro"] .barraLateral,
-:root[data-tema-base="claro"] .barraLateral .icon,
-:root[data-tema-base="claro"] .nav-mobile-inferior {
-  background-color: #1b2e5a;
+/* 1. Barra Lateral & Cabeçalho: usam tokens semânticos --lt-* (padrão azul-marinho em global.css) */
+:root[data-tema-base="claro"] :is(.barraLateral, .barraLateral .icon, .nav-mobile-inferior) {
+  background-color: var(--lt-bar);
 }
 
 :root[data-tema-base="claro"] .nav-mobile-inferior {
@@ -372,15 +286,13 @@
   color: rgba(252, 241, 208, 0.78);
 }
 
-:root[data-tema-base="claro"] .nav-mob-btn.ativo {
-  color: #ffffff;
+:root[data-tema-base="claro"] :is(.nav-mob-btn.ativo, .barraLateral .botaoFerramenta.ativo) {
+  color: var(--lt-accent-text);
   background-color: #2c4a91;
 }
 
-:root[data-tema-base="claro"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"] .barraLateral .botaoNavegar {
-  color: #fcf1d0;
+:root[data-tema-base="claro"] .barraLateral :is(.nomeLogo, .botaoFerramenta, .botaoNavegar) {
+  color: var(--lt-bar-ink);
 }
 
 :root[data-tema-base="claro"] .barraLateral .botaoFerramenta:hover {
@@ -388,63 +300,53 @@
   color: #ffffff;
 }
 
-:root[data-tema-base="claro"] .barraLateral .botaoFerramenta.ativo {
-  background-color: #2c4a91;
-  color: #ffffff;
-}
-
 :root[data-tema-base="claro"] .cabecalho {
-  background-color: #233b72;
-  border-bottom: 2px solid #16264d;
+  background-color: var(--lt-header);
+  border-bottom: 2px solid var(--lt-header-border);
 }
 
-:root[data-tema-base="claro"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"] .cabecalho .subtitulo-ferramenta {
-  color: #fcf1d0;
+:root[data-tema-base="claro"] .cabecalho :is(.titulo-ferramenta, .subtitulo-ferramenta) {
+  color: var(--lt-bar-ink);
 }
 
 :root[data-tema-base="claro"] .cabecalho .subtitulo-ferramenta {
   opacity: 0.85;
 }
 
-/* Botões posicionados DENTRO do cabeçalho azul-marinho (sempre alto contraste!) */
-:root[data-tema-base="claro"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"] .cabecalho .btn-novo-item-bib {
-  background-color: #fcf1d0;
-  color: #16264d;
-  border: 1.5px solid #fcf1d0;
+/* Botões posicionados DENTRO do cabeçalho (sempre alto contraste via --lt-*) */
+:root[data-tema-base="claro"] .cabecalho :is(
+  .btn-novo-projeto-primario, .btn-adicionar-contador,
+  .btn-nova-amostra-banco, .btn-novo-fio, .btn-novo-item-bib
+) {
+  background-color: var(--lt-bar-ink);
+  color: var(--lt-header-btn-ink);
+  border: 1.5px solid var(--lt-bar-ink);
 }
 
-:root[data-tema-base="claro"] .cabecalho .btn-novo-projeto-primario:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-adicionar-contador:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-nova-amostra-banco:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-novo-fio:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-novo-item-bib:hover {
+:root[data-tema-base="claro"] .cabecalho :is(
+  .btn-novo-projeto-primario, .btn-adicionar-contador,
+  .btn-nova-amostra-banco, .btn-novo-fio, .btn-novo-item-bib
+):hover {
   background-color: #ffffff;
-  color: #16264d;
+  color: var(--lt-header-btn-ink);
 }
 
-:root[data-tema-base="claro"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"] .cabecalho .btn-backup-fios {
+:root[data-tema-base="claro"] .cabecalho :is(
+  .btn-estoque-precificacao, .btn-consultar-gaveta, .btn-ajuda-amostra,
+  .btn-modo-avancado-amostra, .btn-backup-fios
+) {
   background-color: rgba(255, 255, 255, 0.14);
   border-color: rgba(252, 241, 208, 0.38);
-  color: #fcf1d0;
+  color: var(--lt-bar-ink);
 }
 
-:root[data-tema-base="claro"] .cabecalho .btn-estoque-precificacao:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-consultar-gaveta:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-ajuda-amostra:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-modo-avancado-amostra:hover,
-:root[data-tema-base="claro"] .cabecalho .btn-backup-fios:hover {
+:root[data-tema-base="claro"] .cabecalho :is(
+  .btn-estoque-precificacao, .btn-consultar-gaveta, .btn-ajuda-amostra,
+  .btn-modo-avancado-amostra, .btn-backup-fios
+):hover {
   background-color: rgba(255, 255, 255, 0.24);
   color: #ffffff;
-  border-color: #fcf1d0;
+  border-color: var(--lt-bar-ink);
 }
 
 :root[data-tema-base="claro"] .cabecalho .btn-estoque-precificacao.ativo,
@@ -547,101 +449,51 @@
   color: #ffffff;
 }
 
-/* 4. Superfícies, Cards e Contêineres Principais (Marfim claro #fffdf8) */
-:root[data-tema-base="claro"] .bloco-config,
-:root[data-tema-base="claro"] .ws-card,
-:root[data-tema-base="claro"] .barra-controle-projetos,
-:root[data-tema-base="claro"] .barra-controle-banco,
-:root[data-tema-base="claro"] .barra-filtros-fios,
-:root[data-tema-base="claro"] .barra-abas-biblioteca,
-:root[data-tema-base="claro"] .coluna-editor-receita,
-:root[data-tema-base="claro"] .coluna-leitor-linhas,
-:root[data-tema-base="claro"] .barra-arquivo-receita,
-:root[data-tema-base="claro"] .area-viewer-receita,
-:root[data-tema-base="claro"] .bloco-precificacao,
-:root[data-tema-base="claro"] .card-resultado-precificacao,
-:root[data-tema-base="claro"] .card-amostra,
-:root[data-tema-base="claro"] .card-resultado-amostra,
-:root[data-tema-base="claro"] .card-modo-avancado,
-:root[data-tema-base="claro"] .card-banco-amostra,
-:root[data-tema-base="claro"] .card-fio,
-:root[data-tema-base="claro"] .card-bib,
-:root[data-tema-base="claro"] .card-contador,
-:root[data-tema-base="claro"] .tabela-wrapper-biblioteca,
-:root[data-tema-base="claro"] .card-tema-cfg {
-  background: #fffdf8;
-  border-color: rgba(22, 38, 77, 0.14);
-  color: #16264d;
+/* 4. Superfícies, Cards e Contêineres Principais (via --lt-surface) */
+:root[data-tema-base="claro"] :is(
+  .bloco-config, .ws-card, .barra-controle-projetos, .barra-controle-banco,
+  .barra-filtros-fios, .barra-abas-biblioteca, .coluna-editor-receita,
+  .coluna-leitor-linhas, .barra-arquivo-receita, .area-viewer-receita,
+  .bloco-precificacao, .card-resultado-precificacao, .card-amostra,
+  .card-resultado-amostra, .card-modo-avancado, .card-banco-amostra,
+  .card-fio, .card-bib, .card-contador, .tabela-wrapper-biblioteca, .card-tema-cfg
+) {
+  background: var(--lt-surface);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-ink);
 }
 
-:root[data-tema-base="claro"] .card-bib:hover,
-:root[data-tema-base="claro"] .card-fio:hover,
-:root[data-tema-base="claro"] .card-banco-amostra:hover {
+:root[data-tema-base="claro"] :is(.card-bib, .card-fio, .card-banco-amostra):hover {
   background: #ffffff;
   border-color: rgba(35, 59, 114, 0.35);
 }
 
 :root[data-tema-base="claro"] .card-tema-cfg.ativo {
-  border-color: #233b72;
+  border-color: var(--lt-accent);
   box-shadow: 0 0 0 2px rgba(35, 59, 114, 0.22);
 }
 
-/* Sub-superfícies suaves dentro dos cards (Pergaminho leve #f2ebdc) */
-:root[data-tema-base="claro"] .ws-contador-principal,
-:root[data-tema-base="claro"] .ws-etapa-item,
-:root[data-tema-base="claro"] .ws-fio-card,
-:root[data-tema-base="claro"] .ws-agulha-linha,
-:root[data-tema-base="claro"] .ws-atalho-card,
-:root[data-tema-base="claro"] .ws-add-fio-box,
-:root[data-tema-base="claro"] .ws-progresso-manual-box,
-:root[data-tema-base="claro"] .ws-receita-viewer,
-:root[data-tema-base="claro"] .ws-foto-prog-card,
-:root[data-tema-base="claro"] .linha-receita-item,
-:root[data-tema-base="claro"] .diagnostico-banco-cfg,
-:root[data-tema-base="claro"] .diag-stat-pill,
-:root[data-tema-base="claro"] .sobre-item-cfg,
-:root[data-tema-base="claro"] .item-atalho-cfg,
-:root[data-tema-base="claro"] .accordion-proj,
-:root[data-tema-base="claro"] .ficha-arquivo,
-:root[data-tema-base="claro"] .seletor-modo-amostra,
-:root[data-tema-base="claro"] .stepper-amostra,
-:root[data-tema-base="claro"] .preview-amostra-box,
-:root[data-tema-base="claro"] .fita-metrica-trilha,
-:root[data-tema-base="claro"] .resumo-densidade-amostra,
-:root[data-tema-base="claro"] .item-amostra-salva,
-:root[data-tema-base="claro"] .tarja-materiais-avancado,
-:root[data-tema-base="claro"] .pills-tecnica-avancado,
-:root[data-tema-base="claro"] .box-novo-ponto-rapido,
-:root[data-tema-base="claro"] .bloco-consumo-fio-amostra,
-:root[data-tema-base="claro"] .caixa-check-banco-modal,
-:root[data-tema-base="claro"] .linha-info-estoque,
-:root[data-tema-base="claro"] .controle-qtd-av-drawer,
-:root[data-tema-base="claro"] .det-info-box,
-:root[data-tema-base="claro"] .det-banco-link-box,
-:root[data-tema-base="claro"] .det-banco-notas-box,
-:root[data-tema-base="claro"] .detalhes-secao-card,
-:root[data-tema-base="claro"] .bloco-form-banco,
-:root[data-tema-base="claro"] .bloco-identificacao-destaque,
-:root[data-tema-base="claro"] .resumo-modal-salvar,
-:root[data-tema-base="claro"] .dica-modal-cfg,
-:root[data-tema-base="claro"] .checklist-limpar-cfg label,
-:root[data-tema-base="claro"] .upload-capa-proj,
-:root[data-tema-base="claro"] .upload-pesponto-banco,
-:root[data-tema-base="claro"] .upload-area-fio,
-:root[data-tema-base="claro"] .upload-area-bib,
-:root[data-tema-base="claro"] .card-fio-drawer,
-:root[data-tema-base="claro"] .card-controle-estoque,
-:root[data-tema-base="claro"] .controle-quantidade-detalhes,
-:root[data-tema-base="claro"] .controle-estoque-bib,
-:root[data-tema-base="claro"] .seletor-categoria-bib,
-:root[data-tema-base="claro"] .bloco-campos-dinamicos,
-:root[data-tema-base="claro"] .calc-pacote-bib,
-:root[data-tema-base="claro"] .abas-modal-fio,
-:root[data-tema-base="claro"] .foto-ampliada-container,
-:root[data-tema-base="claro"] .thumb-tabela {
-  background: #f2ebdc;
-  border-color: rgba(22, 38, 77, 0.14);
-  color: #16264d;
+/* Sub-superfícies suaves dentro dos cards (via --lt-surface-2) */
+:root[data-tema-base="claro"] :is(
+  .ws-contador-principal, .ws-etapa-item, .ws-fio-card, .ws-agulha-linha,
+  .ws-atalho-card, .ws-add-fio-box, .ws-progresso-manual-box, .ws-receita-viewer,
+  .ws-foto-prog-card, .linha-receita-item, .diagnostico-banco-cfg, .diag-stat-pill,
+  .sobre-item-cfg, .item-atalho-cfg, .accordion-proj, .ficha-arquivo,
+  .seletor-modo-amostra, .stepper-amostra, .preview-amostra-box, .fita-metrica-trilha,
+  .resumo-densidade-amostra, .item-amostra-salva, .tarja-materiais-avancado,
+  .pills-tecnica-avancado, .box-novo-ponto-rapido, .bloco-consumo-fio-amostra,
+  .caixa-check-banco-modal, .linha-info-estoque, .controle-qtd-av-drawer,
+  .det-info-box, .det-banco-link-box, .det-banco-notas-box, .detalhes-secao-card,
+  .bloco-form-banco, .bloco-identificacao-destaque, .resumo-modal-salvar,
+  .dica-modal-cfg, .checklist-limpar-cfg label, .upload-capa-proj,
+  .upload-pesponto-banco, .upload-area-fio, .upload-area-bib, .card-fio-drawer,
+  .card-controle-estoque, .controle-quantidade-detalhes, .controle-estoque-bib,
+  .seletor-categoria-bib, .bloco-campos-dinamicos, .calc-pacote-bib,
+  .abas-modal-fio, .foto-ampliada-container, .thumb-tabela
+) {
+  background: var(--lt-surface-2);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-ink);
 }
 
 :root[data-tema-base="claro"] .stepper-amostra:focus-within {
@@ -1960,17 +1812,9 @@
 /* ==========================================================================
    HOME — BANCADA DO ATELIÊ (TEMAS NOITE PROFUNDA E ATELIÊ CLARO)
    ========================================================================== */
-:root[data-tema="noite"] .home-boas-vindas,
-:root[data-tema="noite"] .home-hero-card {
-  background: linear-gradient(135deg, #131e38 0%, #070d1c 100%);
+:root[data-tema="noite"] :is(.home-boas-vindas, .home-hero-card) {
+  background: var(--dt-grad-hero);
   border-color: rgba(247, 241, 222, 0.16);
-}
-
-:root[data-tema="noite"] .home-metrica-card,
-:root[data-tema="noite"] .home-atalho-btn,
-:root[data-tema="noite"] .home-recente-card {
-  background: #0d1629;
-  border-color: rgba(247, 241, 222, 0.14);
 }
 
 :root[data-tema-base="claro"] .home-data-pill {
@@ -2129,20 +1973,12 @@
 /* ==========================================================================
    INVENTÁRIO DE FIOS — PRATELEIRA PANTONE, PALETA CROMÁTICA E SIMULADOR
    ========================================================================== */
-:root[data-tema="noite"] .barra-paleta-cromatica,
-:root[data-tema="noite"] .grupo-modo-visualizacao-fios,
-:root[data-tema="noite"] .card-fio-nivel-novelo,
-:root[data-tema="noite"] .grupo-cor-swatch-form,
-:root[data-tema="noite"] .simulador-palco,
-:root[data-tema="noite"] .sim-item-estoque {
+:root[data-tema="noite"] :is(
+  .barra-paleta-cromatica, .grupo-modo-visualizacao-fios, .card-fio-nivel-novelo,
+  .grupo-cor-swatch-form, .simulador-palco, .sim-item-estoque
+) {
   background: #0a1224;
-  border-color: rgba(247, 241, 222, 0.14);
-}
-
-:root[data-tema="noite"] .modal-conteudo-simulador,
-:root[data-tema="noite"] .dock-simulador-cores {
-  background: #0d1629;
-  border-color: rgba(247, 241, 222, 0.22);
+  border-color: var(--dt-border);
 }
 
 :root[data-tema-base="claro"] .grupo-modo-visualizacao-fios {
@@ -2359,14 +2195,8 @@
 /* ==========================================================================
    BUSCA GLOBAL / PALETA DE COMANDOS CTRL + K (NOITE PROFUNDA & ATELIÊ CLARO)
    ========================================================================== */
-:root[data-tema="noite"] .modal-busca-global-caixa {
-  background: #0a1224;
-  border-color: rgba(247, 241, 222, 0.22);
-}
-
-:root[data-tema="noite"] .busca-global-topo,
-:root[data-tema="noite"] .busca-global-rodape {
-  background: #060b18;
+:root[data-tema="noite"] :is(.busca-global-topo, .busca-global-rodape) {
+  background: var(--dt-input);
 }
 
 :root[data-tema-base="claro"] .btn-busca-global-topo {
@@ -2519,193 +2349,39 @@
   --sombra-lg: 0 10px 28px rgba(74, 42, 26, 0.18);
   --sombra-card: 0 8px 24px rgba(74, 42, 26, 0.1);
   --sombra-card-hover: 0 12px 28px rgba(74, 42, 26, 0.16);
+
+  --lt-bar: #6e3222;
+  --lt-bar-ink: #fcf4e8;
+  --lt-header: #8c3d27;
+  --lt-header-border: #5c2718;
+  --lt-header-btn-ink: #5c2718;
+  --lt-accent: #a4472d;
+  --lt-accent-hover: #82351f;
+  --lt-accent-text: #fffdf9;
+  --lt-nav-ativo-bg: #a4472d;
+  --lt-surface: #fffbf4;
+  --lt-surface-2: #efe5d5;
+  --lt-surface-border: rgba(110, 50, 34, 0.2);
+  --lt-input-border: rgba(110, 50, 34, 0.28);
+  --lt-ink: #2b1d16;
+  --lt-ring: #4a613e;
+  --lt-eyebrow-bancada: #3f5734;
+  --lt-tag-bg: #eae3d4;
+  --lt-tag-border: rgba(164, 71, 45, 0.42);
+  --lt-tag-ink: #5c2718;
+  --lt-grad-hero: linear-gradient(135deg, #fffbf4 0%, #f2e8d8 100%);
+  --lt-grad-bar-ativo: linear-gradient(90deg, #efe5d5 0%, #f6efe4 100%);
+  --lt-grad-progress: linear-gradient(90deg, #4a613e 0%, #6d8a5c 100%);
+  --lt-grad-sim: linear-gradient(135deg, #567048, #425837);
+  --lt-sim-border: #425837;
 }
 
 /* Textura sutil de papel/tecido de linho sobre o fundo creme quente */
-:root[data-tema="linho"] main,
-:root[data-tema="linho"] .conteiner-ferramenta,
-:root[data-tema="linho"] .conteiner-home,
-:root[data-tema="linho"] .conteiner-inventario-fios {
+:root[data-tema="linho"] :is(main, .conteiner-ferramenta, .conteiner-home, .conteiner-inventario-fios) {
   background-color: #f6efe4;
   background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(122, 82, 54, 0.028) 0px,
-      rgba(122, 82, 54, 0.028) 1px,
-      transparent 1px,
-      transparent 7px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(122, 82, 54, 0.024) 0px,
-      rgba(122, 82, 54, 0.024) 1px,
-      transparent 1px,
-      transparent 7px
-    );
-}
-
-/* Barra Lateral, Nav Mobile & Cabeçalho em Terracota Profundo */
-:root[data-tema="linho"] .barraLateral,
-:root[data-tema="linho"] .barraLateral .icon,
-:root[data-tema="linho"] .nav-mobile-inferior {
-  background-color: #6e3222;
-}
-
-:root[data-tema="linho"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema="linho"] .nav-mob-btn.ativo {
-  background-color: #a4472d;
-  color: #fffdf9;
-}
-
-:root[data-tema="linho"] .cabecalho {
-  background-color: #8c3d27;
-  border-bottom: 2px solid #5c2718;
-}
-
-:root[data-tema="linho"] .cabecalho .titulo-ferramenta,
-:root[data-tema="linho"] .cabecalho .subtitulo-ferramenta {
-  color: #fcf4e8;
-}
-
-:root[data-tema="linho"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema="linho"] .cabecalho .btn-adicionar-contador,
-:root[data-tema="linho"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema="linho"] .cabecalho .btn-novo-fio,
-:root[data-tema="linho"] .cabecalho .btn-novo-item-bib {
-  background-color: #fcf4e8;
-  color: #5c2718;
-  border-color: #fcf4e8;
-}
-
-/* Barra Na Bancada, Superfícies Linho e Textos Café */
-:root[data-tema="linho"] .barra-projeto-ativo {
-  background: linear-gradient(90deg, #efe5d5 0%, #f6efe4 100%);
-  border-bottom: 1px dashed rgba(110, 50, 34, 0.28);
-}
-
-:root[data-tema="linho"] .barra-ativo-rotulo,
-:root[data-tema="linho"] .barra-ativo-nome,
-:root[data-tema="linho"] .home-bv-titulo,
-:root[data-tema="linho"] .home-hero-nome,
-:root[data-tema="linho"] .home-anel-texto,
-:root[data-tema="linho"] .home-metrica-dados strong,
-:root[data-tema="linho"] .home-recente-info strong,
-:root[data-tema="linho"] .busca-item-titulo,
-:root[data-tema="linho"] .card-fio-nome,
-:root[data-tema="linho"] .modal-titulo {
-  color: #2b1d16;
-}
-
-:root[data-tema="linho"] .home-boas-vindas,
-:root[data-tema="linho"] .home-hero-card {
-  background: linear-gradient(135deg, #fffbf4 0%, #f2e8d8 100%);
-  border-color: rgba(110, 50, 34, 0.22);
-  color: #2b1d16;
-}
-
-:root[data-tema="linho"] .home-metrica-card,
-:root[data-tema="linho"] .home-atalho-btn,
-:root[data-tema="linho"] .home-recente-card,
-:root[data-tema="linho"] .card-fio,
-:root[data-tema="linho"] .barra-paleta-cromatica,
-:root[data-tema="linho"] .modal-conteudo-fio,
-:root[data-tema="linho"] .modal-conteudo-simulador,
-:root[data-tema="linho"] .modal-busca-global-caixa,
-:root[data-tema="linho"] .dock-simulador-cores {
-  background: #fffbf4;
-  border-color: rgba(110, 50, 34, 0.2);
-  color: #2b1d16;
-}
-
-:root[data-tema="linho"] .home-metrica-icone,
-:root[data-tema="linho"] .home-bv-ilustra,
-:root[data-tema="linho"] .home-hero-capa,
-:root[data-tema="linho"] .busca-global-topo,
-:root[data-tema="linho"] .busca-global-rodape,
-:root[data-tema="linho"] .grupo-modo-visualizacao-fios,
-:root[data-tema="linho"] .simulador-modos-grupo {
-  background: #efe5d5;
-  border-color: rgba(110, 50, 34, 0.22);
-  color: #6e3222;
-}
-
-/* Botões Primários Terracota & Destaques Verde-Oliva */
-:root[data-tema="linho"] .btn-home-primario,
-:root[data-tema="linho"] .btn-home-hero-primario,
-:root[data-tema="linho"] .btn-novo-fio,
-:root[data-tema="linho"] .btn-acao-primaria,
-:root[data-tema="linho"] .btn-dock-abrir,
-:root[data-tema="linho"] .btn-modo-fios.ativo,
-:root[data-tema="linho"] .btn-sim-modo.ativo,
-:root[data-tema="linho"] .btn-bolinha-cor.ativa,
-:root[data-tema="linho"] .busca-escopo-chip.ativo,
-:root[data-tema="linho"] .btn-seg-cfg.ativo {
-  background: #a4472d;
-  border-color: #a4472d;
-  color: #fffdf9;
-}
-
-:root[data-tema="linho"] .btn-home-primario:hover,
-:root[data-tema="linho"] .btn-home-hero-primario:hover,
-:root[data-tema="linho"] .btn-novo-fio:hover,
-:root[data-tema="linho"] .btn-acao-primaria:hover {
-  background: #82351f;
-  border-color: #82351f;
-  color: #ffffff;
-}
-
-:root[data-tema="linho"] .btn-simulador-fios {
-  background: linear-gradient(135deg, #567048, #425837);
-  border-color: #425837;
-  color: #fffdf9;
-}
-
-/* Acento Verde-Oliva em progresso, anel SVG, bancada ativa e tags de status */
-:root[data-tema="linho"] .home-anel-valor {
-  stroke: #4a613e;
-}
-
-:root[data-tema="linho"] .home-recente-fill,
-:root[data-tema="linho"] .barra-progresso-fill {
-  background: linear-gradient(90deg, #4a613e 0%, #6d8a5c 100%);
-}
-
-:root[data-tema="linho"] .home-eyebrow.bancada,
-:root[data-tema="linho"] .barra-ativo-sync,
-:root[data-tema="linho"] .home-link-ver-todos {
-  color: #3f5734;
-}
-
-:root[data-tema="linho"] .home-tag.status-em_andamento,
-:root[data-tema="linho"] .home-atalho-btn.primario,
-:root[data-tema="linho"] .btn-home-hero-sec.destaque-mais,
-:root[data-tema="linho"] .busca-item-resultado.selecionado {
-  background: #eae3d4;
-  border-color: rgba(164, 71, 45, 0.42);
-  color: #5c2718;
-}
-
-:root[data-tema="linho"] .home-metrica-card:hover,
-:root[data-tema="linho"] .home-atalho-btn:hover,
-:root[data-tema="linho"] .home-recente-card:hover,
-:root[data-tema="linho"] .card-fio:hover,
-:root[data-tema="linho"] .card-tema-cfg.ativo {
-  border-color: #a4472d;
-}
-
-:root[data-tema="linho"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-:root[data-tema="linho"] select,
-:root[data-tema="linho"] textarea {
-  color: #2b1d16 !important;
-  -webkit-text-fill-color: #2b1d16 !important;
-  background-color: #ffffff;
-  border-color: rgba(110, 50, 34, 0.28);
-}
-
-:root[data-tema="linho"] .input-busca-global {
-  background-color: transparent !important;
-  color: #2b1d16 !important;
-  -webkit-text-fill-color: #2b1d16 !important;
+    repeating-linear-gradient(0deg, rgba(122, 82, 54, 0.028) 0px, rgba(122, 82, 54, 0.028) 1px, transparent 1px, transparent 7px),
+    repeating-linear-gradient(90deg, rgba(122, 82, 54, 0.024) 0px, rgba(122, 82, 54, 0.024) 1px, transparent 1px, transparent 7px);
 }
 
 /* ==========================================================================
@@ -2742,178 +2418,175 @@
   --sombra-lg: 0 10px 28px rgba(24, 41, 34, 0.18);
   --sombra-card: 0 8px 24px rgba(24, 41, 34, 0.1);
   --sombra-card-hover: 0 12px 28px rgba(24, 41, 34, 0.15);
+
+  --lt-bar: #243b32;
+  --lt-bar-ink: #f2f7f1;
+  --lt-header: #2f4f42;
+  --lt-header-border: #1e332a;
+  --lt-header-btn-ink: #182922;
+  --lt-accent: #365e4d;
+  --lt-accent-hover: #27473a;
+  --lt-accent-text: #ffffff;
+  --lt-nav-ativo-bg: #3d6b58;
+  --lt-surface: #f9fbf8;
+  --lt-surface-2: #dde7dd;
+  --lt-surface-border: rgba(36, 59, 50, 0.18);
+  --lt-input-border: rgba(36, 59, 50, 0.28);
+  --lt-ink: #182922;
+  --lt-ring: #2f5e4b;
+  --lt-eyebrow-bancada: #25523f;
+  --lt-tag-bg: #dce9e1;
+  --lt-tag-border: rgba(54, 94, 77, 0.42);
+  --lt-tag-ink: #182922;
+  --lt-grad-hero: linear-gradient(135deg, #f9fbf8 0%, #e4ece4 100%);
+  --lt-grad-bar-ativo: linear-gradient(90deg, #dde7dd 0%, #eaf0ea 100%);
+  --lt-grad-progress: linear-gradient(90deg, #2f5e4b 0%, #5c8f79 100%);
+  --lt-grad-sim: linear-gradient(135deg, #3c6957, #2a4d3f);
+  --lt-sim-border: #2a4d3f;
 }
 
-:root[data-tema="salvia"] main,
-:root[data-tema="salvia"] .conteiner-ferramenta,
-:root[data-tema="salvia"] .conteiner-home,
-:root[data-tema="salvia"] .conteiner-inventario-fios {
+:root[data-tema="salvia"] :is(main, .conteiner-ferramenta, .conteiner-home, .conteiner-inventario-fios) {
   background-color: #eaf0ea;
 }
 
-/* Barra Lateral, Nav Mobile & Cabeçalho em Floresta Sálvia */
-:root[data-tema="salvia"] .barraLateral,
-:root[data-tema="salvia"] .barraLateral .icon,
-:root[data-tema="salvia"] .nav-mobile-inferior {
-  background-color: #243b32;
+:root[data-tema="salvia"] :is(.painel-receita-card, .lista-linhas-receita) {
+  background: var(--lt-surface);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-ink);
 }
 
-:root[data-tema="salvia"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema="salvia"] .nav-mob-btn.ativo {
-  background-color: #3d6b58;
+/* Motor compartilhado dos temas artesanais claros (Linho & Sálvia) via tokens --lt-* */
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(.barraLateral, .barraLateral .icon, .nav-mobile-inferior) {
+  background-color: var(--lt-bar);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(.barraLateral .botaoFerramenta.ativo, .nav-mob-btn.ativo) {
+  background-color: var(--lt-nav-ativo-bg);
+  color: var(--lt-accent-text);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) .cabecalho {
+  background-color: var(--lt-header);
+  border-bottom: 2px solid var(--lt-header-border);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) .cabecalho :is(.titulo-ferramenta, .subtitulo-ferramenta) {
+  color: var(--lt-bar-ink);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) .cabecalho :is(
+  .btn-novo-projeto-primario, .btn-adicionar-contador,
+  .btn-nova-amostra-banco, .btn-novo-fio, .btn-novo-item-bib
+) {
+  background-color: var(--lt-bar-ink);
+  color: var(--lt-header-btn-ink);
+  border-color: var(--lt-bar-ink);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) .barra-projeto-ativo {
+  background: var(--lt-grad-bar-ativo);
+  border-bottom: 1px dashed var(--cor-borda-suave);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .barra-ativo-rotulo, .barra-ativo-nome, .home-bv-titulo, .home-hero-nome,
+  .home-anel-texto, .home-metrica-dados strong, .home-recente-info strong,
+  .busca-item-titulo, .card-fio-nome, .modal-titulo
+) {
+  color: var(--lt-ink);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(.home-boas-vindas, .home-hero-card) {
+  background: var(--lt-grad-hero);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-ink);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .home-metrica-card, .home-atalho-btn, .home-recente-card, .card-fio,
+  .barra-paleta-cromatica, .modal-conteudo-fio, .modal-conteudo-simulador,
+  .modal-busca-global-caixa, .dock-simulador-cores
+) {
+  background: var(--lt-surface);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-ink);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .home-metrica-icone, .home-bv-ilustra, .home-hero-capa, .busca-global-topo,
+  .busca-global-rodape, .grupo-modo-visualizacao-fios, .simulador-modos-grupo
+) {
+  background: var(--lt-surface-2);
+  border-color: var(--lt-surface-border);
+  color: var(--lt-bar);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .btn-home-primario, .btn-home-hero-primario, .btn-novo-fio, .btn-acao-primaria,
+  .btn-dock-abrir, .btn-modo-fios.ativo, .btn-sim-modo.ativo,
+  .btn-bolinha-cor.ativa, .busca-escopo-chip.ativo, .btn-seg-cfg.ativo
+) {
+  background: var(--lt-accent);
+  border-color: var(--lt-accent);
+  color: var(--lt-accent-text);
+}
+
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .btn-home-primario, .btn-home-hero-primario, .btn-novo-fio, .btn-acao-primaria
+):hover {
+  background: var(--lt-accent-hover);
+  border-color: var(--lt-accent-hover);
   color: #ffffff;
 }
 
-:root[data-tema="salvia"] .cabecalho {
-  background-color: #2f4f42;
-  border-bottom: 2px solid #1e332a;
+:root:is([data-tema="linho"], [data-tema="salvia"]) .btn-simulador-fios {
+  background: var(--lt-grad-sim);
+  border-color: var(--lt-sim-border);
+  color: var(--lt-accent-text);
 }
 
-:root[data-tema="salvia"] .cabecalho .titulo-ferramenta,
-:root[data-tema="salvia"] .cabecalho .subtitulo-ferramenta {
-  color: #f2f7f1;
+:root:is([data-tema="linho"], [data-tema="salvia"]) .home-anel-valor {
+  stroke: var(--lt-ring);
 }
 
-:root[data-tema="salvia"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema="salvia"] .cabecalho .btn-adicionar-contador,
-:root[data-tema="salvia"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema="salvia"] .cabecalho .btn-novo-fio,
-:root[data-tema="salvia"] .cabecalho .btn-novo-item-bib {
-  background-color: #f2f7f1;
-  color: #182922;
-  border-color: #f2f7f1;
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(.home-recente-fill, .barra-progresso-fill) {
+  background: var(--lt-grad-progress);
 }
 
-/* Superfícies Algodão & Área de Leitura de Receitas com Conforto Ocular */
-:root[data-tema="salvia"] .barra-projeto-ativo {
-  background: linear-gradient(90deg, #dde7dd 0%, #eaf0ea 100%);
-  border-bottom: 1px dashed rgba(36, 59, 50, 0.26);
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(.home-eyebrow.bancada, .barra-ativo-sync, .home-link-ver-todos) {
+  color: var(--lt-eyebrow-bancada);
 }
 
-:root[data-tema="salvia"] .barra-ativo-rotulo,
-:root[data-tema="salvia"] .barra-ativo-nome,
-:root[data-tema="salvia"] .home-bv-titulo,
-:root[data-tema="salvia"] .home-hero-nome,
-:root[data-tema="salvia"] .home-anel-texto,
-:root[data-tema="salvia"] .home-metrica-dados strong,
-:root[data-tema="salvia"] .home-recente-info strong,
-:root[data-tema="salvia"] .busca-item-titulo,
-:root[data-tema="salvia"] .card-fio-nome,
-:root[data-tema="salvia"] .modal-titulo {
-  color: #182922;
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .home-tag.status-em_andamento, .home-atalho-btn.primario,
+  .btn-home-hero-sec.destaque-mais, .busca-item-resultado.selecionado
+) {
+  background: var(--lt-tag-bg);
+  border-color: var(--lt-tag-border);
+  color: var(--lt-tag-ink);
 }
 
-:root[data-tema="salvia"] .home-boas-vindas,
-:root[data-tema="salvia"] .home-hero-card {
-  background: linear-gradient(135deg, #f9fbf8 0%, #e4ece4 100%);
-  border-color: rgba(36, 59, 50, 0.2);
-  color: #182922;
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  .home-metrica-card:hover, .home-atalho-btn:hover, .home-recente-card:hover,
+  .card-fio:hover, .card-tema-cfg.ativo
+) {
+  border-color: var(--lt-accent);
 }
 
-:root[data-tema="salvia"] .home-metrica-card,
-:root[data-tema="salvia"] .home-atalho-btn,
-:root[data-tema="salvia"] .home-recente-card,
-:root[data-tema="salvia"] .card-fio,
-:root[data-tema="salvia"] .barra-paleta-cromatica,
-:root[data-tema="salvia"] .modal-conteudo-fio,
-:root[data-tema="salvia"] .modal-conteudo-simulador,
-:root[data-tema="salvia"] .modal-busca-global-caixa,
-:root[data-tema="salvia"] .dock-simulador-cores,
-:root[data-tema="salvia"] .painel-receita-card,
-:root[data-tema="salvia"] .lista-linhas-receita {
-  background: #f9fbf8;
-  border-color: rgba(36, 59, 50, 0.18);
-  color: #182922;
-}
-
-:root[data-tema="salvia"] .home-metrica-icone,
-:root[data-tema="salvia"] .home-bv-ilustra,
-:root[data-tema="salvia"] .home-hero-capa,
-:root[data-tema="salvia"] .busca-global-topo,
-:root[data-tema="salvia"] .busca-global-rodape,
-:root[data-tema="salvia"] .grupo-modo-visualizacao-fios,
-:root[data-tema="salvia"] .simulador-modos-grupo {
-  background: #dde7dd;
-  border-color: rgba(36, 59, 50, 0.2);
-  color: #243b32;
-}
-
-/* Botões e Acentos Sálvia / Eucalipto */
-:root[data-tema="salvia"] .btn-home-primario,
-:root[data-tema="salvia"] .btn-home-hero-primario,
-:root[data-tema="salvia"] .btn-novo-fio,
-:root[data-tema="salvia"] .btn-acao-primaria,
-:root[data-tema="salvia"] .btn-dock-abrir,
-:root[data-tema="salvia"] .btn-modo-fios.ativo,
-:root[data-tema="salvia"] .btn-sim-modo.ativo,
-:root[data-tema="salvia"] .btn-bolinha-cor.ativa,
-:root[data-tema="salvia"] .busca-escopo-chip.ativo,
-:root[data-tema="salvia"] .btn-seg-cfg.ativo {
-  background: #365e4d;
-  border-color: #365e4d;
-  color: #ffffff;
-}
-
-:root[data-tema="salvia"] .btn-home-primario:hover,
-:root[data-tema="salvia"] .btn-home-hero-primario:hover,
-:root[data-tema="salvia"] .btn-novo-fio:hover,
-:root[data-tema="salvia"] .btn-acao-primaria:hover {
-  background: #27473a;
-  border-color: #27473a;
-  color: #ffffff;
-}
-
-:root[data-tema="salvia"] .btn-simulador-fios {
-  background: linear-gradient(135deg, #3c6957, #2a4d3f);
-  border-color: #2a4d3f;
-  color: #ffffff;
-}
-
-:root[data-tema="salvia"] .home-anel-valor {
-  stroke: #2f5e4b;
-}
-
-:root[data-tema="salvia"] .home-recente-fill,
-:root[data-tema="salvia"] .barra-progresso-fill {
-  background: linear-gradient(90deg, #2f5e4b 0%, #5c8f79 100%);
-}
-
-:root[data-tema="salvia"] .home-eyebrow.bancada,
-:root[data-tema="salvia"] .barra-ativo-sync,
-:root[data-tema="salvia"] .home-link-ver-todos {
-  color: #25523f;
-}
-
-:root[data-tema="salvia"] .home-tag.status-em_andamento,
-:root[data-tema="salvia"] .home-atalho-btn.primario,
-:root[data-tema="salvia"] .btn-home-hero-sec.destaque-mais,
-:root[data-tema="salvia"] .busca-item-resultado.selecionado {
-  background: #dce9e1;
-  border-color: rgba(54, 94, 77, 0.42);
-  color: #182922;
-}
-
-:root[data-tema="salvia"] .home-metrica-card:hover,
-:root[data-tema="salvia"] .home-atalho-btn:hover,
-:root[data-tema="salvia"] .home-recente-card:hover,
-:root[data-tema="salvia"] .card-fio:hover,
-:root[data-tema="salvia"] .card-tema-cfg.ativo {
-  border-color: #365e4d;
-}
-
-:root[data-tema="salvia"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-:root[data-tema="salvia"] select,
-:root[data-tema="salvia"] textarea {
-  color: #182922 !important;
-  -webkit-text-fill-color: #182922 !important;
+:root:is([data-tema="linho"], [data-tema="salvia"]) :is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select, textarea
+) {
+  color: var(--lt-ink) !important;
+  -webkit-text-fill-color: var(--lt-ink) !important;
   background-color: #ffffff;
-  border-color: rgba(36, 59, 50, 0.28);
+  border-color: var(--lt-input-border);
 }
 
-:root[data-tema="salvia"] .input-busca-global {
+:root:is([data-tema="linho"], [data-tema="salvia"]) .input-busca-global {
   background-color: transparent !important;
-  color: #182922 !important;
-  -webkit-text-fill-color: #182922 !important;
+  color: var(--lt-ink) !important;
+  -webkit-text-fill-color: var(--lt-ink) !important;
 }
 
 /* ==========================================================================
@@ -3696,19 +3369,9 @@ svg circle[stroke-dasharray] {
   --dt-grad-progress: linear-gradient(90deg, #a4472d 0%, #f6efe4 100%);
 }
 
-:root[data-tema="linho"][data-tema-base="escuro-custom"] main,
-:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-ferramenta,
-:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-home,
-:root[data-tema="linho"][data-tema-base="escuro-custom"] .conteiner-inventario-fios {
-  background-color: var(--dt-bg);
-  background-image: none;
-  color: var(--dt-ink);
-}
-
-:root[data-tema="salvia"][data-tema-base="escuro-custom"] main,
-:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-ferramenta,
-:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-home,
-:root[data-tema="salvia"][data-tema-base="escuro-custom"] .conteiner-inventario-fios {
+:root:is([data-tema="linho"], [data-tema="salvia"])[data-tema-base="escuro-custom"] :is(
+  main, .conteiner-ferramenta, .conteiner-home, .conteiner-inventario-fios
+) {
   background-color: var(--dt-bg);
   background-image: none;
   color: var(--dt-ink);
@@ -4033,371 +3696,106 @@ svg circle[stroke-dasharray] {
   --lt-grad-progress: linear-gradient(90deg, #a55704 0%, #09251c 100%);
 }
 
-/* Aplicação compartilhada de barra lateral, cabeçalho e acentos no Contraste Claro para temas com --lt-bar */
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="lavanda"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="ardosia"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="botanico"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="safira"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="noite"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="ameixa"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="mel"] .nav-mobile-inferior,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .icon,
-:root[data-tema-base="claro"][data-tema="floresta"] .nav-mobile-inferior {
+/* Aplicação compartilhada de barra lateral, cabeçalho e acentos no Contraste Claro via tokens --lt-* */
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) :is(.barraLateral, .barraLateral .icon, .nav-mobile-inferior) {
   background-color: var(--lt-bar);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoNavegar,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .nomeLogo,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoFerramenta,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoNavegar {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .barraLateral :is(.nomeLogo, .botaoFerramenta, .botaoNavegar) {
   color: var(--lt-bar-ink);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="lavanda"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="botanico"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="botanico"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="safira"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="safira"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="noite"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="noite"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="mel"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="mel"] .nav-mob-btn.ativo,
-:root[data-tema-base="claro"][data-tema="floresta"] .barraLateral .botaoFerramenta.ativo,
-:root[data-tema-base="claro"][data-tema="floresta"] .nav-mob-btn.ativo {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) :is(.barraLateral .botaoFerramenta.ativo, .nav-mob-btn.ativo) {
   background-color: var(--lt-accent);
   color: var(--lt-accent-text);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .cabecalho {
   background-color: var(--lt-header);
   border-bottom: 2px solid var(--lt-header-border);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .subtitulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .titulo-ferramenta,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .subtitulo-ferramenta {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .cabecalho :is(.titulo-ferramenta, .subtitulo-ferramenta) {
   color: var(--lt-bar-ink);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-acao-primaria,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-seg-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-home-primario,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-home-hero-primario,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-acao-primaria {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) :is(
+  .btn-seg-cfg.ativo, .btn-home-primario, .btn-home-hero-primario, .btn-novo-fio,
+  .btn-acao-primaria, .btn-cfg-primario, .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo
+) {
   background-color: var(--lt-accent);
   border-color: var(--lt-accent);
   color: var(--lt-accent-text);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="safira"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="noite"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="mel"] .home-anel-valor,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-anel-valor {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .home-anel-valor {
   stroke: var(--lt-ring);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="lavanda"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="botanico"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="safira"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="safira"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="noite"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="noite"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="mel"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="mel"] .barra-progresso-fill,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-recente-fill,
-:root[data-tema-base="claro"][data-tema="floresta"] .barra-progresso-fill {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) :is(.home-recente-fill, .barra-progresso-fill) {
   background: var(--lt-grad-progress);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="botanico"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="safira"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="noite"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="mel"] .card-tema-cfg.ativo,
-:root[data-tema-base="claro"][data-tema="floresta"] .card-tema-cfg.ativo {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .card-tema-cfg.ativo {
   border-color: var(--lt-accent);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-novo-item-bib,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-projeto-primario,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-adicionar-contador,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-nova-amostra-banco,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-fio,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-novo-item-bib {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .cabecalho :is(
+  .btn-novo-projeto-primario, .btn-adicionar-contador,
+  .btn-nova-amostra-banco, .btn-novo-fio, .btn-novo-item-bib
+) {
   background-color: var(--lt-bar-ink);
   color: var(--lt-bar);
   border-color: var(--lt-bar-ink);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="lavanda"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="ardosia"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="botanico"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="safira"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="noite"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="ameixa"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="mel"] .cabecalho .btn-backup-fios,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-estoque-precificacao,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-consultar-gaveta,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-ajuda-amostra,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-modo-avancado-amostra,
-:root[data-tema-base="claro"][data-tema="floresta"] .cabecalho .btn-backup-fios {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) .cabecalho :is(
+  .btn-estoque-precificacao, .btn-consultar-gaveta, .btn-ajuda-amostra,
+  .btn-modo-avancado-amostra, .btn-backup-fios
+) {
   color: var(--lt-bar-ink);
   border-color: var(--lt-header-border);
 }
 
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-cfg-primario,
-:root[data-tema-base="claro"][data-tema="lavanda"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="botanico"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="safira"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="noite"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="mel"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo,
-:root[data-tema-base="claro"][data-tema="floresta"] .card-pasta-projeto.projeto-na-bancada .pasta-aba-topo {
-  background-color: var(--lt-accent);
-  border-color: var(--lt-accent);
-  color: var(--lt-accent-text);
-}
-
-:root[data-tema-base="claro"][data-tema="lavanda"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="lavanda"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="lavanda"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="lavanda"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="ardosia"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="ardosia"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="botanico"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="botanico"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="botanico"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="botanico"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="safira"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="safira"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="safira"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="safira"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="safira"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="safira"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="safira"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="safira"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="noite"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="noite"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="noite"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="noite"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="noite"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="noite"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="noite"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="noite"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="ameixa"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="ameixa"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="mel"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="mel"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="mel"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="mel"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="mel"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="mel"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="mel"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="mel"] .btn-cfg-suave,
-:root[data-tema-base="claro"][data-tema="floresta"] .barra-ativo-rotulo,
-:root[data-tema-base="claro"][data-tema="floresta"] .barra-ativo-nome,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-bv-titulo,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-hero-nome,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-anel-texto,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-metrica-dados strong,
-:root[data-tema-base="claro"][data-tema="floresta"] .home-recente-info strong,
-:root[data-tema-base="claro"][data-tema="floresta"] .btn-cfg-suave {
+:root[data-tema-base="claro"]:is(
+  [data-tema="lavanda"], [data-tema="ardosia"], [data-tema="botanico"], [data-tema="safira"],
+  [data-tema="noite"], [data-tema="ameixa"], [data-tema="mel"], [data-tema="floresta"]
+) :is(
+  .barra-ativo-rotulo, .barra-ativo-nome, .home-bv-titulo, .home-hero-nome,
+  .home-anel-texto, .home-metrica-dados strong, .home-recente-info strong, .btn-cfg-suave
+) {
   color: var(--cor-texto-principal);
 }

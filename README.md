@@ -10,20 +10,16 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 | Plataforma | Arquivo | Tamanho | Onde baixar | Como instalar / abrir |
 | :--- | :--- | :---: | :--- | :--- |
-| **Android (Celular)** | `ponto-e-trama.apk` (`v1.1.0`) | `1008 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
-| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.1.0_all.deb` | `465 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.1.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.1.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.1.0_all.deb`. |
+| **Android (Celular)** | `ponto-e-trama.apk` (`v1.1.0`) | `1000 KB` | [Baixar APK (`mobile/ponto-e-trama.apk`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/mobile/ponto-e-trama.apk) | Copie o `.apk` para o celular (Android 7.0 a 15+), toque no arquivo e autorize a instalação. Não depende de internet; a permissão de rede é usada para sincronização na LAN e a câmera é opcional para ler QR Codes. |
+| **Linux / Ubuntu (Instalador `.deb`)** | `ponto-e-trama_1.1.0_all.deb` | `459 KB` | [Baixar `.deb` (`dist/ponto-e-trama_1.1.0_all.deb`)](https://github.com/vfflinux/Ferramente-Ponto-Trama/raw/main/dist/ponto-e-trama_1.1.0_all.deb) | Clique duas vezes no `.deb` (abre na Central de Aplicativos do Ubuntu) ou instale via `sudo apt install ./dist/ponto-e-trama_1.1.0_all.deb`. |
 | **Linux / Ubuntu (Atalho gráfico)** | `Ponto & Trama.desktop` / `Instalar Ponto & Trama.desktop` | — | Pasta [`dist/`](dist/) | Clique com o botão direito → *Permitir iniciar* e dê duplo clique para abrir o app (`PontoETrama`) ou o instalador gráfico GTK (`desktop/instalador-gui.py`). |
 | **Web (Navegador / PWA)** | `frontend/index.html` | — | [`frontend/index.html`](frontend/index.html) | Abra `index.html` no navegador ou sirva `frontend/` em `localhost`/HTTPS para instalar como PWA. Os dados ficam no IndexedDB e o Service Worker mantém o app disponível offline. |
 
 ---
 
-## Novidades da Versão `v1.1.0`
+## Histórico de Versões
 
-- **Alerta Vermelho de Meta no Contador de Carreiras (`frontend/styles/modules/contador-carreiras.css`, `frontend/src/modules/contador-carreiras.js`):** tokens semânticos independentes de tema (`--alerta-meta-bg`, `--alerta-meta-borda`, `--alerta-meta-texto`) e animação `@keyframes pulsar-meta-vermelho` aplicados no card e visor numérico ao atingir `valorAtual >= meta && meta > 0` nos modos normal, Workspace do Projeto, Tela Toda e Mini-Topo, com destaque estático acessível sob `prefers-reduced-motion: reduce` e limpeza imediata ao reduzir, zerar ou elevar a meta.
-- **Responsividade Mobile e Mini-Topo (`frontend/styles/base/mobile.css`):** ajustes para os viewports `360×800`, `390×844` (`.apk`) e `420×580` (Mini-Topo `.deb`), bloqueio de overflow horizontal, colapso de grids abaixo de `768px`, alvos mínimos de toque de `44×44px`, respeito a `env(safe-area-inset-top)` / `env(safe-area-inset-bottom)` (Android 15 `WindowInsets`) e gavetas retráteis para barras secundárias na **Lousa** e no **Editor de Gráficos**.
-- **Robustez no Desktop Ubuntu (`desktop/app.py`, `backend/server.py`, `desktop/instalador-gui.py`):** tabela `preferencias` no SQLite + endpoint `/api/preferencias` para persistir preferências e atalhos independentemente da porta local (`18420`→`18421+`), salvamento/restauração da geometria da janela ao entrar/sair do Mini-Topo com limite inicial de `90%` da área útil do monitor, downloads com sufixo incremental sem sobrescrever arquivos existentes, confirmação visual na primeira solicitação de câmera e validação de caminhos/recomendação `.deb` no instalador gráfico.
-- **Performance Mobile e Modularização (`aranhas-atelie.js`, `calculos-amostra.js`, `amostra-ui.js`, `amostra-exportacao.js`):** modo adaptativo das aranhas abaixo de `768px`/Android (limite de `1–2` instâncias, `devicePixelRatio <= 1.5` e pausa automática em Lousa, Editor de Gráficos e background) e separação da Calculadora de Amostra em 3 módulos coesos.
-- **Versionamento Único e Auditoria Pré-Build (`VERSION`, `scripts/verificar-integridade.py`):** fonte única de versão (`1.1.0`) consumida por `.deb`, `.apk`, `frontend/sw.js`, `frontend/index.html` e `README.md`, somada a verificações bloqueantes de encoding UTF-8 (sem mojibake/BOM), higiene de empacotamento (`.db`/`.keystore`) e contraste WCAG 2.1 AA (`>= 4.5:1`) em `temas.css`.
+Consulte [`CHANGELOG.md`](CHANGELOG.md) para a linha do tempo detalhada de novidades, correções e melhorias da versão `v1.1.0` e anteriores.
 
 ---
 
@@ -52,18 +48,19 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Métricas reais, alertas discretos e atalhos:** 3 cards clicáveis (*Em andamento*, *Novelos no estoque*, *Tempo tecido*), faixa condicional de prazos próximos/fios zerados, 6 atalhos de 1 toque (incluindo *Sync QR*) e mini-cards dos projetos recentes.
 
 ### 2. Gerenciador de Projetos (Pastas / Fichários + Workspace)
-- **Pastas / Fichários no Dashboard:** cards em formato de fichário com aba superior, capa ou ilustração, status colorido (*Na Fila*, *Em Andamento*, *Pausado*, *Concluído*), menu `⋯` (*Workspace*, *Retirar*, *Editar*, *Duplicar*, *Arquivar*, *Excluir* com suporte a `Ctrl + Z`) e barra de progresso.
+- **Pastas / Fichários no Dashboard:** cards em formato de fichário com aba superior, capa ou ilustração, status colorido (*Na Fila*, *Em Andamento*, *Pausado*, *Concluído*), categorias específicas para crochê e tricô (*Amigurumi*, *Suéter / Blusa*, *Colete*, *Cachecol / Gola*, *Touca / Gorro*, *Meia*, *Manta / Xale*, *Vestuário*, *Decoração*, *Acessórios*), suporte à técnica **Crochê**, **Tricô** ou **Crochê + Tricô** (misto), menu `⋯` (*Workspace*, *Retirar*, *Editar*, *Duplicar*, *Arquivar*, *Excluir* com suporte a `Ctrl + Z`) e barra de progresso.
+- **Múltiplos Fios, Múltiplos Links e Duas Agulhas:** vincule **N fios** ao projeto (do Inventário de Fios ou avulsos, em **novelos** ou **gramas**), **agulha principal e secundária** (ex.: circular 4,5 mm + 4,0 mm para barra) e **múltiplos links de tutorial** (`links_tutoriais` com rótulo opcional e abertura externa nativa no Ubuntu/Android, preservando migração automática de `link_tutorial` legado).
 - **Abertura Animada + Botões `Retirar` e `Guardar Pasta`:**
   - Ao abrir uma pasta, as **7 fichas** (*Contadores*, *Receita & Notas*, *Fios & Agulha*, *Etapas*, *Amostra*, *Tempo & Preço* e *Gráfico Visual*) deslizam para formar o dossiê completo.
   - **`Retirar`** distribui todas as informações do projeto para cada ferramenta aberta (e para as demais sob demanda) e exibe a barra global **"📂 Na bancada"** no topo — qualquer alteração feita em qualquer aba é salva automaticamente na pasta ativa.
   - **`Guardar Pasta`** (na barra global, no Workspace ou no menu da pasta) consolida um **snapshot atômico** de todas as ferramentas (contadores, Lousa, Editor Gráfico, precificação, receita, amostra e UUIDs dos fios), grava no banco, libera a agulha marcada como *Em uso*, limpa as ferramentas para a bancada livre e despacha o evento `WORKSPACE_RESET`.
 - **Workspace do Projeto (2 Colunas no Desktop / 3 Abas fixas no Mobile):**
   - **Execução:** múltiplos contadores integrados (`+1` / `-1`, atalhos `Espaço`, `↑`, `↓`, vibração e alarme sonoro ao atingir a meta), cronômetro de trabalho (**Play / Pause** + envio direto das horas para a Precificação), leitor/editor de receitas e botão **`📄 Ficha PDF`** no topo.
-  - **Metadados:** checklist de etapas com progresso automático ou manual (`0–100%`), celebração discreta (*confetes* + badge **`🎉 Peça Finalizada!`**), ficha técnica vinculada aos inventários de fios/agulhas e galeria de progresso com lightbox.
+  - **Metadados:** checklist de etapas com progresso automático ou manual (`0–100%`), celebração discreta (*confetes* + badge **`🎉 Peça Finalizada!`**), ficha técnica vinculada aos inventários de fios/agulhas (com adição/remoção de múltiplos fios e links de tutorial) e galeria de progresso com lightbox.
 - **Baixa Automática no Estoque ao Concluir Projeto:** ao finalizar o projeto (`100%` ou status *Concluído*), grava um snapshot automático de segurança e exibe confirmação em 1 clique para descontar do estoque os novelos/gramas de fios e aviamentos utilizados.
 
 ### 3. Receitas e Anotações (Leitor Interativo estilo Ribblr + Conferência de Estoque + Tradutor)
-- **Leitor Interativo estilo *Ribblr* (Checklist + Popover de Ponto):** ao colar, digitar ou arrastar um arquivo `.txt`/`.md`, cada carreira vira uma linha interativa com **checkbox para riscar** (somando **`+1` automaticamente no Contador Principal**), barra de progresso (`%`), destaque automático do total de pontos esperados (`[24]`, `(18)`) e **siglas clicáveis (`pb`, `mpa`, `pa`, `aum`, `dim`, `sc2tog`, `k2tog`...)** que abrem um mini-balão explicativo na hora sem sair da receita.
+- **Leitor Interativo estilo *Ribblr* (Checklist + Popover de Ponto):** ao colar, digitar ou arrastar um arquivo `.txt`/`.md`, cada carreira vira uma linha interativa com **checkbox para riscar** (somando **`+1` automaticamente no Contador Principal**), barra de progresso (`%`), destaque automático do total de pontos esperados (`[24]`, `(18)`) e **siglas clicáveis de Crochê e Tricô** (`pb`, `mpa`, `pa`, `aum`, `dim`, `sc2tog`, `2jm`/`k2tog`, `2jt`/`p2tog`, `ms`/`ssk`, `md`/`sk2p`, `kfb`, `m1l`, `m1r`, `laç`/`yo`, `p.borda`...) que abrem um mini-balão explicativo na hora sem sair da receita.
 - **Conferência Automática de Estoque (`🧶 Conferir Estoque`):** analisa o texto da receita em busca de gramas, metragem, TEX e nomes/cores de fios e compara instantaneamente com os novelos disponíveis no seu **Inventário de Fios**.
 - **Modo PDF / Foto:** carregamento ou drag-and-drop de PDFs/imagens de gráficos com **régua móvel "Onde parei"** e zoom por pinça/duplo toque.
 - **Dicionário de Abreviações (`frontend/data/dicionario-pontos.json`) & Tradutor Automático (100% Offline):** catálogo multilíngue (**PT-BR**, **US**, **UK**, **ES**) e tradutor que preserva números/repetições (`*2 sc, inc* x6 → *2 pb, aum* x6`), destaca termos traduzidos e alerta sobre ambiguidades **US vs. UK**.
@@ -82,7 +79,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Integração com Estoque & Orçamento PDF:** botão **Estoque** (autocomplete, cálculo de sobras e gaveta lateral de fios), botão **`🎀 Aviamentos`** e botão **`📄 Gerar PDF`** para exportar a ficha de orçamento pronta para clientes.
 
 ### 6. Inventário de Fios — Prateleira de Cores / Pantone & Planejador de Manta *(inicia vazio)*
-- **Visualização em Amostras de Cor (Swatches Pantone & Cinta de Meada):** cards com faixa ampla da cor real (`cor_hex`, inferida pelo nome ou extraída da foto), acabamento estilo **cinta de meada (*yarn band*)**, alternador **`🎨 Prateleira`** / **`▦ Compacto`** e indicador visual de saldo (*Cheio*, *Médio*, *Acabando*, *Zerado*).
+- **Visualização em Amostras de Cor (Swatches Pantone & Cinta de Meada):** cards com faixa ampla da cor real (`cor_hex`, inferida pelo nome ou extraída da foto), acabamento estilo **cinta de meada (*yarn band*)**, alternador **`🎨 Prateleira`** / **`▦ Compacto`**, indicações separadas de **Agulha sugerida — Crochê** (`agulha_croche`) e **Agulha sugerida — Tricô** (`agulha_trico`) com preservação do campo legado `agulha`, e indicador visual de saldo (*Cheio*, *Médio*, *Acabando*, *Zerado*).
 - **Upsert Estrito por UUID & Sincronização Reativa (`sync-reativo.js`):** cada fio possui `uuid TEXT UNIQUE` imutável e `lamport_ts` no SQLite/IndexedDB (evitando clonagem em edições), com propagação de deltas via SSE/BroadcastChannel, `PNCounter` (CRDT) para contadores de carreiras e resolução `LWW` (Lamport) para escalares de estoque sem reload visual.
 - **Simulador de Combinação de Cores (2 a 5 fios):** teste harmonias ao vivo em **Listras**, **Granny Square (SVG concêntrico)** ou **Colunas Pantone**, com sugestão **`✨ Harmonia`**, aviso de TEX e exportação em **PNG**.
 - **Gerador de Listras & Planejador de Manta (`🧣 Manta & Listras`):** escolha 2 a 6 fios, nº de carreiras e estilo (**Listras Harmônicas**, **Degradê**, **Padrão Escocês** ou **Manta da Temperatura** em `°C`), visualize em Canvas, confira o consumo estimado em gramas/novelos e envie a sequência de carreiras direto para **Receitas**.
@@ -96,20 +93,20 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 - **Calculadora de Aumentos & Diminuições Uniformes:** calcula a sequência exata da carreira para crochê ou tricô, circular ou plano.
 
 ### 9. Banco de Amostras *(inicia vazio)*
-- Galeria de pontos com busca instantânea, filtros por categoria e favoritos, visualização detalhada, duplicação e botão **`Usar na Calculadora`**.
+- Galeria de pontos com busca instantânea, filtros por categoria e favoritos, categorias dedicadas de **Tricô** (*Ponto Meia / Malha*, *Cordões de Tricô*, *Barra 1×1 / 2×2*, *Trança / Cabo*, *Rendido / Rendado*, *Jacquard / Fair Isle*) e **Crochê**, visualização detalhada, duplicação e botão **`Usar na Calculadora`**.
 
-### 10. Editor de Gráficos (Pixel Art / Tapestry / C2C + Símbolos de Crochê)
+### 10. Editor de Gráficos (Pixel Art / Tapestry / C2C + Símbolos de Crochê & Tricô)
 - **Editor de Grade Manual em HTML5 Canvas (60 fps):** pincel, borracha, balde de tinta, conta-gotas, linha, retângulo, elipse, seleção, espelhamento, simetria em tempo real, Undo/Redo, zoom/pan, importação de imagens com calibração de grade, modo execução sincronizado com o Contador e **gavetas retráteis no mobile** para maximizar a área do canvas.
-- **Editor de Gráfico com Símbolos de Crochê (`✿ Símbolos` — Fileiras & Circular):** modo vetorial SVG com **14 símbolos padrão CYC** (anel mágico, correntinha, pbx, pb, mpa, pa, pad, aumento, diminuição, leque 3pa, pipoca, picô, relevo frente/trás), simetria radial (`1×/4×/6×/8×/12×`), 3 modelos prontos (*Sousplat*, *Flor 6 Pétalas* e *Barrado*), legenda automática e exportação **SVG** e **PNG**.
+- **Editor de Gráfico com Símbolos (`✿ Símbolos` — Fileiras & Circular):** modo vetorial SVG com seletor de técnica (**Crochê** | **Tricô**), **14 símbolos padrão CYC de Crochê** (anel mágico, correntinha, pbx, pb, mpa, pa, pad, aumento, diminuição, leque 3pa, pipoca, picô, relevo frente/trás) e **símbolos padronizados de Tricô** (`m`, `t`, `laç`, `2jm`, `ssk`, `psf`, `p.b.`), simetria radial (`1×/4×/6×/8×/12×`), 3 modelos prontos (*Sousplat*, *Flor 6 Pétalas* e *Barrado*), legenda automática e exportação **SVG** e **PNG**.
 
-### 11. A Lousa — Moodboard, Diagramas de Crochê & Jacquard
+### 11. A Lousa — Moodboard, Diagramas de Crochê/Tricô & Jacquard
 - **Área de trabalho visual infinita em Canvas 2D:** reúna referências, imagens, notas adesivas, formas, setas e paletas de fios em uma mesma lousa, com zoom, navegação, mini-mapa e **painéis secundários recolhíveis em gaveta no mobile** para priorizar a área de desenho.
-- **Ferramentas de criação:** pincel e marca-texto, formas, símbolos gráficos de crochê, matriz para Jacquard/tapeçaria, texto e notas, importação de imagens e paleta integrada ao inventário.
+- **Ferramentas de criação:** pincel e marca-texto, formas, símbolos gráficos de **Crochê** e **Tricô**, matriz para Jacquard/tapeçaria, texto e notas, importação de imagens e paleta integrada ao inventário.
 - **Grade e desenho técnico:** grade pontilhada, quadriculada ou sem grade; modo proporcional baseado no gauge da amostra; encaixe magnético, guias horizontal/vertical e desfazer/refazer.
 - **Salvamento, Limpeza e Mesa Digitalizadora:** salvamento automático na lousa avulsa ou no projeto ativo, botão **"Limpar Tudo"** no cabeçalho com modal de confirmação síncrono (`ctx.clearRect()` + reset de vetores e histórico sem desmontar o DOM), motor unificado em **Pointer Events** com suporte a pressão (`pressure`), inclinação (`tiltX`/`tiltY`) e botões da caneta (`buttons === 2` para borracha transitória e `buttons === 4` para pan). No navegador e no Ubuntu, exporte em **PNG**, PNG transparente, **JPG**, **SVG**, **PDF** ou projeto **JSON**; também é possível importar projetos JSON.
 
 ### 12. Tabelas de Conversão e Medidas (`frontend/data/tabelas-conversao.json`)
-- **3 Abas com Indicador Deslizante:** *Agulhas* (`mm`, `US`, `UK`, `Letra`), *Espessura de Fios* (`CYC 0–7`, `TEX`, exemplos brasileiros) e *Medidas Padrão* (8 subcategorias de peças com dicas técnicas), conversor rápido com badge de estoque e toggle global `cm ↔ pol`.
+- **3 Abas com Indicador Deslizante:** *Agulhas* (com seletor dedicado entre **Agulhas de Crochê** e **Agulhas de Tricô** para `mm`, `US`, `UK/Canadá` e `Letra`), *Espessura de Fios* (`CYC 0–7`, `TEX`, exemplos brasileiros) e *Medidas Padrão* (8 subcategorias de peças com dicas técnicas), conversor rápido com badge de estoque e toggle global `cm ↔ pol`.
 
 ### 13. Configurações, 8 Temas e Ecossistema Biomecânico de Aranhas (`<canvas>` 2D IK)
 - **8 temas visuais harmonizados** com contraste WCAG AA/AAA: **Azul Marinho Clássico**, **Noite Profunda**, **Ateliê Claro**, **Linho & Terracota**, **Sálvia & Algodão**, **Ameixa & Veludo**, **Mel & Cacau** e **Floresta & Âmbar**.
@@ -131,7 +128,7 @@ Aplicação multiplataforma de uso **local, sem dependência de internet** para 
 
 - **Persistência dual com auto-reparo (`frontend/src/core/database.js`):**
   - **App Desktop Ubuntu (`./PontoETrama` / `.deb`):** banco **SQLite** local (incluindo tabela `preferencias` e endpoint `/api/preferencias` imunes à troca de porta) servido por [`backend/server.py`](backend/server.py) + interface nativa GTK3/WebKit2GTK ([`desktop/app.py`](desktop/app.py)) com `CacheModel.WEB_BROWSER`, aceleração 2D/WebGL, downloads incrementais seguros, confirmação de câmera para QR Sync, tamanho inicial limitado a `90%` da área útil do monitor e suporte a Mini-Janela Sempre no Topo (`F10`).
-  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`ConcurrentHashMap`), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`, além de layout responsivo validado em `360×800`, `390×844` e `420×580`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
+  - **Versão Web (PWA) e App Android:** **IndexedDB (`v4`)** + Service Worker offline-first ([`frontend/sw.js`](frontend/sw.js)) + `MainActivity.java` com cache de assets em memória (`LruCache` 6 MB), `network_security_config.xml`, Predictive Back (API 33+), `LAYER_TYPE_HARDWARE`, `RENDERER_PRIORITY_IMPORTANT` e gerenciamento de ciclo de vida `onPause`/`onResume`, além de layout responsivo validado em `360×800`, `390×844` e `420×580`. No Android, a permissão de rede habilita somente a ponte de sincronização com a LAN; a câmera é solicitada apenas quando o leitor de QR é usado.
 - **Otimização de Renderização (60+ FPS):**
   - Promoção de camada GPU restrita aos containers principais (`will-change: transform` + `contain: style`), `content-visibility: auto` nas grades/listas de cards (incluindo pastas de projeto), atualização preguiçosa (*lazy*) do Gerenciador de Projetos quando oculto, cache `public, max-age=86400` para assets estáticos no servidor local, dirty-checking nas escritas DOM/SVG, FLIP em lote sem layout thrashing ([`frontend/src/core/animations.js`](frontend/src/core/animations.js)), modo adaptativo das aranhas no mobile (`<= 2` instâncias, `dpr <= 1.5`) e pausa real do `requestAnimationFrame` em Lousa, Editor de Gráficos e background.
 - **Verificação e Build Automatizados:**
@@ -152,8 +149,10 @@ Ponto&Trama/
 │   ├── verificar-integridade.py             # Auditoria pré-build (Python, HTML, SW, JS/CSS, UTF-8, VERSION, Higiene, WCAG AA)
 │   └── otimizar-build.py                    # Minificador de HTML/CSS/JS usado nos builds .deb e .apk
 ├── backend/
-│   ├── server.py                            # Servidor HTTP local (gzip/ETag) + API REST SQLite (/api/preferencias) + hook Mini-Topo
-│   ├── sync_wifi.py                         # Sincronização Wi-Fi local (QR SVG offline, merge e rollback)
+│   ├── server.py                            # Servidor HTTP local (gzip/ETag + SSE) + API REST SQLite endurecida
+│   ├── sync_wifi.py                         # Sincronização Wi-Fi local (sessão, merge e rollback)
+│   ├── qr_offline.py                        # Gerador SVG offline de QR Code (Reed-Solomon)
+│   ├── sync_mobile_ui.py                    # Interface web responsiva servida no celular via LAN
 │   └── database/
 │       └── schema.sql                       # Esquema SQL (fios, itens_biblioteca, banco_amostras, projetos, preferencias)
 ├── desktop/
@@ -188,9 +187,8 @@ Ponto&Trama/
     └── src/
         ├── main.js                          # Bootstrap com lazy init por ferramenta + gavetas mobile + registro SW
         ├── ai/                               # MicroActionController.js e SpiderBrain.js (IA comportamental)
-        ├── core/                            # database.js, sync-reativo.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-atelie.js, animations.js
-        ├── entities/                        # Spider.js e GaitController.js (entidades e locomoção)
-        ├── modules/                         # JS das 13 ferramentas (calculos-amostra.js, amostra-ui.js, amostra-exportacao.js, lousa.js, settings/shortcuts/shortcuts.js, etc.)
+        ├── core/                            # database.js, sync-reativo.js, qr-sync.js, projeto-contexto.js, historico-acoes.js, sidebar.js, busca-global.js, aranhas-cinematica-ik.js, aranhas-render.js, aranhas-presas.js, aranhas-atelie.js, animations.js
+        ├── modules/                         # JS modularizado das 13 ferramentas (lousa-canvas/historico, editor-graficos-canvas/paleta, projetos-workspace, fios-cores-simulador, configuracoes-sync-backup, calculos-amostra, etc.)
         └── world/                           # UIScanner.js e DOMPhysicsBridge.js (percepção e física na interface)
 ```
 

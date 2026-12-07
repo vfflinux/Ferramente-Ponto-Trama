@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import py_compile
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,7 +21,14 @@ FRONTEND = ROOT / "frontend"
 
 
 def verificar_python() -> None:
-    for rel in ("backend/server.py", "backend/sync_wifi.py", "desktop/app.py", "desktop/instalador-gui.py"):
+    for rel in (
+        "backend/server.py",
+        "backend/sync_wifi.py",
+        "backend/qr_offline.py",
+        "backend/sync_mobile_ui.py",
+        "desktop/app.py",
+        "desktop/instalador-gui.py",
+    ):
         p = ROOT / rel
         if p.exists():
             py_compile.compile(str(p), doraise=True)
@@ -52,9 +61,11 @@ def verificar_modulos() -> None:
         "frontend/src/modules/contador-carreiras.js": ["calcularTextoRitmoETA", "btn-contador-mini-topo"],
         "frontend/src/modules/leitor-receitas.js": ["abrirModalConferenciaEstoque", "btn-conferir-estoque-receita"],
         "frontend/src/modules/home.js": ["home-bancada-receita-preview", "btn-home-hero-ficha-pdf", "btn-home-sync-qr"],
-        "frontend/src/modules/gerenciador-projetos.js": ["btn-ws-ficha-pdf", "salvarSnapshotAutomatico"],
+        "frontend/src/modules/projetos-workspace.js": ["ProjetosWorkspace", "btn-ws-ficha-pdf", "renderizarWorkspace"],
+        "frontend/src/modules/gerenciador-projetos.js": ["GerenciadorProjetos", "salvarSnapshotAutomatico"],
         "frontend/src/core/qr-sync.js": ["QRSyncPT", "gerarQrSvg", "lerQrDeFonte", "requisitarHttpLan", "interpretarLinkOuQrSync"],
-        "frontend/src/modules/configuracoes.js": ["abrirModalSyncWifi", "processarQrCodeLido", "iniciarCameraScanner", "coletarExtrasFerramentasLocais"],
+        "frontend/src/modules/configuracoes-sync-backup.js": ["ConfiguracoesSyncBackup", "abrirModalSyncWifi", "processarQrCodeLido", "iniciarCameraScanner", "coletarExtrasFerramentasLocais"],
+        "frontend/src/modules/configuracoes.js": ["Configuracoes", "abrirModalSyncWifi", "aplicarPreferenciasIniciais"],
         "frontend/src/modules/calculos-amostra.js": ["CalculosAmostra", "calcularEstimativaConsumoFio", "calcularDistribuicaoUniforme"],
         "frontend/src/modules/amostra-exportacao.js": ["AmostraExportacao", "gerarTextoResumoResultado", "copiarTextoParaClipboard"],
         "frontend/src/modules/amostra-ui.js": ["CalculadoraAmostra", "calcularTensaodoPonto", "obterDadosAmostraAtual"],
@@ -68,7 +79,7 @@ def verificar_modulos() -> None:
 
 
 def verificar_encoding_mojibake() -> None:
-    padrao = re.compile(r"ðŸ|Ã§|Ã£|Ã©|Ã¡|Ã³|Ãº|Ãª|Ã´|Ã¢|Ãµ|â€”|â€“|âœ|Â\xa0")
+    padrao = re.compile(r"ð[\x9fŸ]|[\x80-\x9f]|Ã§|Ã£|Ã©|Ã¡|Ã³|Ãº|Ãª|Ã´|Ã¢|Ãµ|â€”|â€“|âœ|Â\xa0|\ufffd")
     exts = {".md", ".py", ".js", ".css", ".html", ".json", ".sh", ".xml", ".sql"}
     ignorar = {".git", ".app-webview-data", "__pycache__", "dist"}
     for p in sorted(ROOT.rglob("*")):
@@ -104,6 +115,9 @@ def verificar_versao_unica() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"ponto-e-trama_{versao}_all.deb" in readme and f"v{versao}" in readme, f"Divergência de versão em README.md (esperado {versao})"
 
+    mobile_readme = (ROOT / "mobile/README.md").read_text(encoding="utf-8")
+    assert versao in mobile_readme and "1.0.4" not in mobile_readme, f"Divergência de versão em mobile/README.md (esperado {versao})"
+
 
 def verificar_higiene_empacotamento() -> None:
     areas = [FRONTEND, ROOT / "mobile/android/assets/frontend"]
@@ -111,7 +125,12 @@ def verificar_higiene_empacotamento() -> None:
         if not area.exists():
             continue
         for p in area.rglob("*"):
-            if p.is_file() and p.suffix in (".db", ".keystore", ".db-wal", ".db-shm"):
+            if p.name == "__pycache__" or "__pycache__" in p.parts:
+                raise AssertionError(f"Diretório __pycache__ encontrado na área empacotada: {p.relative_to(ROOT)}")
+            if p.is_file() and (
+                p.suffix in (".db", ".keystore", ".db-wal", ".db-shm", ".pyc")
+                or p.name == "backup_pre_sync.json"
+            ):
                 raise AssertionError(f"Arquivo sensível encontrado na área empacotada: {p.relative_to(ROOT)}")
 
 
@@ -144,15 +163,42 @@ def verificar_contraste_wcag_temas() -> None:
     assert blocos_validados > 0, "Nenhum bloco de tema encontrado em frontend/styles/base/temas.css"
 
 
+def verificar_sintaxe_js() -> None:
+    node_bin = shutil.which("node")
+    if not node_bin and Path("/snap/bin/node").exists():
+        node_bin = "/snap/bin/node"
+    if not node_bin:
+        return
+    try:
+        probe = subprocess.run([node_bin, "-v"], capture_output=True, text=True, timeout=5)
+        if probe.returncode != 0:
+            return
+    except OSError:
+        return
+    alvos = [FRONTEND / "sw.js", *sorted((FRONTEND / "src").rglob("*.js"))]
+    for js_file in alvos:
+        if not js_file.is_file():
+            continue
+        res = subprocess.run(
+            [node_bin, "--check", str(js_file)],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode != 0:
+            detalhe = (res.stderr or res.stdout).strip()
+            raise AssertionError(f"Erro de sintaxe JS em {js_file.relative_to(ROOT)}:\n{detalhe}")
+
+
 def main() -> int:
     verificar_python()
+    verificar_sintaxe_js()
     verificar_referencias_html_sw()
     verificar_modulos()
     verificar_encoding_mojibake()
     verificar_versao_unica()
     verificar_higiene_empacotamento()
     verificar_contraste_wcag_temas()
-    print("✅ Verificação automatizada de integridade (Python + HTML + SW + Módulos + UTF-8 + VERSION + Higiene + WCAG AA) aprovada!")
+    print("✅ Verificação automatizada de integridade (Python + JS + HTML + SW + Módulos + UTF-8 + VERSION + Higiene + WCAG AA) aprovada!")
     return 0
 
 

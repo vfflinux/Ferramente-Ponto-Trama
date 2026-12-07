@@ -84,10 +84,21 @@ const LeitorReceitas = (() => {
     "c", "v", "m", "t", "p", "k", "r", "l", "f", "b", "a", "e", "o", "x", "de", "em", "no", "na", "por"
   ]);
 
+  function obterTecnicaAtivaReceita() {
+    if (typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.obterProjetoAtivo === "function") {
+      const p = ProjetoContexto.obterProjetoAtivo();
+      if (p?.tecnica === "trico" || p?.tecnica === "croche") return p.tecnica;
+    }
+    if (typeof Configuracoes !== "undefined" && typeof Configuracoes.obterTecnicaEfetiva === "function") {
+      return Configuracoes.obterTecnicaEfetiva();
+    }
+    return "croche";
+  }
+
   function montarMapaSiglas(termos) {
     if (!Array.isArray(termos) || termos.length === 0) return;
     const novoMapa = new Map();
-    const chaves = [];
+    const chavesSet = new Set();
 
     termos.forEach((termo) => {
       if (!termo || !termo.siglas) return;
@@ -99,20 +110,31 @@ const LeitorReceitas = (() => {
           const key = limpo.toLowerCase();
           if (key.length < 2 || SIGLAS_IGNORADAS.has(key)) return;
           if (!novoMapa.has(key)) {
-            novoMapa.set(key, termo);
-            chaves.push(limpo);
+            novoMapa.set(key, [termo]);
+            chavesSet.add(limpo);
+          } else {
+            const lista = novoMapa.get(key);
+            if (!lista.some((t) => t.id === termo.id)) lista.push(termo);
           }
         });
       });
     });
 
-    // Ordena do mais longo ao mais curto para casar "sl st" / "sc2tog" antes de "sc"
-    chaves.sort((a, b) => b.length - a.length);
+    // Ordena do mais longo ao mais curto para casar "sl st" / "sc2tog" / "p.borda" antes de "sc"
+    const chaves = Array.from(chavesSet).sort((a, b) => b.length - a.length);
     const escapadas = chaves.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     if (escapadas.length > 0) {
       mapaSiglas = novoMapa;
       regexSiglas = new RegExp(`(^|[^a-zA-ZÀ-ÿ0-9_])(${escapadas.join("|")})(?=$|[^a-zA-ZÀ-ÿ0-9_])`, "gi");
     }
+  }
+
+  function resolverTermoSigla(chave) {
+    const lista = mapaSiglas.get(String(chave || "").toLowerCase());
+    if (!Array.isArray(lista) || lista.length === 0) return null;
+    if (lista.length === 1) return lista[0];
+    const tec = obterTecnicaAtivaReceita();
+    return lista.find((t) => t.tecnica === tec) || lista[0];
   }
 
   async function garantirDicionarioSiglas() {
@@ -144,7 +166,7 @@ const LeitorReceitas = (() => {
     regexSiglas.lastIndex = 0;
     return seguro.replace(regexSiglas, (match, prefixo, token) => {
       const key = String(token || "").toLowerCase();
-      const termo = mapaSiglas.get(key);
+      const termo = resolverTermoSigla(key);
       if (!termo) return match;
       return `${prefixo}<button type="button" class="chip-sigla-receita" data-sigla-chave="${escapeHtml(key)}" title="Ver explicação de ${escapeHtml(token)}">${token}</button>`;
     });
@@ -177,7 +199,7 @@ const LeitorReceitas = (() => {
 
   function abrirPopoverPonto(chave, ancoraEl) {
     const pop = document.getElementById("popover-ponto-receita");
-    const termo = mapaSiglas.get(String(chave || "").toLowerCase());
+    const termo = resolverTermoSigla(chave);
     if (!pop || !termo) return;
 
     const nomePt = termo.nomes?.pt || termo.id;

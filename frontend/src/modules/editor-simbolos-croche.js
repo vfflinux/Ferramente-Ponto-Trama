@@ -12,6 +12,7 @@ const EditorSimbolosCroche = (() => {
 
   let jaInicializado = false;
   let modoAtivo = false;
+  let tecnicaPaleta = "croche";
   let historicoUndo = [];
   let historicoRedo = [];
 
@@ -105,11 +106,66 @@ const EditorSimbolosCroche = (() => {
       id: "vazio",
       sigla: "limpar",
       nome: "Borracha",
+      tecnica: "ambos",
       svg: `<path d="M-6 5 L1 -4 L7 1 L1 8 L-6 8 Z M-2 8 L7 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />`
     }
   ];
 
-  const MAPA_SIMBOLOS = Object.fromEntries(SIMBOLOS.map((s) => [s.id, s]));
+  // Símbolos padronizados essenciais de Tricô (CYC Knitting Chart)
+  const SIMBOLOS_TRICO = [
+    {
+      id: "trico_meia",
+      sigla: "m",
+      nome: "Ponto Meia (Knit)",
+      tecnica: "trico",
+      svg: `<path d="M0 -8.5 L0 8.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />`
+    },
+    {
+      id: "trico_pt",
+      sigla: "t",
+      nome: "Ponto Tricô (Purl)",
+      tecnica: "trico",
+      svg: `<path d="M-7 0 L7 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />`
+    },
+    {
+      id: "trico_lacada",
+      sigla: "laç",
+      nome: "Laçada (YO)",
+      tecnica: "trico",
+      svg: `<circle cx="0" cy="0" r="5.8" fill="none" stroke="currentColor" stroke-width="2.1" />`
+    },
+    {
+      id: "trico_2jm",
+      sigla: "2jm",
+      nome: "2 Juntos em Meia (K2tog)",
+      tecnica: "trico",
+      svg: `<path d="M-6.5 8 L6.5 -8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />`
+    },
+    {
+      id: "trico_ssk",
+      sigla: "ssk",
+      nome: "Mate Simples (SSK)",
+      tecnica: "trico",
+      svg: `<path d="M-6.5 -8 L6.5 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />`
+    },
+    {
+      id: "trico_psf",
+      sigla: "psf",
+      nome: "Sem Fazer / Deslizar (Sl)",
+      tecnica: "trico",
+      svg: `<path d="M-6 -7.5 L0 7.5 L6 -7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />`
+    },
+    {
+      id: "trico_borda",
+      sigla: "p.b.",
+      nome: "Ponto de Borda (Selvedge)",
+      tecnica: "trico",
+      svg: `<rect x="-6.5" y="-6.5" width="13" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="0" cy="0" r="2.2" fill="currentColor" />`
+    }
+  ];
+
+  const TODOS_SIMBOLOS = [...SIMBOLOS, ...SIMBOLOS_TRICO];
+  const MAPA_SIMBOLOS = Object.fromEntries(TODOS_SIMBOLOS.map((s) => [s.id, s]));
 
   const CORES_CARREIRA_PADRAO = [
     "#1B2F5E",
@@ -350,7 +406,19 @@ const EditorSimbolosCroche = (() => {
   function renderizarPaletaSimbolos() {
     const cont = document.getElementById("simb-grid-ferramentas");
     if (!cont) return;
-    cont.innerHTML = SIMBOLOS.map((s) => `
+    const borracha = SIMBOLOS.find((s) => s.id === "vazio");
+    const lista =
+      tecnicaPaleta === "trico"
+        ? [...SIMBOLOS_TRICO, ...(borracha ? [borracha] : [])]
+        : SIMBOLOS;
+    const tit = document.getElementById("simb-titulo-paleta");
+    if (tit) {
+      tit.textContent = tecnicaPaleta === "trico" ? "Símbolos de Tricô (CYC)" : "Símbolos de Crochê (CYC)";
+    }
+    document.querySelectorAll("#painel-simbolos-croche [data-simb-tec]").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.simbTec === tecnicaPaleta);
+    });
+    cont.innerHTML = lista.map((s) => `
       <button type="button" class="btn-simb-ponto ${estado.simboloAtivo === s.id ? "ativo" : ""}" data-simb-id="${s.id}" title="${s.nome} (${s.sigla})">
         <svg viewBox="-14 -14 28 28" aria-hidden="true">${s.svg}</svg>
         <span>${s.sigla}</span>
@@ -584,6 +652,16 @@ const EditorSimbolosCroche = (() => {
     });
     document.getElementById("btn-graf-modo-execucao")?.addEventListener("click", () => {
       if (modoAtivo) ativarModoSimbolos(false);
+    });
+
+    document.querySelectorAll("#painel-simbolos-croche [data-simb-tec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const novaTec = btn.dataset.simbTec === "trico" ? "trico" : "croche";
+        if (novaTec === tecnicaPaleta) return;
+        tecnicaPaleta = novaTec;
+        estado.simboloAtivo = novaTec === "trico" ? "trico_meia" : "pa";
+        renderizarPaletaSimbolos();
+      });
     });
 
     document.querySelectorAll("#painel-simbolos-croche [data-simb-geom]").forEach((btn) => {

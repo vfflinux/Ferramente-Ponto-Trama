@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Política de segurança de rede do Ponto & Trama (100% Local e Privado):
+  - O WebView bloqueia 100% de requisições externas em shouldInterceptRequest (serve exclusivamente https://appassets.androidplatform.net/).
+  - A ponte nativa de Sincronização Wi-Fi (MainActivity.isHostLanPrivado) exige estritamente IPs privados LAN RFC1918 / localhost / .local / .lan,
+    onde servidores HTTP locais temporários por QR Code operam sem certificado TLS público.
+  - Nota: O parser network-security-config do Android exige nomes de domínio ou IPs literais em <domain>; como sub-redes Wi-Fi domésticas
+    (192.168.x.x, 10.x.x.x, 172.16-31.x.x) variam dinamicamente por roteador, base-config habilita cleartext para o socket HttpURLConnection
+    enquanto MainActivity.isHostLanPrivado bloqueia qualquer IP público ou domínio externo antes de abrir conexão.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="true">local</domain>
+        <domain includeSubdomains="true">lan</domain>
+    </domain-config>
+</network-security-config>

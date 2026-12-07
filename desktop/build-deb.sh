@@ -39,6 +39,8 @@ if [ -f "$ROOT_DIR/scripts/otimizar-build.py" ]; then
 fi
 cp "$ROOT_DIR/backend/server.py" "$OPT_DIR/backend/server.py"
 cp "$ROOT_DIR/backend/sync_wifi.py" "$OPT_DIR/backend/sync_wifi.py"
+cp "$ROOT_DIR/backend/qr_offline.py" "$OPT_DIR/backend/qr_offline.py"
+cp "$ROOT_DIR/backend/sync_mobile_ui.py" "$OPT_DIR/backend/sync_mobile_ui.py"
 cp "$ROOT_DIR/backend/database/schema.sql" "$OPT_DIR/backend/database/schema.sql"
 cp "$ROOT_DIR/desktop/app.py" "$OPT_DIR/desktop/app.py"
 chmod 755 "$OPT_DIR/desktop/app.py" "$OPT_DIR/backend/server.py"
@@ -112,8 +114,8 @@ fi
 EOF
 chmod 755 "$PKG_ROOT/DEBIAN/postrm"
 
-# Higiene e segurança: garante que nenhum .db, .keystore ou cache webview entre no pacote .deb
-find "$PKG_ROOT" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name ".app-webview-data" \) -exec rm -rf {} +
+# Higiene e segurança: garante que nenhum .db, .keystore, backup ou __pycache__ entre no pacote .deb
+find "$PKG_ROOT" \( -name "*.db" -o -name "*.db-wal" -o -name "*.db-shm" -o -name "*.keystore" -o -name "backup_pre_sync.json" -o -name "__pycache__" -o -name "*.pyc" -o -name ".app-webview-data" \) -exec rm -rf {} +
 
 # Ajusta permissões estritas exigidas pelo dpkg-deb (diretórios 755, control 644)
 find "$PKG_ROOT" -type d -exec chmod 755 {} +

@@ -34,9 +34,35 @@ const ProjetoContexto = (() => {
   const METADADOS_CATEGORIA = {
     amigurumi: { rotulo: "Amigurumi", icone: "🧸" },
     vestuario: { rotulo: "Vestuário", icone: "🧶" },
+    sueter_blusa: { rotulo: "Suéter / Blusa", icone: "🧥" },
+    colete: { rotulo: "Colete", icone: "🦺" },
+    cachecol_gola: { rotulo: "Cachecol / Gola", icone: "🧣" },
+    touca_gorro: { rotulo: "Touca / Gorro", icone: "🧢" },
+    meia: { rotulo: "Meia", icone: "🧦" },
+    manta_xale: { rotulo: "Manta / Xale", icone: "🛋️" },
     decoracao: { rotulo: "Decoração", icone: "🏡" },
     acessorios: { rotulo: "Acessórios", icone: "👜" }
   };
+
+  function normalizarLinksTutoriais(linksRaw, linkLegado = "") {
+    const lista = [];
+    if (Array.isArray(linksRaw)) {
+      linksRaw.forEach((item) => {
+        if (!item || typeof item !== "object") return;
+        const url = String(item.url || "").trim();
+        if (!url) return;
+        lista.push({
+          titulo: String(item.titulo || "").trim() || "Tutorial",
+          url
+        });
+      });
+    }
+    const legado = String(linkLegado || "").trim();
+    if (lista.length === 0 && legado) {
+      lista.push({ titulo: "Tutorial", url: legado });
+    }
+    return lista;
+  }
 
   function normalizarProjeto(bruto = {}) {
     const p = bruto && typeof bruto === "object" ? { ...bruto } : {};
@@ -45,12 +71,16 @@ const ProjetoContexto = (() => {
       typeof Configuracoes !== "undefined" && typeof Configuracoes.obterTecnicaEfetiva === "function"
         ? Configuracoes.obterTecnicaEfetiva()
         : "croche";
-    const tecnica = p.tecnica === "trico" ? "trico" : p.tecnica === "croche" ? "croche" : tecnicaPadrao;
-    const catPadrao = tecnica === "trico" ? "vestuario" : "amigurumi";
+    const tecnica =
+      p.tecnica === "trico" || p.tecnica === "croche" || p.tecnica === "misto"
+        ? p.tecnica
+        : tecnicaPadrao;
+    const catPadrao = tecnica === "trico" ? "sueter_blusa" : "amigurumi";
     const categoria = METADADOS_CATEGORIA[p.categoria] ? p.categoria : catPadrao;
 
     const materiaisOrig = p.materiais && typeof p.materiais === "object" ? p.materiais : {};
     const receitaOrig = p.receita && typeof p.receita === "object" ? p.receita : {};
+    const linksTutoriais = normalizarLinksTutoriais(p.links_tutoriais, p.link_tutorial);
 
     const normalizado = {
       ...p,
@@ -60,7 +90,8 @@ const ProjetoContexto = (() => {
       cliente: String(p.cliente || "").trim(),
       status,
       foto_capa: p.foto_capa || "",
-      link_tutorial: String(p.link_tutorial || "").trim(),
+      links_tutoriais: linksTutoriais,
+      link_tutorial: linksTutoriais[0]?.url || "",
       data_inicio: p.data_inicio || "",
       prazo_estimado: p.prazo_estimado || p.data_entrega || "",
       data_entrega: p.prazo_estimado || p.data_entrega || "",
@@ -79,7 +110,14 @@ const ProjetoContexto = (() => {
           })).filter((et) => et.titulo)
         : [],
       materiais: {
-        fios: Array.isArray(materiaisOrig.fios) ? materiaisOrig.fios.map((f) => ({ ...f })) : [],
+        fios: Array.isArray(materiaisOrig.fios)
+          ? materiaisOrig.fios.map((f) => ({
+              ...f,
+              cor: String(f.cor ?? f.cor_nome ?? "").trim(),
+              cor_hex: String(f.cor_hex || "").trim(),
+              unidade: f.unidade === "g" ? "g" : "novelos"
+            }))
+          : [],
         agulha_id:
           materiaisOrig.agulha_id !== undefined && materiaisOrig.agulha_id !== null && materiaisOrig.agulha_id !== ""
             ? Number(materiaisOrig.agulha_id)
@@ -88,6 +126,14 @@ const ProjetoContexto = (() => {
               : null,
         agulha_mm: String(materiaisOrig.agulha_mm || "").trim(),
         agulha_nome: String(materiaisOrig.agulha_nome || "").trim(),
+        agulha_secundaria_id:
+          materiaisOrig.agulha_secundaria_id !== undefined &&
+          materiaisOrig.agulha_secundaria_id !== null &&
+          materiaisOrig.agulha_secundaria_id !== ""
+            ? Number(materiaisOrig.agulha_secundaria_id)
+            : null,
+        agulha_secundaria_mm: String(materiaisOrig.agulha_secundaria_mm || "").trim(),
+        agulha_secundaria_nome: String(materiaisOrig.agulha_secundaria_nome || "").trim(),
         baixa_estoque_realizada: Boolean(materiaisOrig.baixa_estoque_realizada)
       },
       contadores: Array.isArray(p.contadores) && p.contadores.length > 0

@@ -2902,6 +2902,210 @@
 }
 
 /* ==========================================================================
+   6B. MÚLTIPLOS FIOS E MÚLTIPLOS LINKS DE TUTORIAL (DRAWER + WORKSPACE)
+   ========================================================================== */
+.proj-lista-vazia-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--creme-opacidade-65);
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(1, 7, 54, 0.35);
+  border: 1px dashed rgba(252, 241, 208, 0.16);
+}
+
+.proj-links-lista,
+.proj-fios-form-lista,
+.ws-lista-tutoriais {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.proj-link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.4fr) auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+}
+
+.proj-link-row-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn-proj-link-icone {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(252, 241, 208, 0.2);
+  background: rgba(1, 7, 54, 0.55);
+  color: var(--cor-texto-principal);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-proj-link-icone.perigo {
+  border-color: rgba(231, 76, 60, 0.45);
+  color: #ffa89e;
+}
+
+.proj-fio-form-item,
+.ws-tutorial-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(1, 7, 54, 0.52);
+  border: 1px solid rgba(252, 241, 208, 0.14);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.proj-fio-form-info,
+.ws-fio-card-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.proj-fio-form-info > div,
+.ws-fio-card-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proj-fio-form-info strong,
+.proj-fio-form-info span,
+.ws-fio-card-info strong,
+.ws-fio-card-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proj-fio-form-info strong {
+  font-size: 13px;
+  color: var(--cor-texto-principal);
+}
+
+.proj-fio-form-info span {
+  font-size: 11.5px;
+  color: var(--creme-opacidade-70);
+}
+
+.fio-cor-bolinha {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(252, 241, 208, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.fio-cor-bolinha.sem-cor {
+  background: rgba(252, 241, 208, 0.1);
+}
+
+.proj-add-fio-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(1, 7, 54, 0.36);
+  border: 1px solid rgba(252, 241, 208, 0.12);
+}
+
+.proj-add-fio-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.proj-fio-qtd-wrap,
+.ws-fio-qtd-grupo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.btn-proj-add-fio {
+  align-self: flex-start;
+  min-height: 36px;
+}
+
+.ws-bloco-tutoriais {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ws-tutorial-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  text-decoration: none;
+  color: inherit;
+}
+
+.ws-tutorial-titulo {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-texto-principal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-tutorial-url {
+  font-size: 11.5px;
+  color: #9ec0ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-add-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(1, 7, 54, 0.45);
+  border: 1px solid rgba(252, 241, 208, 0.14);
+}
+
+.ws-add-link-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 6px;
+}
+
+/* ==========================================================================
    7. RESPONSIVIDADE E REDUÇÃO DE MOVIMENTO
    ========================================================================== */
 @media (max-width: 960px) {
@@ -2936,8 +3140,17 @@
 
   .linha-dupla-proj,
   .ws-atalhos-integrados,
-  .ws-add-fio-grid {
+  .ws-add-fio-grid,
+  .proj-add-fio-campos,
+  .ws-add-link-grid,
+  .proj-link-row {
     grid-template-columns: 1fr;
+  }
+
+  .btn-proj-link-icone,
+  .btn-proj-add-fio {
+    min-height: 44px;
+    min-width: 44px;
   }
 }
 

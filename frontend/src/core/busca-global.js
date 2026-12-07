@@ -753,16 +753,21 @@ const BuscaGlobal = (() => {
       const qtdTxt = qtd % 1 === 0 ? String(qtd) : qtd.toFixed(1).replace(".", ",");
       const cod = f.cor_codigo ? ` #${f.cor_codigo}` : "";
       const tex = f.tex ? ` • TEX ${f.tex}` : "";
+      const agParts = [];
+      if (f.agulha_croche) agParts.push(`Crochê ${f.agulha_croche}`);
+      if (f.agulha_trico) agParts.push(`Tricô ${f.agulha_trico}`);
+      if (agParts.length === 0 && f.agulha) agParts.push(`Ag. ${f.agulha}`);
+      const agResumo = agParts.length > 0 ? ` • ${agParts.join(" / ")}` : "";
       itens.push({
         chaveRecente: `fio:${f.id}`,
         grupo: "fios",
         titulo: `${f.nome || "Fio"} — ${f.cor_nome || "Cor"}${cod}`,
-        subtitulo: `${f.marca || "Marca"}${tex}${f.agulha ? ` • Ag. ${f.agulha}` : ""}${f.lote ? ` • Lote ${f.lote}` : ""}`,
+        subtitulo: `${f.marca || "Marca"}${tex}${agResumo}${f.lote ? ` • Lote ${f.lote}` : ""}`,
         icone: "🧶",
         corSwatch: corHex,
         badge: `${qtdTxt} nov.`,
         buscaPrincipal: normalizarTexto(`${f.nome || ""} ${f.cor_nome || ""} ${f.cor_codigo || ""}`),
-        buscaCompleta: normalizarTexto(`${f.nome || ""} ${f.marca || ""} ${f.cor_nome || ""} ${f.cor_codigo || ""} ${f.lote || ""} ${f.tex || ""} ${f.agulha || ""} ${f.composicao || ""} ${f.localizacao || ""}`),
+        buscaCompleta: normalizarTexto(`${f.nome || ""} ${f.marca || ""} ${f.cor_nome || ""} ${f.cor_codigo || ""} ${f.lote || ""} ${f.tex || ""} ${f.agulha || ""} ${f.agulha_croche || ""} ${f.agulha_trico || ""} ${f.composicao || ""} ${f.localizacao || ""}`),
         acaoMeta: { tipo: "fio", id: f.id }
       });
     });

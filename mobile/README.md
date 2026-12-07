@@ -1,6 +1,6 @@
 # Ponto & Trama — Versão Android (`mobile/`)
 
-Esta pasta contém o projeto Android nativo e o executável instalável **`.apk`** do Ponto & Trama para celular Android (versão **1.0.4**, Android 7.0 a 15+ / API 24–35).
+Esta pasta contém o projeto Android nativo e o executável instalável **`.apk`** do Ponto & Trama para celular Android (versão **1.1.0**, Android 7.0 a 15+ / API 24–35).
 
 ## Características do App Android
 - **100% local e privado:** o `WebView` bloqueia qualquer tráfego para a internet (serve exclusivamente os assets embutidos no APK), contando com **Scanner de Câmera para QR Code** e **ponte de sincronização Wi-Fi restrita exclusivamente a IPs locais (LAN RFC1918)** para sincronizar em 1 toque com o App Ubuntu (`.deb`) e o Site.

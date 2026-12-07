@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS fios (
     peso_novelo_g     REAL,
     metragem_novelo_m REAL,
     agulha            TEXT    DEFAULT '',
+    agulha_croche     TEXT    DEFAULT '',
+    agulha_trico      TEXT    DEFAULT '',
     quantidade        REAL    NOT NULL DEFAULT 0 CHECK (quantidade >= 0),
     peso_restante_g   REAL,
     preco_pago        REAL,

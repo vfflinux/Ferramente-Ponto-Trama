@@ -12,24 +12,10 @@ const Lousa = (() => {
   const MAX_IMG_W = 3840; // 4K limite (RN04)
   const MAX_IMG_H = 2160;
 
-  // Catálogo padronizado de 15 símbolos internacionais de crochê (RF10)
-  const SIMBOLOS_CROCHE = [
-    { id: "corr", sigla: "corr", nome: "Correntinha", w: 28, h: 18, svg: `<ellipse cx="0" cy="0" rx="8" ry="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/>` },
-    { id: "pbx", sigla: "pbx", nome: "Ponto Baixíssimo", w: 20, h: 20, svg: `<circle cx="0" cy="0" r="4.5" fill="currentColor"/>` },
-    { id: "pb", sigla: "pb", nome: "Ponto Baixo", w: 24, h: 24, svg: `<path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>` },
-    { id: "mpa", sigla: "mpa", nome: "Meio Ponto Alto", w: 24, h: 30, svg: `<path d="M-7 -9 L7 -9 M0 -9 L0 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>` },
-    { id: "pa", sigla: "pa", nome: "Ponto Alto", w: 24, h: 36, svg: `<path d="M-7 -11 L7 -11 M0 -11 L0 11 M-4.5 1.5 L4.5 -2.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>` },
-    { id: "pad", sigla: "pad", nome: "Ponto Alto Duplo", w: 24, h: 42, svg: `<path d="M-7 -12 L7 -12 M0 -12 L0 12 M-4.5 -2 L4.5 -5.5 M-4.5 3.5 L4.5 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>` },
-    { id: "pat", sigla: "pat", nome: "Ponto Alto Triplo", w: 24, h: 48, svg: `<path d="M-7 -13 L7 -13 M0 -13 L0 13 M-4.5 -4.5 L4.5 -7.5 M-4.5 0.5 L4.5 -2.5 M-4.5 5.5 L4.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` },
-    { id: "aum", sigla: "aum", nome: "Aumento (2 pa)", w: 28, h: 36, svg: `<path d="M-8 -11 L-1.5 -11 M1.5 -11 L8 -11 M-4.5 -11 L0 11 L4.5 -11 M-6 -1 L-0.5 -3.5 M0.5 -1 L6 -3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` },
-    { id: "dim", sigla: "dim", nome: "Diminuição (2 pa j.)", w: 28, h: 36, svg: `<path d="M-7 -11 L7 -11 M0 -11 L-5.5 11 M0 -11 L5.5 11 M-5.5 1 L-0.5 -1.5 M0.5 1 L5.5 -1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` },
-    { id: "leque", sigla: "3pa", nome: "Leque (3 pa)", w: 34, h: 36, svg: `<path d="M-9 -11 L-4 -11 M-2.5 -11 L2.5 -11 M4 -11 L9 -11 M-6.5 -11 L0 11 L6.5 -11 M0 -11 L0 11 M-6.5 -1 L6.5 -4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` },
-    { id: "pipoca", sigla: "pipoca", nome: "Ponto Pipoca", w: 26, h: 34, svg: `<ellipse cx="0" cy="0" rx="6.5" ry="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M0 -9.5 L0 9.5 M-5 1.5 L5 -2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>` },
-    { id: "pico", sigla: "picô", nome: "Picô (3 corr)", w: 22, h: 28, svg: `<circle cx="0" cy="-4.5" r="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="0" cy="5" r="2.6" fill="currentColor"/>` },
-    { id: "rpa_f", sigla: "rpa-f", nome: "Relevo Frente", w: 26, h: 36, svg: `<path d="M-6 -11 L6 -11 M0 -11 L0 6 Q0 11 5 10 M-4.5 0 L4.5 -3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` },
-    { id: "rpa_t", sigla: "rpa-t", nome: "Relevo Trás", w: 26, h: 36, svg: `<path d="M-6 -11 L6 -11 M0 -11 L0 6 Q0 11 -5 10 M-4.5 0 L4.5 -3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>` },
-    { id: "am", sigla: "am", nome: "Anel Mágico", w: 26, h: 26, svg: `<circle cx="0" cy="0" r="8" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2"/><circle cx="0" cy="0" r="2.2" fill="currentColor"/>` }
-  ];
+  // Catálogo padronizado de símbolos internacionais de crochê e tricô (RF10)
+  const SIMBOLOS_CROCHE = LousaCanvas.SIMBOLOS_CROCHE;
+  const SIMBOLOS_TRICO = LousaCanvas.SIMBOLOS_TRICO || [];
+  const TODOS_SIMBOLOS_LOUSA = [...SIMBOLOS_CROCHE, ...SIMBOLOS_TRICO];
 
   const STICKY_COLORS = ["#fff3a1", "#ffd1dc", "#c7e9ff", "#c8f7c5", "#e2d4ff"];
 
@@ -76,13 +62,7 @@ const Lousa = (() => {
   };
 
   // Histórico (Undo/Redo)
-  let undoStack = [];
-  let redoStack = [];
-  let saveTimer = null;
   let toastTimer = null;
-
-  // Cache de imagens HTMLImageElement por dataUrl/src
-  const imageCache = new Map();
 
   // Interação de ponteiro / gestos
   const activePointers = new Map();
@@ -209,152 +189,35 @@ const Lousa = (() => {
     }
   }
 
-  // --------------------------------------------------------------------------
-  // HISTÓRICO UNDO / REDO (RF04) E PERSISTÊNCIA (RF20 / RN03)
-  // --------------------------------------------------------------------------
-  function atualizarBotoesHistorico() {
-    const btnU = document.getElementById("lousa-btn-undo");
-    const btnR = document.getElementById("lousa-btn-redo");
-    if (btnU) btnU.disabled = undoStack.length === 0;
-    if (btnR) btnR.disabled = redoStack.length === 0;
-  }
 
-  function registrarHistorico() {
-    undoStack.push(
-      JSON.stringify({
-        nodes: state.nodes,
-        grid: state.grid,
-        guides: state.guides
-      })
-    );
-    if (undoStack.length > MAX_HISTORY) undoStack.shift();
-    redoStack = [];
-    atualizarBotoesHistorico();
-    agendarSalvamento();
-  }
+  const historicoMgr = LousaHistorico.criarGerenciador({
+    getState: () => state,
+    setState: (novo) => { state = novo; },
+    getCanvasCtx: () => ({ canvas, ctx }),
+    selectedIds,
+    criarEstadoPadrao,
+    cloneJson,
+    obterProjetoAtivoSafe,
+    atualizarBadgeProjeto,
+    sincronizarControlesTopo: (...a) => sincronizarControlesTopo(...a),
+    atualizarInspetor: (...a) => atualizarInspetor(...a),
+    solicitarRender: (...a) => solicitarRender(...a),
+    mostrarToast
+  });
 
-  function desfazer() {
-    if (undoStack.length === 0) return;
-    redoStack.push(JSON.stringify({ nodes: state.nodes, grid: state.grid, guides: state.guides }));
-    const prev = JSON.parse(undoStack.pop());
-    state.nodes = prev.nodes || [];
-    if (prev.grid) state.grid = prev.grid;
-    if (prev.guides) state.guides = prev.guides;
-    selectedIds.clear();
-    atualizarBotoesHistorico();
-    atualizarInspetor();
-    agendarSalvamento();
-    solicitarRender();
-  }
-
-  function refazer() {
-    if (redoStack.length === 0) return;
-    undoStack.push(JSON.stringify({ nodes: state.nodes, grid: state.grid, guides: state.guides }));
-    const next = JSON.parse(redoStack.pop());
-    state.nodes = next.nodes || [];
-    if (next.grid) state.grid = next.grid;
-    if (next.guides) state.guides = next.guides;
-    selectedIds.clear();
-    atualizarBotoesHistorico();
-    atualizarInspetor();
-    agendarSalvamento();
-    solicitarRender();
-  }
-
-  function agendarSalvamento() {
-    const stEl = document.getElementById("lousa-status-salvo");
-    if (stEl) stEl.textContent = "Salvando...";
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => salvarAgora(), 450);
-  }
-
-  function salvarAgora() {
-    const snap = cloneJson(state);
-    const proj = obterProjetoAtivoSafe();
-    if (proj && typeof ProjetoContexto !== "undefined" && typeof ProjetoContexto.atualizarSecaoAtiva === "function") {
-      ProjetoContexto.atualizarSecaoAtiva("lousa", snap, { origem: "lousa" });
-    } else {
-      try {
-        localStorage.setItem(STORAGE_AVULSA, JSON.stringify(snap));
-      } catch {
-        // armazenamento cheio
-      }
-    }
-    const stEl = document.getElementById("lousa-status-salvo");
-    if (stEl) stEl.textContent = "Salvo";
-  }
-
-  function carregarEstado(dados) {
-    const padrao = criarEstadoPadrao();
-    if (dados && typeof dados === "object" && Array.isArray(dados.nodes)) {
-      state = {
-        ...padrao,
-        ...dados,
-        camera: { ...padrao.camera, ...(dados.camera || {}) },
-        grid: {
-          ...padrao.grid,
-          ...(dados.grid || {}),
-          gauge: { ...padrao.grid.gauge, ...((dados.grid && dados.grid.gauge) || {}) }
-        },
-        guides: {
-          h: { ...padrao.guides.h, ...((dados.guides && dados.guides.h) || {}) },
-          v: { ...padrao.guides.v, ...((dados.guides && dados.guides.v) || {}) }
-        },
-        nodes: dados.nodes
-      };
-    } else {
-      state = padrao;
-    }
-    undoStack = [];
-    redoStack = [];
-    selectedIds.clear();
-    sincronizarControlesTopo();
-    atualizarBotoesHistorico();
-    atualizarBadgeProjeto();
-    atualizarInspetor();
-    solicitarRender();
-  }
-
-  function flushParaProjeto() {
-    const tinhaSavePendente = Boolean(saveTimer);
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    const proj = obterProjetoAtivoSafe();
-    const temConteudoLousa =
-      (Array.isArray(state.nodes) && state.nodes.length > 0) ||
-      Boolean(proj && proj.lousa && Object.keys(proj.lousa).length > 0);
-    if (
-      proj &&
-      (tinhaSavePendente || temConteudoLousa) &&
-      typeof ProjetoContexto !== "undefined" &&
-      typeof ProjetoContexto.atualizarSecaoAtiva === "function"
-    ) {
-      ProjetoContexto.atualizarSecaoAtiva("lousa", cloneJson(state), { origem: "lousa", imediato: true });
-    }
-  }
-
-  function executarLimpezaTotalLousa() {
-    // Limpa canvas diretamente sem desmontar o nó pai/DOM
-    if (ctx && canvas) {
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.restore();
-    }
-    // Esvazia buffers vetoriais e reseta histórico undo/redo
-    if (Array.isArray(state.nodes)) state.nodes.length = 0;
-    else state.nodes = [];
-    selectedIds.clear();
-    undoStack.length = 0;
-    redoStack.length = 0;
-    atualizarBotoesHistorico();
-    atualizarInspetor();
-    agendarSalvar();
-    solicitarRender();
-    mostrarToast("Lousa limpa completamente");
-  }
+  const {
+    atualizarBotoesHistorico,
+    registrarHistorico,
+    desfazer,
+    refazer,
+    agendarSalvamento,
+    salvarAgora,
+    carregarEstado,
+    flushParaProjeto,
+    executarLimpezaTotalLousa,
+    limparDoProjeto,
+    carregarDoProjetoOuLocal
+  } = historicoMgr;
 
   function abrirModalLimparLousa() {
     const dlg = document.getElementById("lousa-modal-limpar");
@@ -366,38 +229,6 @@ const Lousa = (() => {
       executarLimpezaTotalLousa();
     }
   }
-  function limparDoProjeto() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    try {
-      localStorage.removeItem(STORAGE_AVULSA);
-    } catch {
-      // ignora
-    }
-    carregarEstado(criarEstadoPadrao());
-  }
-
-  function carregarDoProjetoOuLocal() {
-    const proj = obterProjetoAtivoSafe();
-    if (proj && proj.lousa && Array.isArray(proj.lousa.nodes)) {
-      carregarEstado(proj.lousa);
-      return;
-    }
-    if (proj && (!proj.lousa || !Array.isArray(proj.lousa.nodes))) {
-      // RN03: Novo projeto começa com lousa limpa isolada
-      carregarEstado(criarEstadoPadrao());
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(STORAGE_AVULSA);
-      carregarEstado(raw ? JSON.parse(raw) : criarEstadoPadrao());
-    } catch {
-      carregarEstado(criarEstadoPadrao());
-    }
-  }
-
   // --------------------------------------------------------------------------
   // COORDENADAS, GRADE & SNAP (RF01, RF02, RF03, RN02)
   // --------------------------------------------------------------------------
@@ -933,7 +764,7 @@ const Lousa = (() => {
   }
 
   function inserirSimboloCroche(simboloId, wx, wy) {
-    const def = SIMBOLOS_CROCHE.find((s) => s.id === simboloId) || SIMBOLOS_CROCHE[0];
+    const def = TODOS_SIMBOLOS_LOUSA.find((s) => s.id === simboloId) || SIMBOLOS_CROCHE[0];
     const escala = 1.6;
     const w = def.w * escala;
     const h = def.h * escala;
@@ -952,7 +783,7 @@ const Lousa = (() => {
 
   // RF12 - Disposição Circular (Mandalas / Gráficos Redondos)
   function gerarDisposicaoCircular({ symbolId, count, radius, startDeg, endDeg, autoRotate }) {
-    const def = SIMBOLOS_CROCHE.find((s) => s.id === symbolId) || SIMBOLOS_CROCHE[4];
+    const def = TODOS_SIMBOLOS_LOUSA.find((s) => s.id === symbolId) || SIMBOLOS_CROCHE[4];
     const center = screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2);
     const escala = 1.4;
     const w = def.w * escala;
@@ -1200,6 +1031,45 @@ const Lousa = (() => {
   // --------------------------------------------------------------------------
   // RENDERIZAÇÃO CANVAS 2D (RNF01 / RNF02)
   // --------------------------------------------------------------------------
+
+  const motorCanvas = LousaCanvas.criarMotorCanvas({
+    getState: () => state,
+    getView: () => ({
+      canvas,
+      ctx,
+      dpr,
+      minimapCanvas,
+      minimapCtx,
+      selectedIds,
+      smartGuides,
+      interaction,
+      hoverPenScreen,
+      hoverEraserScreen,
+      activeTool,
+      toolOpts
+    }),
+    obterDimensoesCelulaGrade,
+    screenToWorld,
+    worldToScreen,
+    obterBoundsNode,
+    calcularBoundsLista,
+    calcularBoundsTodos,
+    obterSelecionados,
+    solicitarRender: (...a) => solicitarRender(...a),
+    gerarId,
+    obterProjetoAtivoSafe,
+    calcularResumoCores: (...a) => calcularResumoCores(...a)
+  });
+
+  const {
+    renderizarCanvas,
+    renderizarMinimap,
+    tracoTocaCirculo,
+    dividirTracoPelaBorracha,
+    apagarCelulasMatriz,
+    executarExportacao
+  } = motorCanvas;
+
   function solicitarRender() {
     needsRender = true;
     if (!rafId) {
@@ -1215,751 +1085,6 @@ const Lousa = (() => {
       renderizarMinimap();
     }
   }
-
-  function desenharGrade(c, viewW, viewH) {
-    const mode = state.grid.mode;
-    if (mode === "none") return;
-    const { cw, ch } = obterDimensoesCelulaGrade();
-    const z = state.camera.zoom;
-    const stepX = cw * z;
-    const stepY = ch * z;
-    if (stepX < 8 || stepY < 8) return; // evita sobrecarga em zoom muito distante
-
-    const startWorld = screenToWorld(0, 0);
-    const firstX = Math.floor(startWorld.x / cw) * cw;
-    const firstY = Math.floor(startWorld.y / ch) * ch;
-    const endWorld = screenToWorld(viewW, viewH);
-
-    c.save();
-    if (mode === "dots") {
-      c.fillStyle = "rgba(247, 244, 235, 0.22)";
-      const r = clamp(1.3 * Math.min(z, 1.4), 0.8, 2.2);
-      for (let wx = firstX; wx <= endWorld.x; wx += cw) {
-        const sx = wx * z + state.camera.x;
-        for (let wy = firstY; wy <= endWorld.y; wy += ch) {
-          const sy = wy * z + state.camera.y;
-          c.fillRect(sx - r * 0.5, sy - r * 0.5, r, r);
-        }
-      }
-    } else {
-      c.strokeStyle = mode === "gauge" ? "rgba(122, 162, 247, 0.22)" : "rgba(247, 244, 235, 0.12)";
-      c.lineWidth = 1;
-      c.beginPath();
-      for (let wx = firstX; wx <= endWorld.x; wx += cw) {
-        const sx = Math.round(wx * z + state.camera.x) + 0.5;
-        c.moveTo(sx, 0);
-        c.lineTo(sx, viewH);
-      }
-      for (let wy = firstY; wy <= endWorld.y; wy += ch) {
-        const sy = Math.round(wy * z + state.camera.y) + 0.5;
-        c.moveTo(0, sy);
-        c.lineTo(viewW, sy);
-      }
-      c.stroke();
-    }
-    c.restore();
-  }
-
-  function desenharSimboloCrocheCanvas(c, symbolId, w, h, color, strokeW) {
-    c.save();
-    c.strokeStyle = color || "#f7f4eb";
-    c.fillStyle = color || "#f7f4eb";
-    c.lineWidth = strokeW || 2.1;
-    c.lineCap = "round";
-    c.lineJoin = "round";
-
-    const sx = w / 28;
-    const sy = h / 36;
-    c.scale(sx, sy);
-
-    switch (symbolId) {
-      case "corr":
-        c.beginPath();
-        c.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
-        c.stroke();
-        break;
-      case "pbx":
-        c.beginPath();
-        c.arc(0, 0, 5, 0, Math.PI * 2);
-        c.fill();
-        break;
-      case "pb":
-        c.beginPath();
-        c.moveTo(-7, -7); c.lineTo(7, 7);
-        c.moveTo(7, -7); c.lineTo(-7, 7);
-        c.stroke();
-        break;
-      case "mpa":
-        c.beginPath();
-        c.moveTo(-8, -11); c.lineTo(8, -11);
-        c.moveTo(0, -11); c.lineTo(0, 12);
-        c.stroke();
-        break;
-      case "pa":
-        c.beginPath();
-        c.moveTo(-8, -13); c.lineTo(8, -13);
-        c.moveTo(0, -13); c.lineTo(0, 13);
-        c.moveTo(-5, 1.5); c.lineTo(5, -3);
-        c.stroke();
-        break;
-      case "pad":
-        c.beginPath();
-        c.moveTo(-8, -14); c.lineTo(8, -14);
-        c.moveTo(0, -14); c.lineTo(0, 14);
-        c.moveTo(-5, -2); c.lineTo(5, -6);
-        c.moveTo(-5, 4); c.lineTo(5, 0);
-        c.stroke();
-        break;
-      case "pat":
-        c.beginPath();
-        c.moveTo(-8, -15); c.lineTo(8, -15);
-        c.moveTo(0, -15); c.lineTo(0, 15);
-        c.moveTo(-5, -5); c.lineTo(5, -8.5);
-        c.moveTo(-5, 1); c.lineTo(5, -2.5);
-        c.moveTo(-5, 7); c.lineTo(5, 3.5);
-        c.stroke();
-        break;
-      case "aum":
-        c.beginPath();
-        c.moveTo(-9, -13); c.lineTo(-2, -13);
-        c.moveTo(2, -13); c.lineTo(9, -13);
-        c.moveTo(-5.5, -13); c.lineTo(0, 13); c.lineTo(5.5, -13);
-        c.moveTo(-7, -1); c.lineTo(-0.5, -4);
-        c.moveTo(0.5, -1); c.lineTo(7, -4);
-        c.stroke();
-        break;
-      case "dim":
-        c.beginPath();
-        c.moveTo(-8, -13); c.lineTo(8, -13);
-        c.moveTo(0, -13); c.lineTo(-6, 13);
-        c.moveTo(0, -13); c.lineTo(6, 13);
-        c.moveTo(-6, 1); c.lineTo(-0.5, -1.5);
-        c.moveTo(0.5, 1); c.lineTo(6, -1.5);
-        c.stroke();
-        break;
-      case "leque":
-        c.beginPath();
-        c.moveTo(-10, -13); c.lineTo(-4.5, -13);
-        c.moveTo(-2.5, -13); c.lineTo(2.5, -13);
-        c.moveTo(4.5, -13); c.lineTo(10, -13);
-        c.moveTo(-7.5, -13); c.lineTo(0, 13); c.lineTo(7.5, -13);
-        c.moveTo(0, -13); c.lineTo(0, 13);
-        c.moveTo(-7.5, -1); c.lineTo(7.5, -4.5);
-        c.stroke();
-        break;
-      case "pipoca":
-        c.beginPath();
-        c.ellipse(0, 0, 7.5, 11, 0, 0, Math.PI * 2);
-        c.moveTo(0, -11); c.lineTo(0, 11);
-        c.moveTo(-5.5, 2); c.lineTo(5.5, -2.5);
-        c.stroke();
-        break;
-      case "pico":
-        c.beginPath();
-        c.arc(0, -5, 5.5, 0, Math.PI * 2);
-        c.stroke();
-        c.beginPath();
-        c.arc(0, 6, 3, 0, Math.PI * 2);
-        c.fill();
-        break;
-      case "rpa_f":
-        c.beginPath();
-        c.moveTo(-7, -13); c.lineTo(7, -13);
-        c.moveTo(0, -13); c.lineTo(0, 7);
-        c.quadraticCurveTo(0, 13, 6, 11.5);
-        c.moveTo(-5, 0); c.lineTo(5, -4);
-        c.stroke();
-        break;
-      case "rpa_t":
-        c.beginPath();
-        c.moveTo(-7, -13); c.lineTo(7, -13);
-        c.moveTo(0, -13); c.lineTo(0, 7);
-        c.quadraticCurveTo(0, 13, -6, 11.5);
-        c.moveTo(-5, 0); c.lineTo(5, -4);
-        c.stroke();
-        break;
-      case "am":
-        c.setLineDash([4, 2.5]);
-        c.beginPath();
-        c.arc(0, 0, 9.5, 0, Math.PI * 2);
-        c.stroke();
-        c.setLineDash([]);
-        c.beginPath();
-        c.arc(0, 0, 2.6, 0, Math.PI * 2);
-        c.fill();
-        break;
-      default:
-        c.beginPath();
-        c.arc(0, 0, 6, 0, Math.PI * 2);
-        c.stroke();
-    }
-    c.restore();
-  }
-
-  function desenharNode(c, n) {
-    c.save();
-    if (n.type === "line" || n.type === "arrow") {
-      c.strokeStyle = n.styles?.stroke || "#7aa2f7";
-      c.lineWidth = n.styles?.strokeWidth || 2.5;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(n.x, n.y);
-      c.lineTo(n.x2, n.y2);
-      c.stroke();
-      if (n.type === "arrow") {
-        const ang = Math.atan2(n.y2 - n.y, n.x2 - n.x);
-        const head = 12;
-        c.fillStyle = c.strokeStyle;
-        c.beginPath();
-        c.moveTo(n.x2, n.y2);
-        c.lineTo(n.x2 - head * Math.cos(ang - 0.45), n.y2 - head * Math.sin(ang - 0.45));
-        c.lineTo(n.x2 - head * Math.cos(ang + 0.45), n.y2 - head * Math.sin(ang + 0.45));
-        c.closePath();
-        c.fill();
-      }
-      c.restore();
-      return;
-    }
-
-    const w = n.width || 40;
-    const h = n.height || 40;
-    const cx = n.x + w / 2;
-    const cy = n.y + h / 2;
-    c.translate(cx, cy);
-    if (n.rotation) c.rotate(n.rotation);
-    c.translate(-w / 2, -h / 2);
-
-    if (n.type === "pen") {
-      const pts = n.points || [];
-      if (pts.length > 0) {
-        const baseW = n.styles?.strokeWidth || 4;
-        c.globalAlpha = n.styles?.opacity ?? 1;
-        c.strokeStyle = n.styles?.color || "#f7f4eb";
-        c.fillStyle = n.styles?.color || "#f7f4eb";
-        c.lineCap = "round";
-        c.lineJoin = "round";
-
-        if (pts.length === 1) {
-          const p0 = pts[0];
-          const r = Math.max(0.8, (n.styles?.pressureSensitive && typeof p0.p === "number" ? baseW * (0.25 + 1.15 * p0.p) : baseW) / 2);
-          c.beginPath();
-          c.arc(p0.x, p0.y, r, 0, Math.PI * 2);
-          c.fill();
-        } else if (n.styles?.pressureSensitive && pts.some((p) => typeof p.p === "number")) {
-          for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i];
-            const b = pts[i + 1];
-            const pAvg = ((a.p ?? 0.5) + (b.p ?? 0.5)) * 0.5;
-            c.lineWidth = Math.max(0.8, baseW * (0.22 + 1.25 * pAvg));
-            c.beginPath();
-            c.moveTo(a.x, a.y);
-            if (i < pts.length - 2) {
-              const midX = (b.x + pts[i + 2].x) / 2;
-              const midY = (b.y + pts[i + 2].y) / 2;
-              c.quadraticCurveTo(b.x, b.y, (a.x + b.x) / 2 + (midX - a.x) * 0.15, (a.y + b.y) / 2 + (midY - a.y) * 0.15);
-            } else {
-              c.lineTo(b.x, b.y);
-            }
-            c.stroke();
-          }
-        } else {
-          c.lineWidth = baseW;
-          c.beginPath();
-          c.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const midX = (pts[i].x + pts[i + 1].x) / 2;
-            const midY = (pts[i].y + pts[i + 1].y) / 2;
-            c.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
-          }
-          if (pts.length > 1) {
-            c.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-          }
-          c.stroke();
-        }
-      }
-    } else if (n.type === "rect" || n.type === "ellipse" || n.type === "polygon") {
-      c.fillStyle = n.styles?.fill || "rgba(122, 162, 247, 0.2)";
-      c.strokeStyle = n.styles?.stroke || "#7aa2f7";
-      c.lineWidth = n.styles?.strokeWidth || 2.5;
-      c.beginPath();
-      if (n.type === "rect") {
-        c.roundRect ? c.roundRect(0, 0, w, h, 8) : c.rect(0, 0, w, h);
-      } else if (n.type === "ellipse") {
-        c.ellipse(w / 2, h / 2, Math.max(1, w / 2), Math.max(1, h / 2), 0, 0, Math.PI * 2);
-      } else {
-        const sides = n.sides || 6;
-        for (let i = 0; i < sides; i++) {
-          const a = (i / sides) * Math.PI * 2 - Math.PI / 2;
-          const px = w / 2 + (w / 2) * Math.cos(a);
-          const py = h / 2 + (h / 2) * Math.sin(a);
-          if (i === 0) c.moveTo(px, py);
-          else c.lineTo(px, py);
-        }
-        c.closePath();
-      }
-      c.fill();
-      c.stroke();
-    } else if (n.type === "crochet") {
-      c.save();
-      c.translate(w / 2, h / 2);
-      desenharSimboloCrocheCanvas(c, n.symbolId, w, h, n.styles?.color, n.styles?.strokeWidth);
-      c.restore();
-    } else if (n.type === "matrix") {
-      c.fillStyle = n.styles?.bgColor || "rgba(15, 25, 68, 0.78)";
-      c.fillRect(0, 0, w, h);
-      const cw = w / n.cols;
-      const ch = h / n.rows;
-      for (const key in n.cells) {
-        const [colStr, rowStr] = key.split(",");
-        const col = Number(colStr);
-        const row = Number(rowStr);
-        if (col >= 0 && col < n.cols && row >= 0 && row < n.rows) {
-          c.fillStyle = n.cells[key];
-          c.fillRect(col * cw, row * ch, cw + 0.4, ch + 0.4);
-        }
-      }
-      c.strokeStyle = n.styles?.gridColor || "rgba(247, 244, 235, 0.22)";
-      c.lineWidth = 0.8;
-      c.beginPath();
-      for (let i = 0; i <= n.cols; i++) {
-        c.moveTo(i * cw, 0);
-        c.lineTo(i * cw, h);
-      }
-      for (let j = 0; j <= n.rows; j++) {
-        c.moveTo(0, j * ch);
-        c.lineTo(w, j * ch);
-      }
-      c.stroke();
-      c.strokeStyle = "rgba(247, 244, 235, 0.55)";
-      c.lineWidth = 1.5;
-      c.strokeRect(0, 0, w, h);
-    } else if (n.type === "sticky" || n.type === "text") {
-      if (n.type === "sticky") {
-        c.shadowColor = "rgba(0,0,0,0.28)";
-        c.shadowBlur = 12;
-        c.shadowOffsetY = 4;
-        c.fillStyle = n.styles?.bgColor || "#fff3a1";
-        c.beginPath();
-        c.roundRect ? c.roundRect(0, 0, w, h, 8) : c.rect(0, 0, w, h);
-        c.fill();
-        c.shadowColor = "transparent";
-      }
-      const fs = n.styles?.fontSize || 15;
-      const fw = n.styles?.bold ? "700" : "500";
-      const fi = n.styles?.italic ? "italic" : "normal";
-      c.font = `${fi} ${fw} ${fs}px sans-serif`;
-      c.fillStyle = n.styles?.color || (n.type === "sticky" ? "#1b1f3b" : "#f7f4eb");
-      c.textBaseline = "top";
-      const pad = n.type === "sticky" ? 12 : 6;
-      const lines = String(n.text || "").split("\n");
-      let yy = pad;
-      for (const line of lines) {
-        c.fillText(line, pad, yy, Math.max(20, w - pad * 2));
-        yy += fs * 1.35;
-        if (yy > h - pad) break;
-      }
-    } else if (n.type === "image") {
-      let img = imageCache.get(n.src);
-      if (!img) {
-        img = new Image();
-        img.onload = () => solicitarRender();
-        img.src = n.src;
-        imageCache.set(n.src, img);
-      }
-      if (img.complete && img.naturalWidth > 0) {
-        const cr = n.crop || { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight };
-        c.drawImage(img, cr.sx, cr.sy, cr.sw, cr.sh, 0, 0, w, h);
-      } else {
-        c.fillStyle = "rgba(247, 244, 235, 0.1)";
-        c.fillRect(0, 0, w, h);
-      }
-    } else if (n.type === "swatch") {
-      const hex = n.meta?.hex || n.styles?.color || "#ff7eb6";
-      c.fillStyle = "rgba(11, 22, 68, 0.88)";
-      c.strokeStyle = "rgba(247, 244, 235, 0.25)";
-      c.lineWidth = 1.2;
-      c.beginPath();
-      c.roundRect ? c.roundRect(0, 0, w, h, 10) : c.rect(0, 0, w, h);
-      c.fill();
-      c.stroke();
-
-      c.fillStyle = hex;
-      if (n.styles?.shape === "square") {
-        c.fillRect(w / 2 - 24, 10, 48, 48);
-      } else {
-        c.beginPath();
-        c.arc(w / 2, 34, 24, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.fillStyle = "#f7f4eb";
-      c.font = "700 11px sans-serif";
-      c.textAlign = "center";
-      c.fillText(n.meta?.nome || "Fio", w / 2, 68, w - 10);
-      c.fillStyle = "#b7d0ff";
-      c.font = "600 10px monospace";
-      c.fillText(hex.toUpperCase(), w / 2, 84, w - 10);
-      if (n.meta?.marca || n.meta?.lote) {
-        c.fillStyle = "rgba(247,244,235,0.7)";
-        c.font = "500 9.5px sans-serif";
-        c.fillText(`${n.meta.marca || ""} ${n.meta.lote || ""}`.trim(), w / 2, 98, w - 10);
-      }
-    }
-
-    if (n.locked) {
-      c.fillStyle = "rgba(1, 7, 54, 0.78)";
-      c.beginPath();
-      c.arc(w - 10, 10, 9, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = "#f6c945";
-      c.font = "11px sans-serif";
-      c.textAlign = "center";
-      c.textBaseline = "middle";
-      c.fillText("🔒", w - 10, 10);
-    }
-
-    c.restore();
-  }
-
-  function renderizarCanvas() {
-    if (!canvas || !ctx) return;
-    const viewW = canvas.clientWidth;
-    const viewH = canvas.clientHeight;
-    if (viewW === 0 || viewH === 0) return;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, viewW, viewH);
-
-    // 1. Grade
-    desenharGrade(ctx, viewW, viewH);
-
-    // 2. Transformação da Câmera + Culling de Viewport (RNF02)
-    ctx.save();
-    ctx.translate(state.camera.x, state.camera.y);
-    ctx.scale(state.camera.zoom, state.camera.zoom);
-
-    const tl = screenToWorld(0, 0);
-    const br = screenToWorld(viewW, viewH);
-    const ordenados = [...state.nodes].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
-
-    for (const n of ordenados) {
-      const b = obterBoundsNode(n);
-      if (b.x + b.w < tl.x - 40 || b.x > br.x + 40 || b.y + b.h < tl.y - 40 || b.y > br.y + 40) {
-        continue;
-      }
-      desenharNode(ctx, n);
-    }
-
-    // Guias magnéticas de alinhamento (RF03)
-    if (smartGuides.length > 0) {
-      ctx.save();
-      ctx.strokeStyle = "#ff5c8a";
-      ctx.lineWidth = 1.2 / state.camera.zoom;
-      ctx.setLineDash([5 / state.camera.zoom, 4 / state.camera.zoom]);
-      ctx.beginPath();
-      for (const g of smartGuides) {
-        if (g.type === "v") {
-          ctx.moveTo(g.pos, tl.y);
-          ctx.lineTo(g.pos, br.y);
-        } else {
-          ctx.moveTo(tl.x, g.pos);
-          ctx.lineTo(br.x, g.pos);
-        }
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    ctx.restore();
-
-    // 3. Réguas Interativas de Carreira (RF13)
-    if (state.guides.h.enabled) {
-      const sy = state.guides.h.y * state.camera.zoom + state.camera.y;
-      ctx.save();
-      ctx.strokeStyle = state.guides.h.locked ? "#f6c945" : "#3dd68c";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, sy);
-      ctx.lineTo(viewW, sy);
-      ctx.stroke();
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillRect(8, sy - 11, 86, 20);
-      ctx.fillStyle = "#010736";
-      ctx.font = "700 11px sans-serif";
-      ctx.fillText(state.guides.h.locked ? "🔒 Guia H" : "↕ Guia H", 14, sy + 3);
-      ctx.restore();
-    }
-    if (state.guides.v.enabled) {
-      const sx = state.guides.v.x * state.camera.zoom + state.camera.x;
-      ctx.save();
-      ctx.strokeStyle = state.guides.v.locked ? "#f6c945" : "#3dd68c";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 4]);
-      ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx, viewH);
-      ctx.stroke();
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillRect(sx + 4, 8, 66, 20);
-      ctx.fillStyle = "#010736";
-      ctx.font = "700 11px sans-serif";
-      ctx.fillText(state.guides.v.locked ? "🔒 V" : "↔ Guia V", sx + 9, 22);
-      ctx.restore();
-    }
-
-    // 4. Seleção + Alças (em coordenadas de tela para nitidez)
-    const sel = obterSelecionados();
-    for (const n of sel) {
-      desenharCaixaSelecao(ctx, n, sel.length === 1);
-    }
-    if (sel.length > 1) {
-      desenharCaixaSelecaoGrupo(ctx, sel);
-    }
-
-    // 5. Caixa de seleção por arraste (Marquee) — com pré-visualização em tempo real
-    if (interaction && interaction.mode === "marquee") {
-      const x = Math.min(interaction.startScreen.x, interaction.currScreen.x);
-      const y = Math.min(interaction.startScreen.y, interaction.currScreen.y);
-      const w = Math.abs(interaction.currScreen.x - interaction.startScreen.x);
-      const h = Math.abs(interaction.currScreen.y - interaction.startScreen.y);
-      ctx.save();
-      ctx.fillStyle = "rgba(122, 162, 247, 0.16)";
-      ctx.strokeStyle = "#7aa2f7";
-      ctx.lineWidth = 1.4;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x, y, w, h);
-      if (w > 28 && h > 20 && selectedIds.size > 0) {
-        const txt = `${selectedIds.size}`;
-        ctx.font = "700 11px sans-serif";
-        const tw = Math.max(20, ctx.measureText(txt).width + 10);
-        ctx.fillStyle = "#7aa2f7";
-        ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(x + w - tw - 4, y + 4, tw, 18, 9) : ctx.rect(x + w - tw - 4, y + 4, tw, 18);
-        ctx.fill();
-        ctx.fillStyle = "#010736";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(txt, x + w - tw / 2 - 4, y + 13);
-      }
-      ctx.restore();
-    }
-
-    // 6. Cursor de precisão da caneta (Mesa Digitalizadora 5080 LPI)
-    if (hoverPenScreen && interaction?.mode !== "erase" && (activeTool === "pen" || activeTool === "matrix")) {
-      const baseDiam = toolOpts.penHighlighter ? Math.max(14, toolOpts.penWidth * 3) : toolOpts.penWidth;
-      const r = Math.max(3, (baseDiam * state.camera.zoom) / 2);
-      ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = toolOpts.penColor;
-      ctx.beginPath();
-      ctx.arc(hoverPenScreen.x, hoverPenScreen.y, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 7. Cursor da Borracha (círculo do tamanho real da área apagada)
-    const posBorracha = hoverEraserScreen || (interaction?.mode === "erase" ? hoverPenScreen : null);
-    if (posBorracha && (activeTool === "eraser" || interaction?.mode === "erase")) {
-      const r = Math.max(2, toolOpts.eraserSize / 2);
-      const apagando = interaction?.mode === "erase";
-      ctx.save();
-      ctx.fillStyle = apagando ? "rgba(255, 122, 122, 0.22)" : "rgba(255, 255, 255, 0.10)";
-      ctx.strokeStyle = apagando ? "#ff7a7a" : "rgba(255, 255, 255, 0.9)";
-      ctx.lineWidth = 1.4;
-      if (toolOpts.eraserMode === "object") ctx.setLineDash([4, 3]);
-      ctx.beginPath();
-      ctx.arc(posBorracha.x, posBorracha.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(posBorracha.x, posBorracha.y, r + 1.2, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  function desenharCaixaSelecao(c, n, mostrarAlcas) {
-    c.save();
-    if (n.type === "line" || n.type === "arrow") {
-      const p1 = worldToScreen(n.x, n.y);
-      const p2 = worldToScreen(n.x2, n.y2);
-      c.strokeStyle = "#7aa2f7";
-      c.lineWidth = 1.5;
-      c.setLineDash([4, 3]);
-      c.beginPath();
-      c.moveTo(p1.x, p1.y);
-      c.lineTo(p2.x, p2.y);
-      c.stroke();
-      c.setLineDash([]);
-      if (mostrarAlcas && !n.locked) {
-        for (const p of [p1, p2]) {
-          c.fillStyle = "#ffffff";
-          c.strokeStyle = "#7aa2f7";
-          c.beginPath();
-          c.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
-          c.fill();
-          c.stroke();
-        }
-      }
-      c.restore();
-      return;
-    }
-
-    const w = (n.width || 40) * state.camera.zoom;
-    const h = (n.height || 40) * state.camera.zoom;
-    const sc = worldToScreen(n.x + (n.width || 40) / 2, n.y + (n.height || 40) / 2);
-    c.translate(sc.x, sc.y);
-    if (n.rotation) c.rotate(n.rotation);
-
-    c.strokeStyle = n.locked ? "#f6c945" : mostrarAlcas ? "#7aa2f7" : "rgba(122, 162, 247, 0.48)";
-    c.lineWidth = mostrarAlcas ? 1.6 : 1.1;
-    c.strokeRect(-w / 2, -h / 2, w, h);
-
-    if (mostrarAlcas && !n.locked) {
-      // Alça de rotação
-      c.beginPath();
-      c.moveTo(0, -h / 2);
-      c.lineTo(0, -h / 2 - 22);
-      c.stroke();
-      c.fillStyle = "#3dd68c";
-      c.beginPath();
-      c.arc(0, -h / 2 - 22, 5.5, 0, Math.PI * 2);
-      c.fill();
-
-      // 4 cantos
-      const pts = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
-      c.fillStyle = "#ffffff";
-      c.strokeStyle = "#7aa2f7";
-      for (const [px, py] of pts) {
-        c.fillRect(px - 4.5, py - 4.5, 9, 9);
-        c.strokeRect(px - 4.5, py - 4.5, 9, 9);
-      }
-    }
-    c.restore();
-  }
-
-  function desenharCaixaSelecaoGrupo(c, selNodes) {
-    const gb = calcularBoundsLista(selNodes);
-    if (!gb) return;
-    const p1 = worldToScreen(gb.minX, gb.minY);
-    const p2 = worldToScreen(gb.maxX, gb.maxY);
-    const pad = 6;
-    const left = p1.x - pad;
-    const top = p1.y - pad;
-    const w = (p2.x - p1.x) + pad * 2;
-    const h = (p2.y - p1.y) + pad * 2;
-    const midX = left + w / 2;
-    const todosTravados = selNodes.every((n) => n.locked);
-
-    c.save();
-    c.fillStyle = "rgba(122, 162, 247, 0.04)";
-    c.fillRect(left, top, w, h);
-    c.strokeStyle = todosTravados ? "#f6c945" : "#7aa2f7";
-    c.lineWidth = 1.8;
-    c.setLineDash([6, 4]);
-    c.strokeRect(left, top, w, h);
-    c.setLineDash([]);
-
-    if (!todosTravados) {
-      // Alça de rotação coletiva
-      c.strokeStyle = "#7aa2f7";
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(midX, top);
-      c.lineTo(midX, top - 22);
-      c.stroke();
-      c.fillStyle = "#3dd68c";
-      c.beginPath();
-      c.arc(midX, top - 22, 5.8, 0, Math.PI * 2);
-      c.fill();
-
-      // 4 alças de redimensionamento proporcional do grupo
-      const pts = [
-        [left, top],
-        [left + w, top],
-        [left + w, top + h],
-        [left, top + h]
-      ];
-      c.fillStyle = "#ffffff";
-      c.strokeStyle = "#7aa2f7";
-      c.lineWidth = 1.6;
-      for (const [px, py] of pts) {
-        c.fillRect(px - 5, py - 5, 10, 10);
-        c.strokeRect(px - 5, py - 5, 10, 10);
-      }
-    }
-
-    // Etiqueta discreta com contagem de itens (estilo Figma / Miro)
-    const label = `${selNodes.length} itens`;
-    c.font = "700 11px sans-serif";
-    const lw = Math.ceil(c.measureText(label).width) + 14;
-    const lx = clamp(midX - lw / 2, 6, Math.max(6, (canvas?.clientWidth || 800) - lw - 6));
-    const ly = top + h + 8;
-    c.fillStyle = "rgba(11, 22, 68, 0.92)";
-    c.strokeStyle = "rgba(122, 162, 247, 0.65)";
-    c.lineWidth = 1;
-    c.beginPath();
-    c.roundRect ? c.roundRect(lx, ly, lw, 20, 10) : c.rect(lx, ly, lw, 20);
-    c.fill();
-    c.stroke();
-    c.fillStyle = "#dbeafe";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(label, lx + lw / 2, ly + 10);
-    c.restore();
-  }
-
-  // RF05 - Mini-mapa (Radar)
-  function renderizarMinimap() {
-    if (!minimapCanvas || !minimapCtx || !canvas) return;
-    const mw = minimapCanvas.width;
-    const mh = minimapCanvas.height;
-    minimapCtx.clearRect(0, 0, mw, mh);
-    minimapCtx.fillStyle = "#081034";
-    minimapCtx.fillRect(0, 0, mw, mh);
-
-    const b = calcularBoundsTodos();
-    const pad = 120;
-    const minX = b.minX - pad;
-    const minY = b.minY - pad;
-    const spanW = Math.max(400, b.maxX - b.minX + pad * 2);
-    const spanH = Math.max(300, b.maxY - b.minY + pad * 2);
-    const scale = Math.min(mw / spanW, mh / spanH);
-
-    minimapCtx.save();
-    minimapCtx.translate((mw - spanW * scale) / 2, (mh - spanH * scale) / 2);
-    for (const n of state.nodes) {
-      const nb = obterBoundsNode(n);
-      minimapCtx.fillStyle = selectedIds.has(n.id) ? "#f6c945" : "rgba(183, 208, 255, 0.55)";
-      minimapCtx.fillRect(
-        (nb.x - minX) * scale,
-        (nb.y - minY) * scale,
-        Math.max(2, nb.w * scale),
-        Math.max(2, nb.h * scale)
-      );
-    }
-
-    // Retângulo do Viewport atual
-    const tl = screenToWorld(0, 0);
-    const br = screenToWorld(canvas.clientWidth, canvas.clientHeight);
-    minimapCtx.strokeStyle = "#3dd68c";
-    minimapCtx.lineWidth = 1.5;
-    minimapCtx.strokeRect(
-      (tl.x - minX) * scale,
-      (tl.y - minY) * scale,
-      (br.x - tl.x) * scale,
-      (br.y - tl.y) * scale
-    );
-    minimapCtx.restore();
-  }
-
   // --------------------------------------------------------------------------
   // POINTER EVENTS (MOUSE, TOUCH 2 DEDOS, STYLUS PALM REJECTION) (RNF05)
   // --------------------------------------------------------------------------
@@ -2028,131 +1153,6 @@ const Lousa = (() => {
     return (toolOpts.eraserSize / 2) / Math.max(0.1, state.camera.zoom);
   }
 
-  function mundoParaLocalNode(n, wx, wy) {
-    const w = n.width || 40;
-    const h = n.height || 40;
-    const ang = -(n.rotation || 0);
-    const dx = wx - (n.x + w / 2);
-    const dy = wy - (n.y + h / 2);
-    return {
-      x: dx * Math.cos(ang) - dy * Math.sin(ang) + w / 2,
-      y: dx * Math.sin(ang) + dy * Math.cos(ang) + h / 2
-    };
-  }
-
-  function localParaMundoNode(n, lx, ly) {
-    const w = n.width || 40;
-    const h = n.height || 40;
-    const ang = n.rotation || 0;
-    const dx = lx - w / 2;
-    const dy = ly - h / 2;
-    return {
-      x: dx * Math.cos(ang) - dy * Math.sin(ang) + n.x + w / 2,
-      y: dx * Math.sin(ang) + dy * Math.cos(ang) + n.y + h / 2
-    };
-  }
-
-  function tracoTocaCirculo(n, wx, wy, raio) {
-    const pts = n.points || [];
-    if (pts.length === 0) return false;
-    const loc = mundoParaLocalNode(n, wx, wy);
-    const tol = raio + (n.styles?.strokeWidth || 4) / 2;
-    if (pts.length === 1) return Math.hypot(pts[0].x - loc.x, pts[0].y - loc.y) <= tol;
-    for (let i = 0; i < pts.length - 1; i++) {
-      if (distPontoSegmento(loc.x, loc.y, pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y) <= tol) return true;
-    }
-    return false;
-  }
-
-  // Remove o trecho do traço dentro do círculo, devolvendo os pedaços restantes como novos nós
-  function dividirTracoPelaBorracha(n, wx, wy, raio) {
-    const loc = mundoParaLocalNode(n, wx, wy);
-    const tol = raio + (n.styles?.strokeWidth || 4) / 2;
-    const passo = Math.max(1, raio / 2);
-    // Densifica os segmentos para que o corte seja preciso mesmo em traços rápidos
-    const densos = [];
-    const pts = n.points || [];
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      densos.push(a);
-      const b = pts[i + 1];
-      if (!b) break;
-      const d = Math.hypot(b.x - a.x, b.y - a.y);
-      const passos = Math.floor(d / passo);
-      for (let k = 1; k < passos; k++) {
-        const t = k / passos;
-        densos.push({
-          x: a.x + (b.x - a.x) * t,
-          y: a.y + (b.y - a.y) * t,
-          p: typeof a.p === "number" && typeof b.p === "number" ? a.p + (b.p - a.p) * t : a.p
-        });
-      }
-    }
-
-    const pedacos = [];
-    let atual = [];
-    let cortou = false;
-    for (const p of densos) {
-      if (Math.hypot(p.x - loc.x, p.y - loc.y) <= tol) {
-        cortou = true;
-        if (atual.length) pedacos.push(atual);
-        atual = [];
-      } else {
-        atual.push(p);
-      }
-    }
-    if (atual.length) pedacos.push(atual);
-    if (!cortou) return null;
-
-    const novos = [];
-    pedacos
-      .filter((seg) => seg.length >= 2)
-      .forEach((seg, idx) => {
-        const mundo = seg.map((p) => ({ ...localParaMundoNode(n, p.x, p.y), p: p.p }));
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (const p of mundo) {
-          minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
-          maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
-        }
-        const c = cloneJson(n);
-        c.id = idx === 0 ? n.id : gerarId("pen");
-        c.x = minX;
-        c.y = minY;
-        c.width = Math.max(8, maxX - minX);
-        c.height = Math.max(8, maxY - minY);
-        c.rotation = 0;
-        c.points = mundo.map((p) => ({ x: p.x - minX, y: p.y - minY, p: p.p }));
-        delete c.rawPoints;
-        novos.push(c);
-      });
-    return novos;
-  }
-
-  function apagarCelulasMatriz(n, wx, wy, raio) {
-    if (!n.cells || wx < n.x - raio || wx > n.x + n.width + raio || wy < n.y - raio || wy > n.y + n.height + raio) return false;
-    const cw = n.width / Math.max(1, n.cols);
-    const ch = n.height / Math.max(1, n.rows);
-    let apagou = false;
-    const col0 = Math.max(0, Math.floor((wx - raio - n.x) / cw));
-    const col1 = Math.min(n.cols - 1, Math.floor((wx + raio - n.x) / cw));
-    const row0 = Math.max(0, Math.floor((wy - raio - n.y) / ch));
-    const row1 = Math.min(n.rows - 1, Math.floor((wy + raio - n.y) / ch));
-    for (let col = col0; col <= col1; col++) {
-      for (let row = row0; row <= row1; row++) {
-        const ccx = n.x + (col + 0.5) * cw;
-        const ccy = n.y + (row + 0.5) * ch;
-        const dentro = (wx >= n.x + col * cw && wx < n.x + (col + 1) * cw && wy >= n.y + row * ch && wy < n.y + (row + 1) * ch);
-        if (dentro || Math.hypot(ccx - wx, ccy - wy) <= raio) {
-          const key = `${col},${row}`;
-          if (n.cells[key]) {
-            delete n.cells[key];
-            apagou = true;
-          }
-        }
-      }
-    }
-    return apagou;
-  }
 
   function apagarComBorracha(wx, wy, raio, modo = toolOpts.eraserMode) {
     let alterou = false;
@@ -2202,11 +1202,8 @@ const Lousa = (() => {
   // Registra no histórico o estado ANTERIOR à primeira alteração da borracha
   function registrarHistoricoBorracha() {
     if (!interaction || interaction.recordedUndo || !interaction.snapshot) return;
-    undoStack.push(interaction.snapshot);
-    if (undoStack.length > MAX_HISTORY) undoStack.shift();
-    redoStack = [];
+    historicoMgr.registrarSnapshotBruto(interaction.snapshot);
     interaction.recordedUndo = true;
-    atualizarBotoesHistorico();
   }
 
   function capturarCorNaPosicaoLousa(wx, wy) {
@@ -2974,9 +1971,8 @@ const Lousa = (() => {
     } else if (interaction.mode === "drag") {
       if (!interaction.moved) {
         // Se foi apenas um clique sem arrastar, remove o snapshot vazio do undo
-        if (!interaction.altDuplicou && undoStack.length > 0) {
-          undoStack.pop();
-          atualizarBotoesHistorico();
+        if (!interaction.altDuplicou) {
+          historicoMgr.removerUltimoUndoSeExistir();
         }
         if (interaction.toggleHitOnClick) {
           selecionarNode(interaction.toggleHitOnClick, true);
@@ -3169,15 +2165,21 @@ const Lousa = (() => {
         </div>
       `;
     } else if (activeTool === "crochet") {
-      if (sel.length === 0) titulo.textContent = "Símbolos de Crochê";
+      const tecSimb = toolOpts.symbolTecnica === "trico" ? "trico" : "croche";
+      const listaSimb = tecSimb === "trico" ? SIMBOLOS_TRICO : SIMBOLOS_CROCHE;
+      if (sel.length === 0) titulo.textContent = tecSimb === "trico" ? "Símbolos de Tricô" : "Símbolos de Crochê";
       html += `
         <div class="lousa-prop-grupo">
-          <span class="lousa-prop-titulo">Biblioteca CYC (Clique ou Arraste)</span>
+          <div class="lousa-prop-linha">
+            <button type="button" class="lousa-pill-btn ${tecSimb === "croche" ? "ativo" : ""}" data-lousa-simb-tec="croche">Crochê</button>
+            <button type="button" class="lousa-pill-btn ${tecSimb === "trico" ? "ativo" : ""}" data-lousa-simb-tec="trico">Tricô</button>
+          </div>
+          <span class="lousa-prop-titulo">Biblioteca CYC — ${tecSimb === "trico" ? "Tricô" : "Crochê"} (Clique ou Arraste)</span>
           <div class="lousa-prop-linha">
             <label>Cor <input type="color" id="lousa-opt-croche-cor" value="${toolOpts.crochetColor}"></label>
           </div>
           <div class="lousa-simbolos-grid">
-            ${SIMBOLOS_CROCHE.map(
+            ${listaSimb.map(
               (s) => `
               <button type="button" class="lousa-simbolo-card" draggable="true" data-simbolo="${s.id}" title="${s.nome} (${s.sigla})">
                 <svg viewBox="-12 -14 24 28">${s.svg}</svg>
@@ -3426,6 +2428,14 @@ const Lousa = (() => {
     corpo.querySelector("#lousa-opt-shape-stroke")?.addEventListener("input", (e) => { toolOpts.shapeStroke = e.target.value; });
     corpo.querySelector("#lousa-opt-shape-sw")?.addEventListener("change", (e) => { toolOpts.shapeStrokeWidth = clamp(Number(e.target.value), 1, 20); });
 
+    corpo.querySelectorAll("[data-lousa-simb-tec]").forEach((b) => {
+      b.addEventListener("click", () => {
+        toolOpts.symbolTecnica = b.dataset.lousaSimbTec === "trico" ? "trico" : "croche";
+        toolOpts.crochetSymbol = toolOpts.symbolTecnica === "trico" ? "trico_meia" : "pa";
+        atualizarInspetor();
+      });
+    });
+
     corpo.querySelector("#lousa-opt-croche-cor")?.addEventListener("input", (e) => { toolOpts.crochetColor = e.target.value; });
     corpo.querySelectorAll("[data-simbolo]").forEach((card) => {
       card.addEventListener("click", () => {
@@ -3523,194 +2533,6 @@ const Lousa = (() => {
     });
   }
 
-  // --------------------------------------------------------------------------
-  // EXPORTAÇÃO (PNG, PNG TRANSPARENTE, JPG, SVG, PDF, JSON) (RF21, RF22)
-  // --------------------------------------------------------------------------
-  function baixarBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, 500);
-  }
-
-  function gerarCanvasExportacao(transparente = false, escala = 2) {
-    const b = calcularBoundsTodos();
-    const pad = 40;
-    const w = Math.max(400, Math.round((b.maxX - b.minX + pad * 2) * escala));
-    const h = Math.max(300, Math.round((b.maxY - b.minY + pad * 2) * escala));
-    const off = document.createElement("canvas");
-    off.width = Math.min(4096, w);
-    off.height = Math.min(4096, h);
-    const octx = off.getContext("2d");
-    const realScale = off.width / (b.maxX - b.minX + pad * 2);
-    if (!transparente) {
-      octx.fillStyle = "#0d163a";
-      octx.fillRect(0, 0, off.width, off.height);
-    }
-    octx.save();
-    octx.scale(realScale, realScale);
-    octx.translate(-(b.minX - pad), -(b.minY - pad));
-    const ordenados = [...state.nodes].sort((a, b2) => (a.zIndex || 0) - (b2.zIndex || 0));
-    for (const n of ordenados) desenharNode(octx, n);
-    octx.restore();
-    return off;
-  }
-
-  function exportarSVG() {
-    const b = calcularBoundsTodos();
-    const pad = 40;
-    const vw = Math.max(400, b.maxX - b.minX + pad * 2);
-    const vh = Math.max(300, b.maxY - b.minY + pad * 2);
-    const parts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${b.minX - pad} ${b.minY - pad} ${vw} ${vh}" width="${Math.round(vw)}" height="${Math.round(vh)}">`,
-      `<rect x="${b.minX - pad}" y="${b.minY - pad}" width="${vw}" height="${vh}" fill="#0d163a"/>`
-    ];
-    const ordenados = [...state.nodes].sort((a, b2) => (a.zIndex || 0) - (b2.zIndex || 0));
-    for (const n of ordenados) {
-      if (n.type === "crochet") {
-        const def = SIMBOLOS_CROCHE.find((s) => s.id === n.symbolId);
-        if (def) {
-          const cx = n.x + n.width / 2;
-          const cy = n.y + n.height / 2;
-          const deg = ((n.rotation || 0) * 180) / Math.PI;
-          parts.push(`<g transform="translate(${cx} ${cy}) rotate(${deg}) scale(${n.width / 24} ${n.height / 28})" style="color:${n.styles?.color || "#f7f4eb"}">${def.svg}</g>`);
-        }
-      } else if (n.type === "rect") {
-        parts.push(`<rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="8" fill="${n.styles?.fill || "none"}" stroke="${n.styles?.stroke || "#7aa2f7"}" stroke-width="${n.styles?.strokeWidth || 2}"/>`);
-      } else if (n.type === "ellipse") {
-        parts.push(`<ellipse cx="${n.x + n.width / 2}" cy="${n.y + n.height / 2}" rx="${n.width / 2}" ry="${n.height / 2}" fill="${n.styles?.fill || "none"}" stroke="${n.styles?.stroke || "#7aa2f7"}" stroke-width="${n.styles?.strokeWidth || 2}"/>`);
-      } else if (n.type === "line" || n.type === "arrow") {
-        parts.push(`<line x1="${n.x}" y1="${n.y}" x2="${n.x2}" y2="${n.y2}" stroke="${n.styles?.stroke || "#7aa2f7"}" stroke-width="${n.styles?.strokeWidth || 2}"/>`);
-      } else if (n.type === "sticky" || n.type === "text") {
-        if (n.type === "sticky") {
-          parts.push(`<rect x="${n.x}" y="${n.y}" width="${n.width}" height="${n.height}" rx="8" fill="${n.styles?.bgColor || "#fff3a1"}"/>`);
-        }
-        const safe = String(n.text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
-        parts.push(`<text x="${n.x + 10}" y="${n.y + 22}" fill="${n.styles?.color || "#f7f4eb"}" font-size="${n.styles?.fontSize || 15}" font-family="sans-serif">${safe}</text>`);
-      } else if (n.type === "matrix" && n.cells) {
-        const cw = n.width / n.cols;
-        const ch = n.height / n.rows;
-        for (const k in n.cells) {
-          const [cc, rr] = k.split(",").map(Number);
-          parts.push(`<rect x="${n.x + cc * cw}" y="${n.y + rr * ch}" width="${cw}" height="${ch}" fill="${n.cells[k]}"/>`);
-        }
-      }
-    }
-    parts.push("</svg>");
-    baixarBlob(new Blob([parts.join("\n")], { type: "image/svg+xml;charset=utf-8" }), "ponto-e-trama-lousa.svg");
-  }
-
-  // Gera PDF 1.4 paginado (Página 1: Visão Geral da Lousa, Página 2: Detalhes & Legenda)
-  function exportarPDF() {
-    const off = gerarCanvasExportacao(false, 2);
-    const jpegDataUrl = off.toDataURL("image/jpeg", 0.9);
-    const jpegBin = atob(jpegDataUrl.split(",")[1]);
-    const imgBytes = new Uint8Array(jpegBin.length);
-    for (let i = 0; i < jpegBin.length; i++) imgBytes[i] = jpegBin.charCodeAt(i);
-
-    // Página 2: resumo de projeto, paleta e legenda em canvas A4
-    const p2 = document.createElement("canvas");
-    p2.width = 1190;
-    p2.height = 842;
-    const p2ctx = p2.getContext("2d");
-    p2ctx.fillStyle = "#ffffff";
-    p2ctx.fillRect(0, 0, p2.width, p2.height);
-    p2ctx.fillStyle = "#0d1b4c";
-    p2ctx.font = "bold 28px sans-serif";
-    const proj = obterProjetoAtivoSafe();
-    p2ctx.fillText(`Ponto & Trama — A Lousa (${proj?.nome || "Lousa Avulsa"})`, 50, 64);
-    p2ctx.font = "16px sans-serif";
-    p2ctx.fillText(`Total de elementos: ${state.nodes.length}   |   Modo de grade: ${state.grid.mode}`, 50, 102);
-
-    const cores = calcularResumoCores();
-    p2ctx.font = "bold 20px sans-serif";
-    p2ctx.fillText("Paleta de Cores Utilizada", 50, 155);
-    let cy = 190;
-    cores.slice(0, 14).forEach((c, idx) => {
-      const col = idx >= 7 ? 320 : 50;
-      const rowY = cy + (idx % 7) * 34;
-      p2ctx.fillStyle = c.hex;
-      p2ctx.fillRect(col, rowY - 16, 22, 22);
-      p2ctx.strokeStyle = "#333";
-      p2ctx.strokeRect(col, rowY - 16, 22, 22);
-      p2ctx.fillStyle = "#111";
-      p2ctx.font = "15px sans-serif";
-      p2ctx.fillText(`${c.hex.toUpperCase()} (${c.count}x)`, col + 32, rowY);
-    });
-
-    const p2Bin = atob(p2.toDataURL("image/jpeg", 0.9).split(",")[1]);
-    const p2Bytes = new Uint8Array(p2Bin.length);
-    for (let i = 0; i < p2Bin.length; i++) p2Bytes[i] = p2Bin.charCodeAt(i);
-
-    const pdfBlob = montarPDFDuasPaginas(imgBytes, off.width, off.height, p2Bytes, p2.width, p2.height);
-    baixarBlob(pdfBlob, "ponto-e-trama-lousa.pdf");
-  }
-
-  function montarPDFDuasPaginas(img1, w1, h1, img2, w2, h2) {
-    const enc = new TextEncoder();
-    const chunks = [];
-    const offsets = [0];
-    let pos = 0;
-    const pushStr = (s) => { const b = enc.encode(s); chunks.push(b); pos += b.length; };
-    const pushBin = (b) => { chunks.push(b); pos += b.length; };
-    const beginObj = (id) => { offsets[id] = pos; pushStr(`${id} 0 obj\n`); };
-
-    pushStr("%PDF-1.4\n");
-    beginObj(1); pushStr("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-    beginObj(2); pushStr("<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>\nendobj\n");
-
-    const fitA4 = (w, h) => {
-      const pw = 842, ph = 595;
-      const sc = Math.min((pw - 40) / w, (ph - 40) / h);
-      const dw = (w * sc).toFixed(2), dh = (h * sc).toFixed(2);
-      const dx = ((pw - dw) / 2).toFixed(2), dy = ((ph - dh) / 2).toFixed(2);
-      return { pw, ph, dw, dh, dx, dy };
-    };
-
-    const f1 = fitA4(w1, h1);
-    const c1 = `q ${f1.dw} 0 0 ${f1.dh} ${f1.dx} ${f1.dy} cm /Im1 Do Q\n`;
-    beginObj(3); pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f1.pw} ${f1.ph}] /Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
-    beginObj(4); pushStr(`<< /Type /XObject /Subtype /Image /Width ${w1} /Height ${h1} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img1.length} >>\nstream\n`);
-    pushBin(img1); pushStr("\nendstream\nendobj\n");
-    beginObj(5); pushStr(`<< /Length ${c1.length} >>\nstream\n${c1}endstream\nendobj\n`);
-
-    const f2 = fitA4(w2, h2);
-    const c2 = `q ${f2.dw} 0 0 ${f2.dh} ${f2.dx} ${f2.dy} cm /Im2 Do Q\n`;
-    beginObj(6); pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f2.pw} ${f2.ph}] /Resources << /XObject << /Im2 7 0 R >> >> /Contents 8 0 R >>\nendobj\n`);
-    beginObj(7); pushStr(`<< /Type /XObject /Subtype /Image /Width ${w2} /Height ${h2} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img2.length} >>\nstream\n`);
-    pushBin(img2); pushStr("\nendstream\nendobj\n");
-    beginObj(8); pushStr(`<< /Length ${c2.length} >>\nstream\n${c2}endstream\nendobj\n`);
-
-    const xrefPos = pos;
-    pushStr(`xref\n0 9\n0000000000 65535 f \n`);
-    for (let i = 1; i <= 8; i++) {
-      pushStr(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
-    }
-    pushStr(`trailer\n<< /Size 9 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
-    return new Blob(chunks, { type: "application/pdf" });
-  }
-
-  function executarExportacao(tipo) {
-    if (tipo === "png" || tipo === "png-transparent") {
-      const off = gerarCanvasExportacao(tipo === "png-transparent", 2);
-      off.toBlob((b) => b && baixarBlob(b, `ponto-e-trama-lousa${tipo === "png-transparent" ? "-transparente" : ""}.png`), "image/png");
-    } else if (tipo === "jpg") {
-      const off = gerarCanvasExportacao(false, 2);
-      off.toBlob((b) => b && baixarBlob(b, "ponto-e-trama-lousa.jpg"), "image/jpeg", 0.92);
-    } else if (tipo === "svg") {
-      exportarSVG();
-    } else if (tipo === "pdf") {
-      exportarPDF();
-    } else if (tipo === "json") {
-      baixarBlob(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }), "ponto-e-trama-lousa.json");
-    }
-  }
 
   // --------------------------------------------------------------------------
   // CONTROLES DE UI, ATALHOS E INICIALIZAÇÃO

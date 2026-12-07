@@ -1,0 +1,30 @@
+# Changelog — Ponto & Trama
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo.
+
+## [1.1.0] - 2026-12-06
+
+### Adicionado
+- **Alerta Vermelho de Meta no Contador de Carreiras**: tokens semânticos independentes de tema (`--alerta-meta-bg`, `--alerta-meta-borda`, `--alerta-meta-texto`) com animação `@keyframes pulsar-meta-vermelho` e fallback estático de alto contraste compatível com `prefers-reduced-motion: reduce` e `:root[data-reduzir-animacoes="true"]`.
+- **Sincronização Reativa Bidirecional (`/api/sync/stream` e `/api/sync/delta`)**: canal pub/sub SSE persistente com heartbeat a cada 15s, `PNCounter` para carreiras e `LWW` (Lamport) para estoque de fios por UUID.
+- **Persistência de Preferências no SQLite (`/api/preferencias`)**: imune a mudança de porta local no Ubuntu Desktop (`18420+`), com restauração de geometria no modo Mini-Topo (`420×580`).
+- **Suíte Nativa Zero-Dependência**: testes automatizados em `tests/` via `node --test` (JS) e `python3 -m unittest` (Python), além de `node --check` em `scripts/verificar-integridade.py`.
+- **Hardening de Segurança Local e Android 15**: limite de payload JSON (20 MB / HTTP 413), validação `Host`/`Origin` contra DNS rebinding, cabeçalho `X-Confirm-Clear: true` para limpeza de coleção, `network_security_config.xml`, `setAllowFileAccess(false)`, `OnBackInvokedCallback` (Predictive Back API 33+), `LruCache` de 6 MB para assets e salvamento resiliente via arquivo temporário em disco (`getCacheDir()`).
+- **Contraste Dinâmico nas Barras do Android**: cálculo de luminância relativa (`0.2126*R + 0.7152*G + 0.0722*B`) alternando ícones claros/escuros automaticamente nos 8 temas.
+
+### Alterado
+- **Modularização Progressiva**: separação de responsabilidades na Calculadora de Amostra, Aranhas do Ateliê, Lousa, Editor de Gráficos, Configurações, Gerenciador de Projetos, Inventário de Fios e Sincronização Wi-Fi (`qr_offline.py` e `sync_mobile_ui.py`), além de consolidação de tokens semânticos em `global.css` / `temas.css`.
+- **Responsividade Mobile e Mini-Topo**: ajustes dedicados para `360×800`, `390×844` e `420×580`, respeitando `WindowInsets` e gavetas retráteis na Lousa e Editor de Gráficos.
+- **Higiene de Empacotamento**: arquivamento de experimentos órfãos em `archive/experimentos/` e bloqueio estrito de `.db`, `.keystore`, `backup_pre_sync.json` e `__pycache__` nos builds `.deb` e `.apk`.
+
+## [1.0.4] - 2026-11-28
+
+### Adicionado
+- **A Lousa (Moodboard, Diagramas & Jacquard)**: canvas infinito com suporte a Pointer Events (mesa digitalizadora), notas, símbolos CYC e matriz Jacquard.
+- **Ecossistema Biomecânico de Aranhas (`<canvas>` 2D IK)**: 7 espécies e 5 presas com cinemática inversa de 2 juntas, `SpiderBrain`, `UIScanner` e `DOMPhysicsBridge`.
+- **Sincronização Local por QR Code / Wi-Fi**: geração offline de QR SVG, pareamento LAN RFC1918, merge por timestamp e backup pré-sync com rollback.
+
+## [1.0.0] - 2026-10-15
+
+### Adicionado
+- Lançamento inicial multiplataforma 100% offline (Web PWA, Ubuntu `.deb` GTK3/WebKit2GTK + SQLite e Android `.apk` WebView + IndexedDB) integrando Contador de Carreiras, Precificação, Inventário de Fios, Agulhas e Acessórios, Calculadora/Banco de Amostras, Leitor/Tradutor de Receitas, Editor de Gráficos e Tabelas de Conversão.

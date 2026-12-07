@@ -15,6 +15,7 @@ import gzip
 import json
 import mimetypes
 import os
+import queue
 import sqlite3
 import sys
 import threading
@@ -67,6 +68,58 @@ PORT = int(os.environ.get("PONTO_TRAMA_PORT", "8080"))
 
 COLECOES_PERMITIDAS = {"fios", "itens_biblioteca", "banco_amostras", "projetos"}
 DESKTOP_MINI_TOPO_HOOK = None
+MAX_JSON_PAYLOAD_BYTES = 20 * 1024 * 1024
+
+
+class PayloadTooLargeError(Exception):
+    """Lançada quando Content-Length excede MAX_JSON_PAYLOAD_BYTES (HTTP 413)."""
+
+
+class _CanalEventosSSE:
+    """Canal pub/sub thread-safe para streaming de deltas SSE (/api/sync/stream)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._clientes: set[queue.Queue[dict | None]] = set()
+        self.encerrado = threading.Event()
+
+    def inscrever(self) -> queue.Queue[dict | None]:
+        fila: queue.Queue[dict | None] = queue.Queue(maxsize=256)
+        with self._lock:
+            self.encerrado.clear()
+            self._clientes.add(fila)
+        return fila
+
+    def remover(self, fila: queue.Queue[dict | None]) -> None:
+        with self._lock:
+            self._clientes.discard(fila)
+
+    def publicar(self, delta: dict) -> None:
+        with self._lock:
+            clientes = list(self._clientes)
+        for fila in clientes:
+            try:
+                fila.put_nowait(delta)
+            except queue.Full:
+                try:
+                    fila.get_nowait()
+                    fila.put_nowait(delta)
+                except queue.Empty:
+                    pass
+
+    def encerrar_todos(self) -> None:
+        self.encerrado.set()
+        with self._lock:
+            clientes = list(self._clientes)
+            self._clientes.clear()
+        for fila in clientes:
+            try:
+                fila.put_nowait(None)
+            except queue.Full:
+                pass
+
+
+CANAL_SSE = _CanalEventosSSE()
 
 
 def agora_iso() -> str:
@@ -132,6 +185,10 @@ def inicializar_banco() -> None:
                 conn.execute("ALTER TABLE fios ADD COLUMN uuid TEXT")
             if "lamport_ts" not in cols_fios:
                 conn.execute("ALTER TABLE fios ADD COLUMN lamport_ts INTEGER NOT NULL DEFAULT 0")
+            if "agulha_croche" not in cols_fios:
+                conn.execute("ALTER TABLE fios ADD COLUMN agulha_croche TEXT DEFAULT ''")
+            if "agulha_trico" not in cols_fios:
+                conn.execute("ALTER TABLE fios ADD COLUMN agulha_trico TEXT DEFAULT ''")
             conn.commit()
         conn.executescript(schema_sql)
         conn.commit()
@@ -140,6 +197,23 @@ def inicializar_banco() -> None:
 # ---------------------------------------------------------------------------
 # Serialização / Desserialização limpa entre SQLite e o Front-End
 # ---------------------------------------------------------------------------
+def _normalizar_links_tutoriais(links_raw, link_legado: str = "") -> list[dict]:
+    lista: list[dict] = []
+    if isinstance(links_raw, list):
+        for item in links_raw:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "").strip()
+            if not url:
+                continue
+            titulo = str(item.get("titulo") or "").strip() or "Tutorial"
+            lista.append({"titulo": titulo, "url": url})
+    legado = str(link_legado or "").strip()
+    if not lista and legado:
+        lista.append({"titulo": "Tutorial", "url": legado})
+    return lista
+
+
 def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
     d = dict(row)
     if colecao == "itens_biblioteca":
@@ -161,8 +235,11 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
                 extras = {}
         except json.JSONDecodeError:
             extras = {}
-        d["tecnica"] = extras.get("tecnica") if extras.get("tecnica") in ("croche", "trico") else "croche"
-        d["link_tutorial"] = str(d.get("link_tutorial") or extras.get("link_tutorial") or "").strip()
+        d["tecnica"] = extras.get("tecnica") if extras.get("tecnica") in ("croche", "trico", "misto") else "croche"
+        link_legado = str(d.get("link_tutorial") or extras.get("link_tutorial") or "").strip()
+        links_tut = _normalizar_links_tutoriais(extras.get("links_tutoriais"), link_legado)
+        d["links_tutoriais"] = links_tut
+        d["link_tutorial"] = links_tut[0]["url"] if links_tut else ""
         d["etapas"] = extras.get("etapas") if isinstance(extras.get("etapas"), list) else []
         d["materiais"] = extras.get("materiais") if isinstance(extras.get("materiais"), dict) else {"fios": [], "agulha_id": d.get("agulha_id"), "agulha_mm": "", "agulha_nome": ""}
         d["contadores"] = extras.get("contadores") if isinstance(extras.get("contadores"), list) else []
@@ -254,6 +331,12 @@ def substituir_todas_colecoes(dados: dict) -> dict:
                         mat_copia["agulha_id"] = mapa_bib.get(maid, maid)
                     except (TypeError, ValueError):
                         pass
+                if mat_copia.get("agulha_secundaria_id") not in ("", None):
+                    try:
+                        msid = int(mat_copia["agulha_secundaria_id"])
+                        mat_copia["agulha_secundaria_id"] = mapa_bib.get(msid, msid)
+                    except (TypeError, ValueError):
+                        pass
                 fios_mat = mat_copia.get("fios")
                 if isinstance(fios_mat, list):
                     novos_fios = []
@@ -319,7 +402,8 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
         colunas = [
             "uuid", "lamport_ts",
             "nome", "marca", "cor_nome", "cor_codigo", "cor_hex", "lote", "imagem_url",
-            "tex", "composicao", "peso_novelo_g", "metragem_novelo_m", "agulha",
+            "tex", "composicao", "peso_novelo_g", "metragem_novelo_m",
+            "agulha", "agulha_croche", "agulha_trico",
             "quantidade", "peso_restante_g", "preco_pago", "localizacao", "observacoes",
             "atualizado_em",
         ]
@@ -338,6 +422,8 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             dados.get("peso_novelo_g"),
             dados.get("metragem_novelo_m"),
             str(dados.get("agulha") or "").strip(),
+            str(dados.get("agulha_croche") or "").strip(),
+            str(dados.get("agulha_trico") or "").strip(),
             max(0.0, float(dados.get("quantidade") or 0)),
             dados.get("peso_restante_g"),
             dados.get("preco_pago"),
@@ -423,10 +509,16 @@ def inserir_ou_atualizar(conn: sqlite3.Connection, colecao: str, dados: dict, id
             except (TypeError, ValueError):
                 amostra_id = None
 
-        link_tutorial = str(dados.get("link_tutorial") or "").strip()
+        links_tut = _normalizar_links_tutoriais(
+            dados.get("links_tutoriais"), str(dados.get("link_tutorial") or "").strip()
+        )
+        link_tutorial = links_tut[0]["url"] if links_tut else ""
+        tecnica_raw = str(dados.get("tecnica") or "").strip()
+        tecnica_proj = tecnica_raw if tecnica_raw in ("croche", "trico", "misto") else "croche"
         extras_obj = {
-            "tecnica": "trico" if str(dados.get("tecnica") or "").strip() == "trico" else "croche",
+            "tecnica": tecnica_proj,
             "link_tutorial": link_tutorial,
+            "links_tutoriais": links_tut,
             "etapas": dados.get("etapas") if isinstance(dados.get("etapas"), list) else [],
             "materiais": dados.get("materiais") if isinstance(dados.get("materiais"), dict) else {"fios": [], "agulha_id": agulha_id, "agulha_mm": "", "agulha_nome": ""},
             "contadores": dados.get("contadores") if isinstance(dados.get("contadores"), list) else [],
@@ -557,8 +649,28 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(dados_envio)
 
+    def _validar_origem_local_api(self) -> bool:
+        host_raw = (self.headers.get("Host") or "").strip().lower()
+        if not host_raw:
+            self.enviar_json({"erro": "Cabeçalho Host ausente"}, HTTPStatus.FORBIDDEN)
+            return False
+        host_sem_porta = host_raw.split(":")[0]
+        if host_sem_porta not in ("127.0.0.1", "localhost"):
+            self.enviar_json({"erro": "Host não autorizado"}, HTTPStatus.FORBIDDEN)
+            return False
+
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin:
+            parsed_origin = urlparse(origin)
+            if parsed_origin.scheme != "http" or parsed_origin.hostname not in ("127.0.0.1", "localhost"):
+                self.enviar_json({"erro": "Origin não autorizada"}, HTTPStatus.FORBIDDEN)
+                return False
+        return True
+
     def ler_json_corpo(self) -> dict | list:
         tamanho = int(self.headers.get("Content-Length", "0") or 0)
+        if tamanho > MAX_JSON_PAYLOAD_BYTES:
+            raise PayloadTooLargeError(f"Payload excede o limite de {MAX_JSON_PAYLOAD_BYTES} bytes")
         if tamanho <= 0:
             return {}
         bruto = self.rfile.read(tamanho)
@@ -644,6 +756,8 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         if not parsed.path.startswith("/api/"):
             self.servir_arquivo_estatico(parsed.path)
             return
+        if not self._validar_origem_local_api():
+            return
 
         rota, item_id = self.parsear_rota_api()
         path_limpo = parsed.path.rstrip("/")
@@ -654,11 +768,27 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-cache")
                 self.send_header("Connection", "keep-alive")
                 self.end_headers()
+                fila_cliente = CANAL_SSE.inscrever()
                 try:
                     self.wfile.write(b": connected\n\n")
                     self.wfile.flush()
-                except Exception:
+                    while not CANAL_SSE.encerrado.is_set():
+                        try:
+                            evento = fila_cliente.get(timeout=15.0)
+                        except queue.Empty:
+                            self.wfile.write(b": keep-alive\n\n")
+                            self.wfile.flush()
+                            continue
+                        if evento is None or CANAL_SSE.encerrado.is_set():
+                            break
+                        dados_sse = json.dumps(evento, ensure_ascii=False, separators=(",", ":"))
+                        bloco = f"event: delta\ndata: {dados_sse}\n\n".encode("utf-8")
+                        self.wfile.write(bloco)
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
                     pass
+                finally:
+                    CANAL_SSE.remover(fila_cliente)
                 return
 
             if path_limpo == "/api/sync/status":
@@ -721,6 +851,8 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
             self.enviar_json({"erro": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def do_POST(self) -> None:
+        if not self._validar_origem_local_api():
+            return
         rota, _ = self.parsear_rota_api()
         path_limpo = urlparse(self.path).path.rstrip("/")
         try:
@@ -799,8 +931,10 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 return
 
             if path_limpo == "/api/sync/delta":
-                corpo = self.ler_json_corpo()
-                self.enviar_json({"ok": True, "delta": corpo if isinstance(corpo, dict) else {}})
+                delta_obj = corpo if isinstance(corpo, dict) else {}
+                if delta_obj:
+                    CANAL_SSE.publicar(delta_obj)
+                self.enviar_json({"ok": True, "delta": delta_obj})
                 return
 
             if path_limpo == "/api/sync/live/push":
@@ -866,10 +1000,14 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 return
 
             self.enviar_json({"erro": "Endpoint não encontrado"}, HTTPStatus.NOT_FOUND)
+        except PayloadTooLargeError as exc:
+            self.enviar_json({"erro": str(exc)}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         except Exception as exc:
             self.enviar_json({"erro": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def do_PUT(self) -> None:
+        if not self._validar_origem_local_api():
+            return
         rota, item_id = self.parsear_rota_api()
         if rota not in COLECOES_PERMITIDAS or item_id is None or item_id < 0:
             self.enviar_json({"erro": "Coleção ou ID inválido"}, HTTPStatus.BAD_REQUEST)
@@ -883,10 +1021,14 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
                 salvo = inserir_ou_atualizar(conn, rota, corpo, item_id)
                 conn.commit()
             self.enviar_json(salvo)
+        except PayloadTooLargeError as exc:
+            self.enviar_json({"erro": str(exc)}, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         except Exception as exc:
             self.enviar_json({"erro": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
 
     def do_DELETE(self) -> None:
+        if not self._validar_origem_local_api():
+            return
         rota, item_id = self.parsear_rota_api()
         if rota not in COLECOES_PERMITIDAS:
             self.enviar_json({"erro": "Coleção inválida"}, HTTPStatus.BAD_REQUEST)
@@ -894,6 +1036,14 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
         if item_id is not None and item_id < 0:
             self.enviar_json({"erro": "ID inválido"}, HTTPStatus.BAD_REQUEST)
             return
+        if item_id is None:
+            confirmacao = (self.headers.get("X-Confirm-Clear") or "").strip().lower()
+            if confirmacao != "true":
+                self.enviar_json(
+                    {"erro": "Cabeçalho X-Confirm-Clear: true obrigatório para limpar coleção"},
+                    HTTPStatus.BAD_REQUEST,
+                )
+                return
         try:
             with conectar_banco() as conn:
                 if item_id is None:
@@ -911,7 +1061,7 @@ class PontoTramaHandler(BaseHTTPRequestHandler):
 def main() -> None:
     inicializar_banco()
     servidor = ThreadingHTTPServer((HOST, PORT), PontoTramaHandler)
-    print(f"🧵 Ponto & Trama rodando localmente em: http://{HOST}:{PORT}/")
+    print(f"🧶 Ponto & Trama rodando localmente em: http://{HOST}:{PORT}/")
     print(f"🗄️  Banco SQL (SQLite): {DB_PATH}")
     print("   Pressione Ctrl+C para encerrar.")
     try:
@@ -919,6 +1069,7 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nServidor encerrado.")
     finally:
+        CANAL_SSE.encerrar_todos()
         SYNC_MANAGER.encerrar()
         servidor.server_close()
 

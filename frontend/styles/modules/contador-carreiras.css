@@ -946,6 +946,25 @@
   color: #ffffff;
 }
 
+:root[data-reduzir-animacoes="true"] .alarme-tela-ativa,
+:root[data-reduzir-animacoes="true"] .card-contador.alarme-disparado,
+:root[data-reduzir-animacoes="true"] .card-contador.meta-atingida,
+:root[data-reduzir-animacoes="true"] .card-contador.alarme-disparado .input-carreiras,
+:root[data-reduzir-animacoes="true"] .card-contador.meta-atingida .input-carreiras,
+:root[data-reduzir-animacoes="true"] .ws-contador-principal.alarme-disparado,
+:root[data-reduzir-animacoes="true"] .ws-contador-principal.meta-atingida,
+:root[data-reduzir-animacoes="true"] .ws-contador-principal.alarme-disparado .ws-contador-numero,
+:root[data-reduzir-animacoes="true"] .ws-contador-principal.meta-atingida .ws-contador-numero,
+:root[data-reduzir-animacoes="true"] .overlay-contador-tela-toda.alarme-disparado,
+:root[data-reduzir-animacoes="true"] .overlay-contador-tela-toda.meta-atingida,
+:root[data-reduzir-animacoes="true"] .overlay-contador-tela-toda.alarme-disparado .zona-toque-tela-toda,
+:root[data-reduzir-animacoes="true"] .overlay-contador-tela-toda.meta-atingida .zona-toque-tela-toda {
+  animation: none !important;
+  background-color: var(--alerta-meta-bg) !important;
+  border-color: var(--alerta-meta-borda) !important;
+  box-shadow: 0 0 0 3px var(--alerta-meta-borda) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .alarme-tela-ativa,
   :root .card-contador.alarme-disparado,

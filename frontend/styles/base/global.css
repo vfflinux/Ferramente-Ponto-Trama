@@ -100,6 +100,47 @@
   --z-index-menu-icone: 10;
   --z-index-banner-alarme: 50;
   --z-index-modal: 100;
+
+  /* --- TOKENS SEMÂNTICOS COMPARTILHADOS DE TEMA (ESCURO & CLARO) --- */
+  --superficie-input: #061038;
+  --dt-bar: var(--cor-fundo-profundo);
+  --dt-header: var(--cor-destaque);
+  --dt-header-border: var(--cor-borda-suave);
+  --dt-bg: var(--cor-fundo-principal);
+  --dt-surface: #0f172b;
+  --dt-surface-2: #131e38;
+  --dt-modal: #0d1529;
+  --dt-input: var(--superficie-input);
+  --dt-accent: var(--cor-destaque);
+  --dt-accent-hover: var(--cor-destaque-hover);
+  --dt-accent-text: var(--cor-branco);
+  --dt-pill-bg: var(--cor-texto-principal);
+  --dt-pill-text: var(--cor-fundo-profundo);
+  --dt-ring: var(--cor-foco-destaque);
+  --dt-ring-soft: var(--creme-opacidade-20);
+  --dt-border: var(--cor-borda-suave);
+  --dt-ink: var(--cor-texto-principal);
+  --dt-ink-soft: var(--creme-opacidade-75);
+  --dt-grad-hero: linear-gradient(135deg, var(--cor-destaque) 0%, var(--cor-fundo-profundo) 100%);
+  --dt-grad-progress: linear-gradient(90deg, var(--cor-destaque) 0%, var(--cor-foco-destaque) 100%);
+
+  --lt-bar: #1b2e5a;
+  --lt-bar-ink: #fcf1d0;
+  --lt-header: #233b72;
+  --lt-header-border: #16264d;
+  --lt-header-btn-ink: #16264d;
+  --lt-accent: #233b72;
+  --lt-accent-hover: #182a54;
+  --lt-accent-text: #ffffff;
+  --lt-surface: #fffdf8;
+  --lt-surface-2: #f2ebdc;
+  --lt-surface-3: #eae1cf;
+  --lt-surface-border: rgba(22, 38, 77, 0.16);
+  --lt-ink: #16264d;
+  --lt-ink-muted: #3d4d70;
+  --lt-ring: #233b72;
+  --lt-grad-hero: linear-gradient(135deg, #fffdf8 0%, #f1e9d7 100%);
+  --lt-grad-progress: linear-gradient(90deg, #233b72 0%, #4b74cc 100%);
 }
 
 /* ==========================================================================
@@ -195,7 +236,7 @@ select,
 textarea {
   -webkit-appearance: none;
   appearance: none;
-  background-color: #061038;
+  background-color: var(--superficie-input);
   color: var(--cor-texto-principal);
   -webkit-text-fill-color: var(--cor-texto-principal);
   caret-color: var(--cor-texto-principal);
@@ -218,8 +259,8 @@ select {
 
 select option,
 select optgroup {
-  background-color: #061038;
-  color: #fcf1d0;
+  background-color: var(--superficie-input);
+  color: var(--cor-texto-principal);
 }
 
 /* Remove definitivamente as setas nativas cima/baixo de todos os campos numéricos */

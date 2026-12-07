@@ -279,6 +279,21 @@ const CalculadoraAmostra = (() => {
       btn.setAttribute("aria-pressed", ativo ? "true" : "false");
     });
 
+    const inpNovoPonto = document.getElementById("input-novo-ponto-nome");
+    if (inpNovoPonto) {
+      inpNovoPonto.placeholder =
+        tecnicaAtiva === "trico"
+          ? "Ex.: Ponto Meia, Barra 2×2, Trança..."
+          : "Ex.: Ponto Baixo, Ponto Alto, Pipoca...";
+    }
+    const inpBancoRapido = document.getElementById("input-banco-ponto-rapido");
+    if (inpBancoRapido) {
+      inpBancoRapido.placeholder =
+        tecnicaAtiva === "trico"
+          ? "Ex.: Ponto Meia / Malha, Cordões de Tricô, Barra 2×2..."
+          : "Ex.: Ponto Baixo, Ponto Alto, Ponto Pipoca...";
+    }
+
     if (trocarPontoPadrao) {
       pontoSelecionadoId = tecnicaAtiva === "trico" ? "padrao:trico-ponto-malha" : "padrao:croche-ponto-baixo";
       const select = document.getElementById("avancado-select-ponto");

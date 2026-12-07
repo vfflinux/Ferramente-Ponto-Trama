@@ -43,7 +43,9 @@
     <script src="src/world/DOMPhysicsBridge.js?v=2" defer></script>
     <script src="src/ai/MicroActionController.js?v=1" defer></script>
     <script src="src/ai/SpiderBrain.js?v=1" defer></script>
-    <script src="src/core/aranhas-atelie.js?v=38" defer></script>
+    <script src="src/core/aranhas-render.js?v=1" defer></script>
+    <script src="src/core/aranhas-presas.js?v=1" defer></script>
+    <script src="src/core/aranhas-atelie.js?v=39" defer></script>
     <script src="src/core/aranhas-debug-hud.js?v=2" defer></script>
 
     <!-- Módulos de ferramentas -->
@@ -52,8 +54,10 @@
     <script src="src/modules/calculadora-precificacao.js?v=6" defer></script>
     <script src="src/modules/tradutor-receitas.js?v=5" defer></script>
     <script src="src/modules/leitor-receitas.js?v=16" defer></script>
-    <script src="src/modules/gerenciador-projetos.js?v=16" defer></script>
-    <script src="src/modules/inventario-fios.js?v=17" defer></script>
+    <script src="src/modules/projetos-workspace.js?v=1" defer></script>
+    <script src="src/modules/gerenciador-projetos.js?v=17" defer></script>
+    <script src="src/modules/fios-cores-simulador.js?v=1" defer></script>
+    <script src="src/modules/inventario-fios.js?v=18" defer></script>
     <script src="src/modules/planejador-manta.js?v=1" defer></script>
     <script src="src/modules/inventario-agulhas.js?v=13" defer></script>
     <script src="src/modules/calculos-amostra.js?v=1" defer></script>
@@ -61,11 +65,16 @@
     <script src="src/modules/amostra-ui.js?v=2" defer></script>
     <script src="src/modules/gerador-esfera-circulo.js?v=1" defer></script>
     <script src="src/modules/banco-amostras.js?v=14" defer></script>
-    <script src="src/modules/editor-graficos.js?v=12" defer></script>
+    <script src="src/modules/editor-graficos-paleta.js?v=1" defer></script>
+    <script src="src/modules/editor-graficos-canvas.js?v=1" defer></script>
+    <script src="src/modules/editor-graficos.js?v=13" defer></script>
     <script src="src/modules/editor-simbolos-croche.js?v=1" defer></script>
-    <script src="src/modules/lousa.js?v=3" defer></script>
+    <script src="src/modules/lousa-historico.js?v=1" defer></script>
+    <script src="src/modules/lousa-canvas.js?v=1" defer></script>
+    <script src="src/modules/lousa.js?v=4" defer></script>
     <script src="src/modules/tabelas-conversao.js?v=14" defer></script>
-    <script src="src/modules/configuracoes.js?v=16" defer></script>
+    <script src="src/modules/configuracoes-sync-backup.js?v=1" defer></script>
+    <script src="src/modules/configuracoes.js?v=17" defer></script>
     <script src="src/modules/settings/shortcuts/shortcuts.js?v=1" defer></script>
 
     <!-- Bootstrap principal -->
@@ -1573,6 +1582,12 @@
                     <option value="">Todas as categorias</option>
                     <option value="amigurumi">🧸 Amigurumi</option>
                     <option value="vestuario">🧶 Vestuário</option>
+                    <option value="sueter_blusa">🧥 Suéter / Blusa</option>
+                    <option value="colete">🦺 Colete</option>
+                    <option value="cachecol_gola">🧣 Cachecol / Gola</option>
+                    <option value="touca_gorro">🧢 Touca / Gorro</option>
+                    <option value="meia">🧦 Meia</option>
+                    <option value="manta_xale">🛋️ Manta / Xale</option>
                     <option value="decoracao">🏡 Decoração</option>
                     <option value="acessorios">👜 Acessórios</option>
                   </select>
@@ -1928,10 +1943,28 @@
                   </div>
 
                   <div class="ws-bloco-agulha">
-                    <div class="ws-subtitulo-secao">AGULHA PRINCIPAL</div>
+                    <div class="ws-subtitulo-secao">AGULHAS DO PROJETO</div>
                     <div class="ws-agulha-linha">
                       <span class="ws-agulha-valor" id="ws-agulha-resumo">Não informada</span>
                       <button type="button" class="btn-ws-link" id="btn-ws-ir-agulhas">Ver agulhas ↗</button>
+                    </div>
+                  </div>
+
+                  <div class="ws-bloco-tutoriais" id="ws-bloco-tutoriais">
+                    <div class="ws-subtitulo-linha">
+                      <span class="ws-subtitulo-secao">LINKS DE TUTORIAL</span>
+                      <button type="button" class="btn-ws-chip" id="btn-ws-toggle-add-link">+ Adicionar link</button>
+                    </div>
+                    <div class="ws-lista-tutoriais" id="ws-lista-tutoriais"></div>
+                    <div class="ws-add-link-box" id="ws-add-link-box" style="display: none">
+                      <div class="ws-add-link-grid">
+                        <input type="text" id="ws-link-titulo" class="ws-input-inline" placeholder="Rótulo opcional (ex.: Parte 1 — Corpo)" />
+                        <input type="url" id="ws-link-url" class="ws-input-inline" placeholder="https://youtube.com/watch?v=..." inputmode="url" autocomplete="off" />
+                      </div>
+                      <div class="ws-add-fio-acoes">
+                        <button type="button" class="btn-ws-chip" id="btn-ws-cancelar-link">Cancelar</button>
+                        <button type="button" class="btn-ws-chip destaque" id="btn-ws-confirmar-link">Salvar Link</button>
+                      </div>
                     </div>
                   </div>
 
@@ -1951,7 +1984,13 @@
                         <input type="text" id="ws-fio-nome" class="ws-input-inline" placeholder="Fio / Marca" />
                         <input type="text" id="ws-fio-cor" class="ws-input-inline" placeholder="Cor" />
                         <input type="text" id="ws-fio-lote" class="ws-input-inline" placeholder="Lote" />
-                        <input type="number" id="ws-fio-qtd" class="ws-input-inline" placeholder="Novelos" min="0.1" step="0.5" value="1" />
+                        <div class="ws-fio-qtd-grupo">
+                          <input type="number" id="ws-fio-qtd" class="ws-input-inline" placeholder="Qtd" min="0.1" step="0.5" value="1" />
+                          <select id="ws-fio-unidade" class="ws-select-inline ws-select-unidade" aria-label="Unidade do fio">
+                            <option value="novelos">nov.</option>
+                            <option value="g">g</option>
+                          </select>
+                        </div>
                       </div>
                       <div class="ws-add-fio-acoes">
                         <button type="button" class="btn-ws-chip" id="btn-ws-cancelar-fio">Cancelar</button>
@@ -2159,6 +2198,7 @@
                         <select id="proj-tecnica" class="input-proj">
                           <option value="croche">Crochê</option>
                           <option value="trico">Tricô</option>
+                          <option value="misto">Crochê + Tricô</option>
                         </select>
                       </div>
 
@@ -2167,6 +2207,12 @@
                         <select id="proj-categoria" class="input-proj">
                           <option value="amigurumi">🧸 Amigurumi</option>
                           <option value="vestuario">🧶 Vestuário</option>
+                          <option value="sueter_blusa">🧥 Suéter / Blusa</option>
+                          <option value="colete">🦺 Colete</option>
+                          <option value="cachecol_gola">🧣 Cachecol / Gola</option>
+                          <option value="touca_gorro">🧢 Touca / Gorro</option>
+                          <option value="meia">🧦 Meia</option>
+                          <option value="manta_xale">🛋️ Manta / Xale</option>
                           <option value="decoracao">🏡 Decoração</option>
                           <option value="acessorios">👜 Acessórios</option>
                         </select>
@@ -2184,15 +2230,11 @@
                     </div>
 
                     <div class="campo-form-proj">
-                      <label for="proj-link-tutorial">Link do Tutorial (Vídeo, Blog ou Receita Online)</label>
-                      <input
-                        type="url"
-                        id="proj-link-tutorial"
-                        class="input-proj"
-                        placeholder="Ex.: https://youtube.com/watch?v=... ou link da receita"
-                        inputmode="url"
-                        autocomplete="off"
-                      />
+                      <div class="label-etapas-form">
+                        <label>Links de Tutorial (Vídeos, Blogs ou Receitas Online)</label>
+                        <button type="button" class="btn-sugerir-etapas" id="btn-proj-add-link">+ Adicionar link</button>
+                      </div>
+                      <div class="proj-links-lista" id="proj-links-tutoriais-lista"></div>
                     </div>
 
                     <div class="campo-form-proj">
@@ -2243,22 +2285,53 @@
 
                     <div class="linha-dupla-proj">
                       <div class="campo-form-proj">
-                        <label for="proj-agulha-select">Agulha (do Inventário)</label>
+                        <label for="proj-agulha-select">Agulha Principal (do Inventário)</label>
                         <select id="proj-agulha-select" class="input-proj">
                           <option value="">Selecionar agulha cadastrada...</option>
                         </select>
                       </div>
                       <div class="campo-form-proj">
-                        <label for="proj-agulha-mm">ou Tamanho (mm)</label>
-                        <input type="text" id="proj-agulha-mm" class="input-proj" placeholder="Ex.: 3.5mm" />
+                        <label for="proj-agulha-mm">ou Tamanho / Detalhe</label>
+                        <input type="text" id="proj-agulha-mm" class="input-proj" placeholder="Ex.: 4,5 mm circular 80 cm" />
+                      </div>
+                    </div>
+
+                    <div class="linha-dupla-proj">
+                      <div class="campo-form-proj">
+                        <label for="proj-agulha-sec-select">Agulha Secundária (opcional)</label>
+                        <select id="proj-agulha-sec-select" class="input-proj">
+                          <option value="">Nenhuma agulha secundária</option>
+                        </select>
+                      </div>
+                      <div class="campo-form-proj">
+                        <label for="proj-agulha-sec-mm">ou Tamanho / Uso</label>
+                        <input type="text" id="proj-agulha-sec-mm" class="input-proj" placeholder="Ex.: 4,0 mm para barra" />
                       </div>
                     </div>
 
                     <div class="campo-form-proj">
-                      <label for="proj-fio-principal-select">Fio Principal (do Inventário)</label>
-                      <select id="proj-fio-principal-select" class="input-proj">
-                        <option value="">Selecionar fio do estoque...</option>
-                      </select>
+                      <div class="label-etapas-form">
+                        <label>Fios do Projeto (Inventário ou Avulso)</label>
+                      </div>
+                      <div class="proj-fios-form-lista" id="proj-fios-form-lista"></div>
+                      <div class="proj-add-fio-panel">
+                        <select id="proj-fio-principal-select" class="input-proj">
+                          <option value="">Selecionar fio do estoque (ou preencher avulso)...</option>
+                        </select>
+                        <div class="proj-add-fio-campos">
+                          <input type="text" id="proj-fio-avulso-nome" class="input-proj" placeholder="Nome / Marca do fio" />
+                          <input type="text" id="proj-fio-avulso-cor" class="input-proj" placeholder="Cor" />
+                          <input type="text" id="proj-fio-avulso-lote" class="input-proj" placeholder="Lote" />
+                          <div class="proj-fio-qtd-wrap">
+                            <input type="number" id="proj-fio-avulso-qtd" class="input-proj" placeholder="Qtd" min="0.1" step="0.5" value="1" />
+                            <select id="proj-fio-avulso-unidade" class="input-proj" aria-label="Unidade do fio">
+                              <option value="novelos">nov.</option>
+                              <option value="g">g</option>
+                            </select>
+                          </div>
+                        </div>
+                        <button type="button" class="btn-sugerir-etapas btn-proj-add-fio" id="btn-proj-add-fio">+ Adicionar fio</button>
+                      </div>
                     </div>
 
                     <div class="campo-form-proj">
@@ -2657,7 +2730,7 @@
                     </div>
                   </div>
 
-                  <div class="linha-tripla-form">
+                  <div class="linha-dupla-form">
                     <div class="grupo-campo">
                       <label for="fio-peso-novelo" class="label-form">Peso / Novelo (g)</label>
                       <input type="number" id="fio-peso-novelo" class="input-form" placeholder="Ex: 100" min="1" />
@@ -2666,11 +2739,18 @@
                       <label for="fio-metragem-novelo" class="label-form">Metragem / Novelo (m)</label>
                       <input type="number" id="fio-metragem-novelo" class="input-form" placeholder="Ex: 254" min="1" />
                     </div>
+                  </div>
+                  <div class="linha-dupla-form">
                     <div class="grupo-campo">
-                      <label for="fio-agulha" class="label-form">Agulha Recomendada</label>
-                      <input type="text" id="fio-agulha" class="input-form" placeholder="Ex: 2.5mm a 3.5mm" />
+                      <label for="fio-agulha-croche" class="label-form">Agulha sugerida — Crochê</label>
+                      <input type="text" id="fio-agulha-croche" class="input-form" placeholder="Ex.: 3,0 mm – 4,0 mm" />
+                    </div>
+                    <div class="grupo-campo">
+                      <label for="fio-agulha-trico" class="label-form">Agulha sugerida — Tricô</label>
+                      <input type="text" id="fio-agulha-trico" class="input-form" placeholder="Ex.: 4,0 mm – 5,0 mm" />
                     </div>
                   </div>
+                  <p class="dica-campo-form" id="aviso-fio-agulha-legada" style="display: none;"></p>
                 </div>
 
                 <!-- Aba 3: Estoque & Localização -->
@@ -2806,8 +2886,16 @@
                         <span class="label-ficha">TEX</span>
                         <strong class="valor-ficha" id="det-fio-tex">—</strong>
                       </div>
-                      <div class="item-ficha">
-                        <span class="label-ficha">AGULHA RECOMENDADA</span>
+                      <div class="item-ficha" id="det-item-agulha-croche">
+                        <span class="label-ficha">AGULHA — CROCHÊ</span>
+                        <strong class="valor-ficha" id="det-fio-agulha-croche">—</strong>
+                      </div>
+                      <div class="item-ficha" id="det-item-agulha-trico">
+                        <span class="label-ficha">AGULHA — TRICÔ</span>
+                        <strong class="valor-ficha" id="det-fio-agulha-trico">—</strong>
+                      </div>
+                      <div class="item-ficha" id="det-item-agulha-legada" style="display: none;">
+                        <span class="label-ficha">AGULHA RECOMENDADA (LEGADO)</span>
                         <strong class="valor-ficha" id="det-fio-agulha">—</strong>
                       </div>
                       <div class="item-ficha">
@@ -4943,11 +5031,15 @@
             </aside>
           </div>
 
-          <!-- MODO COMPLEMENTAR: EDITOR DE GRÁFICO COM SÍMBOLOS DE CROCHÊ (FILEIRAS & CIRCULAR) -->
-          <div class="painel-simbolos-croche" id="painel-simbolos-croche" aria-label="Editor de gráfico com símbolos de crochê">
-            <!-- Esquerda: Paleta de 14 Símbolos Vetoriais CYC -->
+          <!-- MODO COMPLEMENTAR: EDITOR DE GRÁFICO COM SÍMBOLOS DE CROCHÊ E TRICÔ (FILEIRAS & CIRCULAR) -->
+          <div class="painel-simbolos-croche" id="painel-simbolos-croche" aria-label="Editor de gráfico com símbolos de crochê e tricô">
+            <!-- Esquerda: Paleta de Símbolos Vetoriais CYC (Crochê & Tricô) -->
             <aside class="simb-painel">
-              <span class="simb-mini-titulo">Símbolos de Crochê (CYC)</span>
+              <div class="pro-segmento" role="group" aria-label="Técnica da paleta de símbolos" style="width:100%">
+                <button type="button" class="btn-seg-pro ativo" data-simb-tec="croche" style="flex:1">Crochê</button>
+                <button type="button" class="btn-seg-pro" data-simb-tec="trico" style="flex:1">Tricô</button>
+              </div>
+              <span class="simb-mini-titulo" id="simb-titulo-paleta">Símbolos de Crochê (CYC)</span>
               <div class="simb-grid-ferramentas" id="simb-grid-ferramentas"></div>
               <span class="simb-mini-titulo">Modelos Prontos</span>
               <div class="simb-templates-grid">

@@ -27,8 +27,60 @@ const BancoAmostras = (() => {
     fechado: "Fechado",
     texturizado: "Texturizado",
     rendado: "Rendado",
-    relevo: "Relevo"
+    relevo: "Relevo",
+    meia_malha: "Ponto Meia / Malha",
+    cordoes_trico: "Cordões de Tricô",
+    barra: "Barra 1×1 / 2×2",
+    tranca_cabo: "Trança / Cabo",
+    jacquard: "Jacquard / Fair Isle"
   };
+
+  const CATEGORIAS_POR_TECNICA = {
+    croche: [
+      { id: "basico", rotulo: "Básico" },
+      { id: "fechado", rotulo: "Fechado" },
+      { id: "texturizado", rotulo: "Texturizado" },
+      { id: "rendado", rotulo: "Rendado" },
+      { id: "relevo", rotulo: "Relevo" }
+    ],
+    trico: [
+      { id: "meia_malha", rotulo: "Ponto Meia / Malha" },
+      { id: "cordoes_trico", rotulo: "Cordões de Tricô" },
+      { id: "barra", rotulo: "Barra 1×1 / 2×2" },
+      { id: "tranca_cabo", rotulo: "Trança / Cabo" },
+      { id: "rendado", rotulo: "Rendido / Rendado" },
+      { id: "jacquard", rotulo: "Jacquard / Fair Isle" },
+      { id: "basico", rotulo: "Básico (Geral)" }
+    ]
+  };
+
+  function atualizarCategoriasPorTecnica(tecnica, valorAtual = "") {
+    const selCat = document.getElementById("banco-categoria");
+    const inpNome = document.getElementById("banco-nome");
+    const tec = tecnica === "trico" ? "trico" : "croche";
+    if (inpNome) {
+      inpNome.placeholder =
+        tec === "trico"
+          ? "Ex.: Ponto Meia / Malha, Barra 2×2, Trança, Jacquard..."
+          : "Ex.: Ponto Baixo, Ponto Alto, Ponto Pipoca...";
+    }
+    if (!selCat) return;
+    const lista = CATEGORIAS_POR_TECNICA[tec] || CATEGORIAS_POR_TECNICA.croche;
+    selCat.innerHTML = "";
+    lista.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.rotulo;
+      selCat.appendChild(opt);
+    });
+    if (valorAtual && !lista.some((c) => c.id === valorAtual) && ROTULOS_CATEGORIA[valorAtual]) {
+      const extra = document.createElement("option");
+      extra.value = valorAtual;
+      extra.textContent = ROTULOS_CATEGORIA[valorAtual];
+      selCat.appendChild(extra);
+    }
+    selCat.value = valorAtual && selCat.querySelector(`option[value="${valorAtual}"]`) ? valorAtual : lista[0].id;
+  }
 
   const ROTULOS_TECNICA = {
     croche: "Crochê",
@@ -532,8 +584,9 @@ const BancoAmostras = (() => {
       typeof Configuracoes !== "undefined" && typeof Configuracoes.obterTecnicaEfetiva === "function"
         ? Configuracoes.obterTecnicaEfetiva()
         : "croche";
-    document.getElementById("banco-tecnica").value = dados?.tecnica || tecPadrao;
-    document.getElementById("banco-categoria").value = dados?.categoria || "basico";
+    const tecInicial = dados?.tecnica || tecPadrao;
+    document.getElementById("banco-tecnica").value = tecInicial;
+    atualizarCategoriasPorTecnica(tecInicial, dados?.categoria || (tecInicial === "trico" ? "meia_malha" : "basico"));
     document.getElementById("banco-tensao").value = dados?.tensao || "medio";
     document.getElementById("banco-fio").value = dados?.fio || "";
     document.getElementById("banco-agulha").value = dados?.agulha_mm ?? "";
@@ -874,6 +927,10 @@ const BancoAmostras = (() => {
     document.getElementById("btn-confirmar-excluir-banco")?.addEventListener("click", confirmarExclusao);
     document.getElementById("modal-excluir-banco-amostra")?.addEventListener("click", (e) => {
       if (e.target.id === "modal-excluir-banco-amostra") fecharModalExclusao();
+    });
+
+    document.getElementById("banco-tecnica")?.addEventListener("change", (e) => {
+      atualizarCategoriasPorTecnica(e.target.value, "");
     });
 
     // Atualiza a galeria instantaneamente quando a Calculadora de Amostra ou Configurações alterar o banco

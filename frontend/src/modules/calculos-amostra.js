@@ -8,7 +8,12 @@ const CalculosAmostra = (() => {
 
   const PONTOS_BASE_PADRAO = [
     { id: "padrao:croche-ponto-baixo", nome: "Ponto Baixo (Base Crochê)", tecnica: "croche", fatorConsumo: 1.0, padrao: true },
-    { id: "padrao:trico-ponto-malha", nome: "Ponto Malha (Base Tricô)", tecnica: "trico", fatorConsumo: 0.78, padrao: true }
+    { id: "padrao:trico-ponto-malha", nome: "Ponto Meia / Malha (Base Tricô)", tecnica: "trico", fatorConsumo: 0.78, padrao: true },
+    { id: "padrao:trico-cordoes", nome: "Cordões de Tricô", tecnica: "trico", fatorConsumo: 0.84, padrao: true },
+    { id: "padrao:trico-barra", nome: "Barra 1×1 / 2×2 (Sanfonado)", tecnica: "trico", fatorConsumo: 0.9, padrao: true },
+    { id: "padrao:trico-tranca", nome: "Trança / Cabo", tecnica: "trico", fatorConsumo: 1.05, padrao: true },
+    { id: "padrao:trico-rendado", nome: "Rendido / Rendado (Lace)", tecnica: "trico", fatorConsumo: 0.68, padrao: true },
+    { id: "padrao:trico-jacquard", nome: "Jacquard / Fair Isle", tecnica: "trico", fatorConsumo: 1.15, padrao: true }
   ];
 
   function formatarDecimal(valor, casas = 2) {
@@ -256,6 +261,54 @@ const CalculosAmostra = (() => {
     };
   }
 
+  function calcularTensaoMat({
+    larguraAm,
+    alturaAm,
+    pontosAm,
+    carreirasAm,
+    modo = "medida",
+    unidade = "cm",
+    metaLarg = 0,
+    metaAlt = 0,
+    recPtsBase = 0,
+    recCarrBase = 0,
+    recTotalPts = 0,
+    recTotalCarr = 0
+  }) {
+    const ptsPorUnidade = larguraAm > 0 && pontosAm > 0 ? pontosAm / larguraAm : 0;
+    const carrPorUnidade = alturaAm > 0 && carreirasAm > 0 ? carreirasAm / alturaAm : 0;
+    let pontosExato = 0;
+    let carreirasExato = 0;
+    let diffPct = 0;
+
+    if (modo === "medida") {
+      if (ptsPorUnidade > 0 && metaLarg > 0) pontosExato = ptsPorUnidade * metaLarg;
+      if (carrPorUnidade > 0 && metaAlt > 0) carreirasExato = carrPorUnidade * metaAlt;
+    } else {
+      const baseRef = baseReferenciaReceita(unidade);
+      if (ptsPorUnidade > 0 && recPtsBase > 0 && recTotalPts > 0) {
+        const densidadeReceitaPts = recPtsBase / baseRef;
+        const proporcaoPts = ptsPorUnidade / densidadeReceitaPts;
+        pontosExato = recTotalPts * proporcaoPts;
+        diffPct = Math.round((proporcaoPts - 1) * 100);
+      }
+      if (carrPorUnidade > 0 && recCarrBase > 0 && recTotalCarr > 0) {
+        const densidadeReceitaCarr = recCarrBase / baseRef;
+        carreirasExato = recTotalCarr * (carrPorUnidade / densidadeReceitaCarr);
+      }
+    }
+
+    return {
+      ptsPorUnidade,
+      carrPorUnidade,
+      pontosExato,
+      carreirasExato,
+      pontosInt: Math.round(pontosExato),
+      carreirasInt: Math.round(carreirasExato),
+      diffPct
+    };
+  }
+
   return {
     CM_POR_POLEGADA,
     PONTOS_BASE_PADRAO,
@@ -264,6 +317,7 @@ const CalculosAmostra = (() => {
     escapeHtml,
     baseReferenciaReceita,
     obterObjetoPontoAtivo,
+    calcularTensaoMat,
     calcularEstimativaConsumoFio,
     calcularDistribuicaoUniforme
   };

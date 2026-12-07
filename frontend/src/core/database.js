@@ -127,11 +127,13 @@ const BancoDadosPT = (() => {
       ? setTimeout(() => controller.abort(), opcoes.timeoutMs || 2500)
       : null;
     try {
+      const headers = { ...(opcoes.headers || {}) };
+      if (opcoes.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
       const resp = await fetch(caminho, {
         method: opcoes.method || "GET",
-        headers: opcoes.body
-          ? { "Content-Type": "application/json" }
-          : undefined,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
         body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
         cache: "no-store",
         signal: controller ? controller.signal : undefined,
@@ -688,6 +690,7 @@ const BancoDadosPT = (() => {
       try {
         await fetchLocalJson(`/api/${storeName}`, {
           method: "DELETE",
+          headers: { "X-Confirm-Clear": "true" },
           timeoutMs: 5000,
         });
       } catch {
@@ -828,6 +831,15 @@ const BancoDadosPT = (() => {
             const maid = Number(mat.agulha_id);
             if (mapaIds.itens_biblioteca.has(maid))
               mat.agulha_id = mapaIds.itens_biblioteca.get(maid);
+          }
+          if (
+            mat.agulha_secundaria_id !== undefined &&
+            mat.agulha_secundaria_id !== null &&
+            mat.agulha_secundaria_id !== ""
+          ) {
+            const msid = Number(mat.agulha_secundaria_id);
+            if (mapaIds.itens_biblioteca.has(msid))
+              mat.agulha_secundaria_id = mapaIds.itens_biblioteca.get(msid);
           }
           if (Array.isArray(mat.fios)) {
             mat.fios = mat.fios.map((f) => {

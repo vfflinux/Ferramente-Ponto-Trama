@@ -1,6 +1,7 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
 *$py.class
 .venv/
 venv/
@@ -9,6 +10,7 @@ venv/
 *.db
 *.db-wal
 *.db-shm
+backup_pre_sync.json
 .app-webview-data/
 backend/database/*.db
 backend/database/*.db-wal
@@ -16,13 +18,22 @@ backend/database/*.db-shm
 backend/database/backup_pre_sync.json
 backend/database/.app-webview-data/
 
-# Chaves de assinatura locais e assets gerados no build Android
+# Chaves de assinatura locais, pacotes gerados e assets do build Android
 *.keystore
+*.jks
 *.idsig
+*.apk
+*.apk.idsig
+*.deb
+dist/
+dist/*.deb
 mobile/*.keystore
 mobile/*.idsig
+mobile/*.apk
+mobile/*.apk.idsig
 mobile/android/assets/
 mobile/android/assets/frontend/
+mobile/android/build/
 
 # Sistema operacional, editores e arquivos temporários
 .vscode/

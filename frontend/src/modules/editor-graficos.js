@@ -17,24 +17,25 @@ const EditorGraficos = (() => {
   const MIN_DIM = 5;
   const MAX_DIM = 200; // RN04
   const MAX_HISTORICO = 50;
-  const SIMBOLOS_PADRAO = ["", "●", "▲", "■", "★", "×", "◆", "✚", "○", "△", "□", "◇", "A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "M", "N", "P", "R", "S", "T", "V", "W", "X", "Z"];
-
-  const CORES_TEXTO_MAPA = {
-    branco: "#ffffff", cru: "#f5efe0", creme: "#fcf1d0", bege: "#d9c2a3",
-    preto: "#1c1c1c", cinza: "#808080", chumbo: "#4a4a4a", prata: "#c0c0c0",
-    vermelho: "#c83232", vinho: "#6e1d2b", bordo: "#7a1f32", rosa: "#e87ea1",
-    pink: "#d93878", salmao: "#f28f79", coral: "#ef6c57", laranja: "#e67e22",
-    amarelo: "#f1c40f", mostarda: "#cfa024", dourado: "#d4af37",
-    verde: "#2e8b57", musgo: "#556b2f", menta: "#7fd4b8", oliva: "#6b7b38",
-    azul: "#2b59c3", marinho: "#16264d", turquesa: "#2aa8b8", celeste: "#74b9ff",
-    roxo: "#6c3483", lilas: "#b388eb", violeta: "#7d3c98",
-    marrom: "#6e473b", caramelo: "#b0723b", cafe: "#4a2c2a", chocolate: "#5c3317"
-  };
+  const {
+    SIMBOLOS_PADRAO,
+    CORES_TEXTO_MAPA,
+    hexParaRgb,
+    rgbParaHex,
+    corContrasteTexto,
+    distanciaPerceptualRgb,
+    inferirHexFio
+  } = EditorGraficosPaleta;
+  const {
+    pontosLinhaBresenham,
+    pontosRetangulo,
+    pontosElipse,
+    normalizarSelecao
+  } = EditorGraficosCanvas;
 
   let jaInicializado = false;
   let rafId = null;
   let precisaRedesenhar = true;
-  let timerAutosave = null;
   let timerToast = null;
   let sincronizandoContador = false;
 
@@ -102,7 +103,6 @@ const EditorGraficos = (() => {
   let celulaHover = null;
   let previaForma = []; // [{x, y}]
   let fiosInventarioCache = [];
-
   // Suporte avançado a Mesa Digitalizadora (Tomate 5080 LPI MTM-1106)
   let stylusActiveUntil = 0;
   let mesaDetectada = false;
@@ -170,64 +170,6 @@ const EditorGraficos = (() => {
     return clamp(estado.altura - y, 1, estado.altura);
   }
 
-  function hexParaRgb(hex) {
-    const clean = String(hex || "#ffffff").replace("#", "").trim();
-    const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean.padEnd(6, "0").slice(0, 6);
-    const num = parseInt(full, 16);
-    if (Number.isNaN(num)) return [255, 255, 255];
-    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-  }
-
-  function rgbParaHex(r, g, b) {
-    const h = (n) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
-    return `#${h(r)}${h(g)}${h(b)}`;
-  }
-
-  function corContrasteTexto(hex) {
-    const [r, g, b] = hexParaRgb(hex);
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    return lum > 0.56 ? "#0e172a" : "#ffffff";
-  }
-
-  function distanciaPerceptualRgb(rgbA, rgbB) {
-    const dr = rgbA[0] - rgbB[0];
-    const dg = rgbA[1] - rgbB[1];
-    const db = rgbA[2] - rgbB[2];
-    const rMean = (rgbA[0] + rgbB[0]) / 2;
-    return Math.sqrt((((512 + rMean) * dr * dr) >> 8) + 4 * dg * dg + (((767 - rMean) * db * db) >> 8));
-  }
-
-  function inferirHexFio(fio) {
-    if (!fio) return null;
-    const cod = String(fio.cor_codigo || "").trim();
-    if (/^#?[0-9a-fA-F]{6}$/.test(cod)) return cod.startsWith("#") ? cod.toLowerCase() : `#${cod.toLowerCase()}`;
-    if (/^#?[0-9a-fA-F]{3}$/.test(cod)) {
-      const c = cod.replace("#", "");
-      return `#${c[0]}${c[0]}${c[1]}${c[1]}${c[2]}${c[2]}`.toLowerCase();
-    }
-    const nomeCor = `${fio.cor_nome || ""} ${fio.nome || ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    for (const [palavra, hex] of Object.entries(CORES_TEXTO_MAPA)) {
-      if (nomeCor.includes(palavra)) return hex;
-    }
-    return null;
-  }
-
-  function sugerirFioMaisProximo(hexAlvo) {
-    if (!fiosInventarioCache.length) return null;
-    const rgbAlvo = hexParaRgb(hexAlvo);
-    let melhor = null;
-    let menorDist = Infinity;
-    for (const fio of fiosInventarioCache) {
-      const hexFio = inferirHexFio(fio);
-      if (!hexFio) continue;
-      const d = distanciaPerceptualRgb(rgbAlvo, hexParaRgb(hexFio));
-      if (d < menorDist) {
-        menorDist = d;
-        melhor = { fio, hexFio, distancia: d };
-      }
-    }
-    return melhor && melhor.distancia < 160 ? melhor : null;
-  }
 
   // Codificação RLE compacta para persistência (suporta 200x200 em poucos KB)
   function codificarCelulasRle(arr) {
@@ -436,106 +378,10 @@ const EditorGraficos = (() => {
     }
   }
 
-  function pontosLinhaBresenham(x0, y0, x1, y1) {
-    const pts = [];
-    let dx = Math.abs(x1 - x0);
-    let dy = Math.abs(y1 - y0);
-    const sx = x0 < x1 ? 1 : -1;
-    const sy = y0 < y1 ? 1 : -1;
-    let err = dx - dy;
-    let cx = x0;
-    let cy = y0;
-    while (true) {
-      pts.push({ x: cx, y: cy });
-      if (cx === x1 && cy === y1) break;
-      const e2 = 2 * err;
-      if (e2 > -dy) { err -= dy; cx += sx; }
-      if (e2 < dx) { err += dx; cy += sy; }
-    }
-    return pts;
-  }
-
-  function pontosRetangulo(x0, y0, x1, y1, cheio) {
-    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
-    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-    const pts = [];
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        if (cheio || x === minX || x === maxX || y === minY || y === maxY) {
-          pts.push({ x, y });
-        }
-      }
-    }
-    return pts;
-  }
-
-  function pontosElipse(x0, y0, x1, y1, cheio) {
-    const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
-    const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const rx = Math.max(0.5, (maxX - minX) / 2);
-    const ry = Math.max(0.5, (maxY - minY) / 2);
-    const pts = [];
-    for (let y = minY; y <= maxY; y++) {
-      for (let x = minX; x <= maxX; x++) {
-        const nx = (x - cx) / (rx + 0.35);
-        const ny = (y - cy) / (ry + 0.35);
-        const d = nx * nx + ny * ny;
-        if (cheio) {
-          if (d <= 1.0) pts.push({ x, y });
-        } else {
-          const inX = rx > 1 ? (x - cx) / Math.max(0.1, rx - 0.65) : 99;
-          const inY = ry > 1 ? (y - cy) / Math.max(0.1, ry - 0.65) : 99;
-          if (d <= 1.0 && inX * inX + inY * inY >= 0.88) pts.push({ x, y });
-        }
-      }
-    }
-    return pts;
-  }
 
   function floodFill(startX, startY, novaCor) {
-    const w = estado.largura;
-    const h = estado.altura;
-    if (startX < 0 || startY < 0 || startX >= w || startY >= h) return;
-    const alvo = estado.celulas[startY * w + startX];
-    if (alvo === novaCor) return;
-
-    const fila = [startY * w + startX];
-    const visitado = new Uint8Array(w * h);
-    visitado[fila[0]] = 1;
-
-    while (fila.length > 0) {
-      const idx = fila.pop();
-      const x = idx % w;
-      const y = (idx - x) / w;
-      estado.celulas[idx] = novaCor;
-
-      const vizinhos = [
-        [x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]
-      ];
-      for (const [vx, vy] of vizinhos) {
-        if (vx >= 0 && vy >= 0 && vx < w && vy < h) {
-          const nIdx = vy * w + vx;
-          if (!visitado[nIdx] && estado.celulas[nIdx] === alvo) {
-            visitado[nIdx] = 1;
-            fila.push(nIdx);
-          }
-        }
-      }
-    }
+    return EditorGraficosCanvas.floodFill(estado, startX, startY, novaCor);
   }
-
-  function normalizarSelecao(sel) {
-    if (!sel) return null;
-    return {
-      x1: clamp(Math.min(sel.x1, sel.x2), 0, estado.largura - 1),
-      y1: clamp(Math.min(sel.y1, sel.y2), 0, estado.altura - 1),
-      x2: clamp(Math.max(sel.x1, sel.x2), 0, estado.largura - 1),
-      y2: clamp(Math.max(sel.y1, sel.y2), 0, estado.altura - 1)
-    };
-  }
-
   function copiarSelecao() {
     const s = normalizarSelecao(estado.selecao);
     if (!s) {
@@ -605,505 +451,51 @@ const EditorGraficos = (() => {
     mostrarToast(eixo === "h" ? "↔ Espelhado horizontalmente!" : "↕ Espelhado verticalmente!");
   }
 
-  // ==========================================================================
-  // RENDERIZAÇÃO HTML5 CANVAS 60FPS (RNF01, RF05, RF18, RNF03)
-  // ==========================================================================
 
-  function obterMetricasCelula() {
-    const cw = estado.cellBasePx * estado.zoom * estado.proporcaoCelula;
-    const ch = estado.cellBasePx * estado.zoom;
-    return { cw, ch };
-  }
+  const renderizadorGrade = EditorGraficosCanvas.criarRenderizadorGrade({
+    estado,
+    impEstado,
+    corContrasteTexto,
+    carreiraParaY,
+    yParaCarreira,
+    obterSentidoCarreira,
+    getRuntime: () => ({ previaForma, celulaHover, ponteiroAtivo })
+  });
 
-  function ajustarZoomNaTela() {
-    const wrap = document.getElementById("graf-palco-wrap");
-    if (!wrap) return;
-    const rect = wrap.getBoundingClientRect();
-    const dispW = Math.max(220, rect.width - 76);
-    const dispH = Math.max(200, rect.height - 64);
-    const zW = dispW / (estado.largura * estado.cellBasePx * estado.proporcaoCelula);
-    const zH = dispH / (estado.altura * estado.cellBasePx);
-    estado.zoom = clamp(Math.min(zW, zH, 2.2), 0.18, 4.0);
+  const {
+    obterMetricasCelula,
+    ajustarZoomNaTela,
+    atualizarIndicadorZoom,
+    solicitarRedesenho,
+    renderizarCanvas,
+    clientParaCelula,
+    desenharPreviasImportador
+  } = renderizadorGrade;
 
-    const { cw, ch } = obterMetricasCelula();
-    const gridW = estado.largura * cw;
-    const gridH = estado.altura * ch;
-    estado.panX = Math.max(38, Math.round((rect.width - gridW) / 2));
-    estado.panY = Math.max(26, Math.round((rect.height - gridH) / 2));
+  const controladorPaleta = EditorGraficosPaleta.criarControladorPaletaExport({
+    estado,
+    mostrarToast,
+    selecionarFerramenta: (...a) => selecionarFerramenta(...a),
+    empilharHistorico,
+    atualizarTudoAposEdicao: (...a) => atualizarTudoAposEdicao(...a),
+    gerarBlocosCarreira,
+    yParaCarreira
+  });
 
-    atualizarIndicadorZoom();
-    solicitarRedesenho();
-  }
-
-  function atualizarIndicadorZoom() {
-    const el = document.getElementById("graf-zoom-pct");
-    if (el) el.textContent = `${Math.round(estado.zoom * 100)}%`;
-  }
-
-  function solicitarRedesenho() {
-    precisaRedesenhar = true;
-    if (rafId === null && typeof requestAnimationFrame === "function") {
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        if (precisaRedesenhar) {
-          precisaRedesenhar = false;
-          renderizarCanvas();
-        }
-      });
-    }
-  }
-
-  function renderizarCanvas() {
-    const canvas = document.getElementById("canvas-editor-graficos");
-    const wrap = document.getElementById("graf-palco-wrap");
-    if (!canvas || !wrap) return;
-
-    const rect = wrap.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const targetW = Math.floor(rect.width * dpr);
-    const targetH = Math.floor(rect.height * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
-    }
-
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
-
-    const { cw, ch } = obterMetricasCelula();
-    const ox = estado.panX;
-    const oy = estado.panY;
-    const gridW = estado.largura * cw;
-    const gridH = estado.altura * ch;
-
-    // Culling de células visíveis (mantém 60fps mesmo em 200x200!)
-    const startX = clamp(Math.floor(-ox / cw), 0, estado.largura - 1);
-    const endX = clamp(Math.ceil((rect.width - ox) / cw), 0, estado.largura - 1);
-    const startY = clamp(Math.floor(-oy / ch), 0, estado.altura - 1);
-    const endY = clamp(Math.ceil((rect.height - oy) / ch), 0, estado.altura - 1);
-
-    // 1. Pinta células visíveis
-    for (let y = startY; y <= endY; y++) {
-      const py = oy + y * ch;
-      const baseRow = y * estado.largura;
-      for (let x = startX; x <= endX; x++) {
-        const corIdx = estado.celulas[baseRow + x] || 0;
-        const itemPal = estado.paleta[corIdx] || estado.paleta[0];
-        ctx.fillStyle = itemPal.hex;
-        ctx.fillRect(ox + x * cw, py, cw + 0.4, ch + 0.4);
-      }
-    }
-
-    // 2. Prévia ao vivo de forma (linha / retângulo / elipse)
-    if (previaForma.length > 0 && estado.modo === "edicao") {
-      const corPrev = estado.paleta[estado.corAtivaIdx]?.hex || "#1b2e5a";
-      ctx.save();
-      ctx.globalAlpha = 0.72;
-      ctx.fillStyle = corPrev;
-      for (const p of previaForma) {
-        const pts = [[p.x, p.y]];
-        if (estado.simetriaH) pts.push([estado.largura - 1 - p.x, p.y]);
-        if (estado.simetriaV) pts.push([p.x, estado.altura - 1 - p.y]);
-        if (estado.simetriaH && estado.simetriaV) pts.push([estado.largura - 1 - p.x, estado.altura - 1 - p.y]);
-        for (const [px, py] of pts) {
-          if (px >= 0 && py >= 0 && px < estado.largura && py < estado.altura) {
-            ctx.fillRect(ox + px * cw, oy + py * ch, cw, ch);
-          }
-        }
-      }
-      ctx.restore();
-    }
-
-    // 3. Símbolos de acessibilidade dentro das células (RF15 + RNF03)
-    if (estado.mostrarSimbolos && cw >= 10 && ch >= 10) {
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      const fontSize = clamp(Math.floor(Math.min(cw, ch) * 0.56), 8, 22);
-      ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
-      for (let y = startY; y <= endY; y++) {
-        const py = oy + y * ch + ch / 2;
-        const baseRow = y * estado.largura;
-        for (let x = startX; x <= endX; x++) {
-          const corIdx = estado.celulas[baseRow + x] || 0;
-          const itemPal = estado.paleta[corIdx];
-          if (!itemPal || !itemPal.simbolo) continue;
-          ctx.fillStyle = corContrasteTexto(itemPal.hex);
-          ctx.fillText(itemPal.simbolo, ox + x * cw + cw / 2, py + 0.5);
-        }
-      }
-      ctx.restore();
-    }
-
-    // 4. Linhas da grade & divisórias a cada 5 ou 10 pontos (RF05)
-    if (estado.mostrarGrade && cw >= 4 && ch >= 4) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.strokeStyle = "rgba(15, 25, 55, 0.24)";
-      ctx.lineWidth = 1;
-      for (let x = startX; x <= endX + 1; x++) {
-        const px = Math.round(ox + x * cw) + 0.5;
-        ctx.moveTo(px, oy + startY * ch);
-        ctx.lineTo(px, oy + (endY + 1) * ch);
-      }
-      for (let y = startY; y <= endY + 1; y++) {
-        const py = Math.round(oy + y * ch) + 0.5;
-        ctx.moveTo(ox + startX * cw, py);
-        ctx.lineTo(ox + (endX + 1) * cw, py);
-      }
-      ctx.stroke();
-
-      if (estado.divisoriaCada > 0) {
-        const passo = estado.divisoriaCada;
-        ctx.beginPath();
-        ctx.strokeStyle = "rgba(15, 25, 55, 0.68)";
-        ctx.lineWidth = 1.7;
-        for (let x = 0; x <= estado.largura; x += passo) {
-          if (x < startX || x > endX + 1) continue;
-          const px = Math.round(ox + x * cw) + 0.5;
-          ctx.moveTo(px, oy);
-          ctx.lineTo(px, oy + gridH);
-        }
-        // Divisórias horizontais contadas a partir da base (Carreira 1 embaixo - RN01)
-        for (let c = 0; c <= estado.altura; c += passo) {
-          const y = estado.altura - c;
-          if (y < startY || y > endY + 1) continue;
-          const py = Math.round(oy + y * ch) + 0.5;
-          ctx.moveTo(ox, py);
-          ctx.lineTo(ox + gridW, py);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Eixos de simetria em tempo real (RF03)
-    if (estado.modo === "edicao" && (estado.simetriaH || estado.simetriaV)) {
-      ctx.save();
-      ctx.strokeStyle = "#f59e0b";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 4]);
-      if (estado.simetriaH) {
-        const mx = ox + gridW / 2;
-        ctx.beginPath();
-        ctx.moveTo(mx, oy - 6);
-        ctx.lineTo(mx, oy + gridH + 6);
-        ctx.stroke();
-      }
-      if (estado.simetriaV) {
-        const my = oy + gridH / 2;
-        ctx.beginPath();
-        ctx.moveTo(ox - 6, my);
-        ctx.lineTo(ox + gridW + 6, my);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // 5. Modo Execução: destaque de carreira ativa, esmaecimento e seta de direção (RF18 + RNF03)
-    if (estado.modo === "execucao") {
-      const activeY = carreiraParaY(estado.carreiraAtual);
-      const activeTop = oy + activeY * ch;
-      const activeBottom = activeTop + ch;
-
-      ctx.save();
-      // Carreiras futuras (acima da ativa)
-      if (activeY > 0) {
-        ctx.fillStyle = estado.altoContraste ? "rgba(0, 0, 0, 0.72)" : "rgba(6, 13, 38, 0.52)";
-        ctx.fillRect(ox, oy, gridW, activeTop - oy);
-      }
-      // Carreiras concluídas (abaixo da ativa)
-      if (activeY < estado.altura - 1) {
-        ctx.fillStyle = estado.altoContraste ? "rgba(0, 0, 0, 0.55)" : "rgba(6, 13, 38, 0.34)";
-        ctx.fillRect(ox, activeBottom, gridW, oy + gridH - activeBottom);
-      }
-
-      // Moldura brilhante na carreira ativa
-      ctx.strokeStyle = estado.altoContraste ? "#ffff00" : "#5b87e8";
-      ctx.lineWidth = estado.altoContraste ? 3.5 : 2.6;
-      ctx.strokeRect(ox - 1, activeTop, gridW + 2, ch);
-
-      // Seta de direção na lateral de início da carreira
-      const sentido = obterSentidoCarreira(estado.carreiraAtual);
-      const badgeW = 28;
-      const badgeH = Math.max(20, Math.min(28, ch));
-      const bx = sentido.codigo === "DE" ? ox + gridW + 8 : ox - badgeW - 8;
-      const by = activeTop + (ch - badgeH) / 2;
-      ctx.fillStyle = estado.altoContraste ? "#ffff00" : "#2c4a91";
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(bx, by, badgeW, badgeH, 6) : ctx.rect(bx, by, badgeW, badgeH);
-      ctx.fill();
-      ctx.fillStyle = estado.altoContraste ? "#000000" : "#ffffff";
-      ctx.font = "900 14px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(sentido.seta, bx + badgeW / 2, by + badgeH / 2 + 0.5);
-      ctx.restore();
-    }
-
-    // 6. Retângulo de seleção ativa (RF03)
-    const sel = normalizarSelecao(estado.selecao);
-    if (sel && estado.modo === "edicao") {
-      ctx.save();
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 4]);
-      ctx.strokeRect(
-        ox + sel.x1 * cw,
-        oy + sel.y1 * ch,
-        (sel.x2 - sel.x1 + 1) * cw,
-        (sel.y2 - sel.y1 + 1) * ch
-      );
-      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-      ctx.fillRect(
-        ox + sel.x1 * cw,
-        oy + sel.y1 * ch,
-        (sel.x2 - sel.x1 + 1) * cw,
-        (sel.y2 - sel.y1 + 1) * ch
-      );
-      ctx.restore();
-    }
-
-    // 6b. Destaque da célula sob o cursor/caneta em hover (precisão 5080 LPI)
-    if (estado.modo === "edicao" && celulaHover && !ponteiroAtivo) {
-      ctx.save();
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(ox + celulaHover.x * cw + 0.5, oy + celulaHover.y * ch + 0.5, Math.max(2, cw - 1), Math.max(2, ch - 1));
-      ctx.restore();
-    }
-
-    // 7. Moldura externa + Numeração de Carreiras (1 embaixo -> cima, RN01) e Colunas (RF05)
-    ctx.save();
-    ctx.strokeStyle = "rgba(252, 241, 208, 0.55)";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(ox, oy, gridW, gridH);
-
-    const temaClaro =
-      document.documentElement.getAttribute("data-tema-base") === "claro" ||
-      document.documentElement.getAttribute("data-tema") === "claro";
-    ctx.fillStyle = temaClaro ? "#16264d" : "rgba(252, 241, 208, 0.85)";
-    const passoNumY = ch < 12 ? 5 : ch < 18 ? 2 : 1;
-    const passoNumX = cw < 14 ? 5 : cw < 20 ? 2 : 1;
-    ctx.font = "700 10.5px system-ui, sans-serif";
-    ctx.textBaseline = "middle";
-
-    // Numeração de carreiras (esquerda) — Carreira 1 na base!
-    ctx.textAlign = "right";
-    for (let y = startY; y <= endY; y++) {
-      const carr = yParaCarreira(y);
-      if (carr === 1 || carr === estado.altura || carr % passoNumY === 0 || (estado.modo === "execucao" && carr === estado.carreiraAtual)) {
-        const isAtiva = estado.modo === "execucao" && carr === estado.carreiraAtual;
-        ctx.fillStyle = isAtiva ? (estado.altoContraste ? "#ffff00" : "#7aa2f7") : temaClaro ? "#16264d" : "rgba(252, 241, 208, 0.8)";
-        ctx.fillText(String(carr), ox - 6, oy + y * ch + ch / 2);
-      }
-    }
-
-    // Numeração de colunas (embaixo)
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    ctx.fillStyle = temaClaro ? "#16264d" : "rgba(252, 241, 208, 0.8)";
-    for (let x = startX; x <= endX; x++) {
-      const col = x + 1;
-      if (col === 1 || col === estado.largura || col % passoNumX === 0) {
-        ctx.fillText(String(col), ox + x * cw + cw / 2, oy + gridH + 5);
-      }
-    }
-    ctx.restore();
-  }
-
-  function clientParaCelula(clientX, clientY) {
-    const canvas = document.getElementById("canvas-editor-graficos");
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const { cw, ch } = obterMetricasCelula();
-    const x = Math.floor((clientX - rect.left - estado.panX) / cw);
-    const y = Math.floor((clientY - rect.top - estado.panY) / ch);
-    if (x < 0 || y < 0 || x >= estado.largura || y >= estado.altura) return null;
-    return { x, y };
-  }
-
-  // ==========================================================================
-  // PALETA DE CORES, CONTAGEM DE PONTOS & INTEGRAÇÃO COM FIOS (RF12-RF15, RN03)
-  // ==========================================================================
-
-  async function carregarFiosInventario() {
-    if (typeof BancoDadosPT === "undefined") return;
-    try {
-      fiosInventarioCache = (await BancoDadosPT.obterTodos("fios")) || [];
-    } catch {
-      fiosInventarioCache = [];
-    }
-  }
-
-  function contarPontosPorCor() {
-    const cont = new Int32Array(estado.paleta.length);
-    for (let i = 0; i < estado.celulas.length; i++) {
-      const idx = estado.celulas[i];
-      if (idx < cont.length) cont[idx]++;
-    }
-    return cont;
-  }
-
-  function renderizarPaletaUI() {
-    const lista = document.getElementById("graf-lista-paleta");
-    const resumo = document.getElementById("graf-total-pontos-resumo");
-    const dimBadge = document.getElementById("graf-dim-badge");
-    if (dimBadge) dimBadge.textContent = `${estado.largura} × ${estado.altura}`;
-    if (resumo) resumo.textContent = `${(estado.largura * estado.altura).toLocaleString("pt-BR")} pts`;
-    if (!lista) return;
-
-    const contagens = contarPontosPorCor();
-    lista.innerHTML = "";
-    const frag = document.createDocumentFragment();
-
-    estado.paleta.forEach((cor, idx) => {
-      const item = document.createElement("div");
-      item.className = `graf-item-paleta${idx === estado.corAtivaIdx ? " ativa" : ""}`;
-      const qtd = contagens[idx] || 0;
-
-      // RN03: verifica se fio vinculado ainda existe; se foi removido, preserva nome/hex em cache
-      const fioExiste = cor.fio_id ? fiosInventarioCache.some((f) => Number(f.id) === Number(cor.fio_id)) : false;
-      let subLinha = idx === 0 ? "Cor de fundo" : cor.hex.toUpperCase();
-      if (cor.fio_id) {
-        const infoFio = [cor.fio_marca, cor.fio_cor_codigo ? `Cód. ${cor.fio_cor_codigo}` : ""].filter(Boolean).join(" · ");
-        subLinha = fioExiste
-          ? `🧶 ${infoFio || "Fio do estoque"}`
-          : `🧶 ${infoFio || "Fio"} (em cache)`;
-      }
-
-      item.innerHTML = `
-        <button type="button" class="graf-swatch-btn" style="background:${escapeHtml(cor.hex)};color:${corContrasteTexto(cor.hex)}" title="Selecionar cor ${escapeHtml(cor.nome)}">
-          ${escapeHtml(cor.simbolo || "")}
-        </button>
-        <div class="graf-paleta-info">
-          <strong>${escapeHtml(cor.nome)}</strong>
-          <span>${escapeHtml(subLinha)}</span>
-        </div>
-        <span class="graf-paleta-qtd" title="Total de pontos desta cor">${qtd}</span>
-        <button type="button" class="btn-graf-edit-cor" title="Editar cor, símbolo ou vincular fio">✎</button>
-      `;
-
-      item.addEventListener("click", (e) => {
-        if (e.target.closest(".btn-graf-edit-cor")) return;
-        estado.corAtivaIdx = idx;
-        if (estado.ferramenta === "borracha" || estado.ferramenta === "pan" || estado.ferramenta === "contagotas") {
-          selecionarFerramenta("pincel");
-        }
-        renderizarPaletaUI();
-      });
-
-      item.querySelector(".btn-graf-edit-cor")?.addEventListener("click", (e) => {
-        e.stopPropagation();
-        abrirModalEditarCor(idx);
-      });
-
-      frag.appendChild(item);
-    });
-
-    lista.appendChild(frag);
-  }
-
-  async function abrirModalEditarCor(idx = -1, focarFio = false) {
-    await carregarFiosInventario();
-    const modal = document.getElementById("modal-graf-editar-cor");
-    const selFio = document.getElementById("select-graf-fio-inv");
-    const inpIdx = document.getElementById("graf-cor-edit-idx");
-    const inpPicker = document.getElementById("input-graf-cor-picker");
-    const inpHex = document.getElementById("input-graf-cor-hex");
-    const inpSim = document.getElementById("input-graf-cor-simbolo");
-    const inpNome = document.getElementById("input-graf-cor-nome");
-    const btnRem = document.getElementById("btn-graf-remover-cor");
-    if (!modal || !selFio) return;
-
-    selFio.innerHTML = `<option value="">Cor manual (sem vínculo de estoque)</option>`;
-    fiosInventarioCache.forEach((f) => {
-      const opt = document.createElement("option");
-      opt.value = String(f.id);
-      opt.textContent = `${f.nome} — ${f.cor_nome || "Sem cor"} (${f.marca || "Sem marca"})${f.cor_codigo ? ` [${f.cor_codigo}]` : ""}`;
-      selFio.appendChild(opt);
-    });
-
-    const editando = idx >= 0 && idx < estado.paleta.length;
-    inpIdx.value = editando ? String(idx) : "-1";
-    const cor = editando
-      ? estado.paleta[idx]
-      : {
-          hex: "#3b82f6",
-          nome: `Cor ${estado.paleta.length}`,
-          simbolo: SIMBOLOS_PADRAO[estado.paleta.length % SIMBOLOS_PADRAO.length] || "•",
-          fio_id: null
-        };
-
-    inpPicker.value = cor.hex;
-    inpHex.value = cor.hex;
-    inpSim.value = cor.simbolo || "";
-    inpNome.value = cor.nome || "";
-    selFio.value = cor.fio_id ? String(cor.fio_id) : "";
-    if (btnRem) btnRem.style.display = editando && idx > 0 ? "inline-flex" : "none";
-
-    modal.style.display = "flex";
-    if (focarFio) selFio.focus();
-  }
-
-  function salvarEdicaoCorModal() {
-    const idx = parseInt(document.getElementById("graf-cor-edit-idx")?.value, 10);
-    const hexRaw = (document.getElementById("input-graf-cor-hex")?.value || "#1b2e5a").trim();
-    const hex = /^#[0-9a-fA-F]{6}$/.test(hexRaw) ? hexRaw.toLowerCase() : (document.getElementById("input-graf-cor-picker")?.value || "#1b2e5a");
-    const nome = (document.getElementById("input-graf-cor-nome")?.value || "").trim() || hex.toUpperCase();
-    const simbolo = (document.getElementById("input-graf-cor-simbolo")?.value || "").trim().slice(0, 2);
-    const fioIdStr = document.getElementById("select-graf-fio-inv")?.value || "";
-    const fio = fioIdStr ? fiosInventarioCache.find((f) => String(f.id) === fioIdStr) : null;
-
-    empilharHistorico();
-    const novoObj = {
-      hex,
-      nome,
-      simbolo,
-      fio_id: fio ? fio.id : null,
-      fio_marca: fio ? fio.marca || "" : "",
-      fio_cor_codigo: fio ? fio.cor_codigo || "" : ""
-    };
-
-    if (idx >= 0 && idx < estado.paleta.length) {
-      estado.paleta[idx] = novoObj; // RF14: substituição global instantânea!
-      estado.corAtivaIdx = idx;
-      mostrarToast(`🎨 Cor "${nome}" atualizada em toda a grade!`);
-    } else {
-      if (estado.paleta.length >= 64) {
-        mostrarToast("Limite de 64 cores atingido.");
-        return;
-      }
-      estado.paleta.push(novoObj);
-      estado.corAtivaIdx = estado.paleta.length - 1;
-      mostrarToast(`✓ Cor "${nome}" adicionada à paleta!`);
-    }
-
-    document.getElementById("modal-graf-editar-cor").style.display = "none";
-    atualizarTudoAposEdicao();
-  }
-
-  function removerCorAtualModal() {
-    const idx = parseInt(document.getElementById("graf-cor-edit-idx")?.value, 10);
-    if (!(idx > 0 && idx < estado.paleta.length)) return;
-    empilharHistorico();
-    for (let i = 0; i < estado.celulas.length; i++) {
-      if (estado.celulas[i] === idx) estado.celulas[i] = 0;
-      else if (estado.celulas[i] > idx) estado.celulas[i]--;
-    }
-    estado.paleta.splice(idx, 1);
-    estado.corAtivaIdx = clamp(estado.corAtivaIdx, 0, estado.paleta.length - 1);
-    document.getElementById("modal-graf-editar-cor").style.display = "none";
-    atualizarTudoAposEdicao();
-    mostrarToast("Cor removida da paleta (células retornaram ao fundo).");
-  }
-
-  // ==========================================================================
+  const {
+    sugerirFioMaisProximo,
+    carregarFiosInventario,
+    contarPontosPorCor,
+    renderizarPaletaUI,
+    abrirModalEditarCor,
+    salvarEdicaoCorModal,
+    removerCorAtualModal,
+    puxarProporcaoDaAmostra,
+    enviarReceitaParaAnotacoes,
+    gerarCanvasExportacao,
+    exportarPng,
+    exportarPdf
+  } = controladorPaleta;
   // MODO EXECUÇÃO & SINCRONIZAÇÃO BIDIRECIONAL COM CONTADOR (RF16-RF20)
   // ==========================================================================
 
@@ -1419,78 +811,6 @@ const EditorGraficos = (() => {
     renderizarListaCoresImportador(celulasOut, paletaFinal);
   }
 
-  function desenharPreviasImportador(srcCanvas, cropX, cropY, cropW, cropH, startX, startY, gridW, gridH, cols, rows) {
-    // 1. Canvas de Calibração (Imagem original + máscara de Crop + Grid Overlay)
-    const cCal = document.getElementById("canvas-graf-imp-calibrar");
-    if (cCal) {
-      const maxW = 460;
-      const maxH = 340;
-      const ratio = Math.min(maxW / srcCanvas.width, maxH / srcCanvas.height, 1);
-      const dw = Math.round(srcCanvas.width * ratio);
-      const dh = Math.round(srcCanvas.height * ratio);
-      cCal.width = dw;
-      cCal.height = dh;
-      const ctx = cCal.getContext("2d");
-      ctx.drawImage(srcCanvas, 0, 0, dw, dh);
-
-      // Escurece área fora do recorte (Crop RF07)
-      ctx.fillStyle = "rgba(1, 7, 54, 0.58)";
-      const rx = cropX * ratio, ry = cropY * ratio, rw = cropW * ratio, rh = cropH * ratio;
-      ctx.fillRect(0, 0, dw, ry);
-      ctx.fillRect(0, ry + rh, dw, dh - (ry + rh));
-      ctx.fillRect(0, ry, rx, rh);
-      ctx.fillRect(rx + rw, ry, dw - (rx + rw), rh);
-
-      // Malha virtual sobreposta (Grid Overlay RF08)
-      const gx = startX * ratio, gy = startY * ratio, gw = gridW * ratio, gh = gridH * ratio;
-      const cw = gw / cols, ch = gh / rows;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let c = 0; c <= cols; c++) {
-        const px = gx + c * cw;
-        ctx.moveTo(px, gy);
-        ctx.lineTo(px, gy + gh);
-      }
-      for (let r = 0; r <= rows; r++) {
-        const py = gy + r * ch;
-        ctx.moveTo(gx, py);
-        ctx.lineTo(gx + gw, py);
-      }
-      ctx.stroke();
-
-      // Borda da área útil
-      ctx.strokeStyle = "#facc15";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(rx, ry, rw, rh);
-    }
-
-    // 2. Canvas da Grade Extraída (Prévia em tempo real RF10)
-    const cRes = document.getElementById("canvas-graf-imp-resultado");
-    if (cRes && impEstado.celulasExtraidas) {
-      const maxW = 460;
-      const maxH = 340;
-      const cellPx = Math.max(2, Math.floor(Math.min(maxW / cols, maxH / rows)));
-      cRes.width = cols * cellPx;
-      cRes.height = rows * cellPx;
-      const ctx = cRes.getContext("2d");
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const pIdx = impEstado.celulasExtraidas[r * cols + c] || 0;
-          ctx.fillStyle = impEstado.paletaExtraida[pIdx]?.hex || "#ffffff";
-          ctx.fillRect(c * cellPx, r * cellPx, cellPx, cellPx);
-        }
-      }
-      if (cellPx >= 5) {
-        ctx.strokeStyle = "rgba(0,0,0,0.22)";
-        ctx.lineWidth = 0.7;
-        ctx.beginPath();
-        for (let c = 0; c <= cols; c++) { ctx.moveTo(c * cellPx, 0); ctx.lineTo(c * cellPx, rows * cellPx); }
-        for (let r = 0; r <= rows; r++) { ctx.moveTo(0, r * cellPx); ctx.lineTo(cols * cellPx, r * cellPx); }
-        ctx.stroke();
-      }
-    }
-  }
 
   function renderizarListaCoresImportador(celulas, paleta) {
     const lista = document.getElementById("graf-imp-cores-lista");
@@ -1789,330 +1109,7 @@ const EditorGraficos = (() => {
     mostrarToast(`📂 Gráfico carregado de "${proj.nome}"!`);
   }
 
-  // ==========================================================================
-  // EXPORTAÇÃO PNG E PDF (RF22)
-  // ==========================================================================
 
-  function puxarProporcaoDaAmostra() {
-    let pts = 0;
-    let carr = 0;
-    if (typeof CalculadoraAmostra !== "undefined" && typeof CalculadoraAmostra.obterDadosAmostraAtual === "function") {
-      const am = CalculadoraAmostra.obterDadosAmostraAtual();
-      if (am && am.pontos > 0 && am.carreiras > 0) {
-        pts = am.pontos;
-        carr = am.carreiras;
-      }
-    }
-    if (!(pts > 0 && carr > 0) && typeof ProjetoContexto !== "undefined") {
-      const p = ProjetoContexto.obterProjetoAtivo();
-      if (p?.amostra?.pontos > 0 && p?.amostra?.carreiras > 0) {
-        pts = Number(p.amostra.pontos);
-        carr = Number(p.amostra.carreiras);
-      }
-    }
-    if (!(pts > 0 && carr > 0)) {
-      mostrarToast("Preencha pontos e carreiras na Calculadora de Amostra primeiro.");
-      return;
-    }
-    const sel = document.getElementById("select-graf-proporcao");
-    const box = document.getElementById("graf-box-prop-custom");
-    const inpW = document.getElementById("input-graf-prop-w");
-    const inpH = document.getElementById("input-graf-prop-h");
-    if (sel) sel.value = "custom";
-    if (box) box.style.display = "grid";
-    if (inpW) inpW.value = pts;
-    if (inpH) inpH.value = carr;
-    mostrarToast(`📐 Proporção puxada da amostra (${pts} pts × ${carr} carr)!`);
-  }
-
-  function enviarReceitaParaAnotacoes() {
-    const cabecalho = `=== ${estado.nome} (${estado.largura} pts × ${estado.altura} carr — ${estado.tipoTrabalho === "circular" ? "Circular" : "Plano"} · ${estado.perfilMao === "canhoto" ? "Canhoto" : "Destro"}) ===`;
-    const linhas = [cabecalho];
-    for (let c = 1; c <= estado.altura; c++) {
-      const { sentido, blocos } = gerarBlocosCarreira(c);
-      const seq = blocos.map((b) => `${b.qtd} ${(estado.paleta[b.corIdx] || estado.paleta[0]).nome}`).join(", ");
-      linhas.push(`Carr ${c} (${sentido.texto}): ${seq}`);
-    }
-    const textoCompleto = linhas.join("\n");
-    document.getElementById("modal-graf-exportar").style.display = "none";
-
-    const btnRec = document.querySelector('.barraLateral .botaoFerramenta[data-ferramenta="receitas"]');
-    if (btnRec) btnRec.click();
-    setTimeout(() => {
-      if (typeof LeitorReceitas !== "undefined" && typeof LeitorReceitas.definirTexto === "function") {
-        const atual = (document.getElementById("input-receita-texto-global")?.value || "").trim();
-        LeitorReceitas.definirTexto(atual ? `${atual}\n\n${textoCompleto}` : textoCompleto);
-      }
-      mostrarToast("📝 Receita carreira por carreira enviada para Receitas e Anotações!");
-    }, 80);
-  }
-
-  function gerarCanvasExportacao({ incluirGrade, incluirNumeros, incluirSimbolos, incluirLegenda }) {
-    const cellBase = estado.largura > 100 || estado.altura > 100 ? 14 : 24;
-    const cw = Math.round(cellBase * estado.proporcaoCelula);
-    const ch = cellBase;
-    const padL = incluirNumeros ? 44 : 16;
-    const padR = 20;
-    const padT = 24;
-    const padB = incluirNumeros ? 38 : 18;
-    const gridW = estado.largura * cw;
-    const gridH = estado.altura * ch;
-
-    const contagens = contarPontosPorCor();
-    const coresUsadas = estado.paleta.map((c, i) => ({ ...c, idx: i, qtd: contagens[i] })).filter((c) => c.qtd > 0);
-    const alturaLegenda = incluirLegenda ? 44 + Math.ceil(coresUsadas.length / 2) * 28 : 0;
-
-    const canvas = document.createElement("canvas");
-    canvas.width = padL + gridW + padR;
-    canvas.height = padT + gridH + padB + alturaLegenda;
-    const ctx = canvas.getContext("2d");
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Células
-    for (let y = 0; y < estado.altura; y++) {
-      for (let x = 0; x < estado.largura; x++) {
-        const idx = estado.celulas[y * estado.largura + x] || 0;
-        const pal = estado.paleta[idx] || estado.paleta[0];
-        ctx.fillStyle = pal.hex;
-        ctx.fillRect(padL + x * cw, padT + y * ch, cw, ch);
-
-        if (incluirSimbolos && pal.simbolo) {
-          ctx.fillStyle = corContrasteTexto(pal.hex);
-          ctx.font = `700 ${Math.max(8, Math.floor(Math.min(cw, ch) * 0.55))}px sans-serif`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(pal.simbolo, padL + x * cw + cw / 2, padT + y * ch + ch / 2 + 0.5);
-        }
-      }
-    }
-
-    if (incluirGrade) {
-      ctx.strokeStyle = "rgba(22, 38, 77, 0.28)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = 0; x <= estado.largura; x++) {
-        ctx.moveTo(padL + x * cw + 0.5, padT);
-        ctx.lineTo(padL + x * cw + 0.5, padT + gridH);
-      }
-      for (let y = 0; y <= estado.altura; y++) {
-        ctx.moveTo(padL, padT + y * ch + 0.5);
-        ctx.lineTo(padL + gridW, padT + y * ch + 0.5);
-      }
-      ctx.stroke();
-
-      if (estado.divisoriaCada > 0) {
-        const p = estado.divisoriaCada;
-        ctx.strokeStyle = "#16264d";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        for (let x = 0; x <= estado.largura; x += p) {
-          ctx.moveTo(padL + x * cw + 0.5, padT);
-          ctx.lineTo(padL + x * cw + 0.5, padT + gridH);
-        }
-        for (let c = 0; c <= estado.altura; c += p) {
-          const y = estado.altura - c;
-          ctx.moveTo(padL, padT + y * ch + 0.5);
-          ctx.lineTo(padL + gridW, padT + y * ch + 0.5);
-        }
-        ctx.stroke();
-      }
-    }
-
-    ctx.strokeStyle = "#16264d";
-    ctx.lineWidth = 1.8;
-    ctx.strokeRect(padL, padT, gridW, gridH);
-
-    if (incluirNumeros) {
-      ctx.fillStyle = "#16264d";
-      ctx.font = "700 10px sans-serif";
-      const passoY = ch < 16 ? 5 : 1;
-      const passoX = cw < 16 ? 5 : 1;
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
-      for (let y = 0; y < estado.altura; y++) {
-        const carr = yParaCarreira(y);
-        if (carr === 1 || carr === estado.altura || carr % passoY === 0) {
-          ctx.fillText(String(carr), padL - 6, padT + y * ch + ch / 2);
-        }
-      }
-      ctx.textAlign = "center";
-      ctx.textBaseline = "top";
-      for (let x = 0; x < estado.largura; x++) {
-        const col = x + 1;
-        if (col === 1 || col === estado.largura || col % passoX === 0) {
-          ctx.fillText(String(col), padL + x * cw + cw / 2, padT + gridH + 6);
-        }
-      }
-    }
-
-    if (incluirLegenda && coresUsadas.length > 0) {
-      const yBase = padT + gridH + padB + 8;
-      ctx.fillStyle = "#16264d";
-      ctx.font = "800 12px sans-serif";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "top";
-      ctx.fillText(`Legenda — ${estado.nome} (${estado.largura} × ${estado.altura})`, padL, yBase);
-      const colW = Math.max(180, (canvas.width - padL - padR) / 2);
-      coresUsadas.forEach((c, i) => {
-        const lx = padL + (i % 2) * colW;
-        const ly = yBase + 24 + Math.floor(i / 2) * 26;
-        ctx.fillStyle = c.hex;
-        ctx.fillRect(lx, ly, 16, 16);
-        ctx.strokeStyle = "#16264d";
-        ctx.lineWidth = 1;
-        ctx.strokeRect(lx, ly, 16, 16);
-        if (incluirSimbolos && c.simbolo) {
-          ctx.fillStyle = corContrasteTexto(c.hex);
-          ctx.font = "700 10px sans-serif";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillText(c.simbolo, lx + 8, ly + 8);
-        }
-        ctx.fillStyle = "#16264d";
-        ctx.font = "600 11px sans-serif";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        const extra = c.fio_marca ? ` (${c.fio_marca})` : "";
-        ctx.fillText(`${c.nome}${extra} — ${c.qtd} pts`, lx + 22, ly + 8);
-      });
-    }
-
-    return canvas;
-  }
-
-  function exportarPng() {
-    const opts = {
-      incluirGrade: Boolean(document.getElementById("chk-exp-grade")?.checked),
-      incluirNumeros: Boolean(document.getElementById("chk-exp-numeros")?.checked),
-      incluirSimbolos: Boolean(document.getElementById("chk-exp-simbolos")?.checked),
-      incluirLegenda: Boolean(document.getElementById("chk-exp-legenda")?.checked)
-    };
-    const canvas = gerarCanvasExportacao(opts);
-    const dataUrl = canvas.toDataURL("image/png");
-    const slug = (estado.nome || "grafico").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "grafico";
-    const nomeArq = `ponto-e-trama-${slug}.png`;
-
-    if (window.PontoETramaAndroid && typeof window.PontoETramaAndroid.salvarArquivoBase64 === "function") {
-      const base64 = dataUrl.split(",")[1] || "";
-      window.PontoETramaAndroid.salvarArquivoBase64(nomeArq, "image/png", base64);
-      mostrarToast("🖼️ Gráfico PNG pronto para salvar!");
-      return;
-    }
-
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = nomeArq;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    mostrarToast("🖼️ Gráfico PNG exportado!");
-  }
-
-  function exportarPdf() {
-    const opts = {
-      incluirGrade: Boolean(document.getElementById("chk-exp-grade")?.checked),
-      incluirNumeros: Boolean(document.getElementById("chk-exp-numeros")?.checked),
-      incluirSimbolos: Boolean(document.getElementById("chk-exp-simbolos")?.checked),
-      incluirLegenda: Boolean(document.getElementById("chk-exp-legenda")?.checked),
-      incluirReceita: Boolean(document.getElementById("chk-exp-receita")?.checked)
-    };
-
-    const imgDataUrl = gerarCanvasExportacao({ ...opts, incluirLegenda: false }).toDataURL("image/png");
-    const contagens = contarPontosPorCor();
-    const legendaHtml = opts.incluirLegenda
-      ? `<h2>Legenda de Fios &amp; Cores</h2>
-         <table><thead><tr><th>Cor</th><th>Símbolo</th><th>Fio / Nome</th><th>Detalhes</th><th>Pontos</th></tr></thead><tbody>
-         ${estado.paleta
-           .map((c, i) => ({ ...c, qtd: contagens[i] }))
-           .filter((c) => c.qtd > 0)
-           .map(
-             (c) => `<tr>
-               <td><span class="sw" style="background:${escapeHtml(c.hex)}"></span> ${escapeHtml(c.hex.toUpperCase())}</td>
-               <td style="text-align:center;font-weight:700">${escapeHtml(c.simbolo || "—")}</td>
-               <td><strong>${escapeHtml(c.nome)}</strong></td>
-               <td>${escapeHtml([c.fio_marca, c.fio_cor_codigo].filter(Boolean).join(" · ") || "Cor manual")}</td>
-               <td style="text-align:right;font-weight:700">${c.qtd} pts</td>
-             </tr>`
-           )
-           .join("")}
-         </tbody></table>`
-      : "";
-
-    let receitaHtml = "";
-    if (opts.incluirReceita) {
-      const linhas = [];
-      for (let carr = 1; carr <= estado.altura; carr++) {
-        const { sentido, blocos } = gerarBlocosCarreira(carr);
-        const seq = blocos.map((b) => `${b.qtd} ${escapeHtml((estado.paleta[b.corIdx] || estado.paleta[0]).nome)}`).join(", ");
-        linhas.push(`<li><strong>Carreira ${carr} (${sentido.texto}):</strong> ${seq}</li>`);
-      }
-      receitaHtml = `<h2>Receita Escrita Carreira por Carreira (${estado.tipoTrabalho === "circular" ? "Circular" : "Plano Ida e Volta"} · ${estado.perfilMao === "canhoto" ? "Canhoto" : "Destro"})</h2>
-        <ol class="rec">${linhas.join("")}</ol>`;
-    }
-
-    const docHtml = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-      <title>${escapeHtml(estado.nome)} — Ponto &amp; Trama</title>
-      <style>
-        body { font-family: system-ui, -apple-system, sans-serif; color: #16264d; padding: 24px; max-width: 820px; margin: 0 auto; }
-        h1 { font-size: 20px; margin: 0 0 4px 0; border-bottom: 2px solid #233b72; padding-bottom: 6px; }
-        h2 { font-size: 15px; margin: 20px 0 8px 0; color: #233b72; }
-        .meta { font-size: 12px; color: #4c5d82; margin-bottom: 14px; }
-        .grafico-img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; display: block; margin: 0 auto; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th, td { border: 1px solid #d5dbe7; padding: 6px 8px; }
-        th { background: #f2ebdc; text-align: left; }
-        .sw { display: inline-block; width: 14px; height: 14px; border: 1px solid #333; vertical-align: middle; margin-right: 4px; }
-        .rec { font-size: 12px; line-height: 1.65; columns: 2; column-gap: 24px; padding-left: 20px; }
-        @media print { body { padding: 0; } .rec { columns: 2; } }
-      </style></head><body>
-      <h1>${escapeHtml(estado.nome)}</h1>
-      <div class="meta">${estado.largura} pontos × ${estado.altura} carreiras · Gerado offline pelo Ponto &amp; Trama</div>
-      <img class="grafico-img" src="${imgDataUrl}" alt="Gráfico" />
-      ${legendaHtml}
-      ${receitaHtml}
-      </body></html>`;
-
-    if (typeof window.PontoETramaAndroid !== "undefined") {
-      // No Android offline, copia a receita escrita completa ou baixa PNG
-      const linhasTxt = [];
-      for (let c = 1; c <= estado.altura; c++) {
-        const { sentido, blocos } = gerarBlocosCarreira(c);
-        linhasTxt.push(`Carreira ${c} (${sentido.texto}): ${blocos.map((b) => `${b.qtd} ${(estado.paleta[b.corIdx] || estado.paleta[0]).nome}`).join(", ")}`);
-      }
-      navigator.clipboard?.writeText(`${estado.nome} (${estado.largura}x${estado.altura})\n` + linhasTxt.join("\n")).catch(() => {});
-      mostrarToast("📋 Receita carreira por carreira copiada (e use Baixar PNG para a imagem)!");
-      return;
-    }
-
-    const emDesktop = Boolean(window.__PONTO_TRAMA_DESKTOP__);
-    if (!emDesktop) {
-      const win = window.open("", "_blank", "width=840,height=920");
-      if (win) {
-        win.document.write(docHtml + `<script>window.onload=function(){window.print();};<\/script>`);
-        win.document.close();
-        return;
-      }
-    }
-
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
-    document.body.appendChild(iframe);
-    iframe.contentDocument.open();
-    iframe.contentDocument.write(docHtml);
-    iframe.contentDocument.close();
-    setTimeout(() => {
-      try {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-      } finally {
-        setTimeout(() => iframe.remove(), 1800);
-      }
-    }, 150);
-  }
-
-  // ==========================================================================
   // EVENTOS DO CANVAS E DA INTERFACE
   // ==========================================================================
 
