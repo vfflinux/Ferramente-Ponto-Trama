@@ -50,6 +50,7 @@ import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -740,7 +741,7 @@ public class MainActivity extends Activity {
                 String idLimpo = (reqId != null ? reqId : "lan").replaceAll("[^a-zA-Z0-9_-]", "");
                 try {
                     resposta.put("reqId", reqId != null ? reqId : "");
-                    URL parsed = new URL(urlAlvo);
+                    URL parsed = URI.create(urlAlvo).toURL();
                     String proto = parsed.getProtocol();
                     if (!"http".equalsIgnoreCase(proto) && !"https".equalsIgnoreCase(proto)) {
                         throw new IllegalArgumentException("Protocolo inválido para sincronização local.");
@@ -1017,7 +1018,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
         processarNavegacaoVoltar();
