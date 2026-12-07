@@ -190,6 +190,28 @@ class PontoTramaServerTest(unittest.TestCase):
         self.assertEqual(linha_evento, "event: delta")
         self.assertIn('"entity_id":"abc"', linha_dados)
 
+    def test_substituir_preserva_ids_originais_e_deduplica_lww(self) -> None:
+        pacote = {
+            "fios": [
+                {"id": 77, "uuid": "u-fio-77", "nome": "Bella", "marca": "Pingouin", "cor_nome": "Rosa", "quantidade": 2, "updatedAt": "2026-12-07T10:00:00Z"},
+                {"id": 78, "uuid": "u-fio-78", "nome": "Bella", "marca": "Pingouin", "cor_nome": "Rosa", "quantidade": 6, "updatedAt": "2026-12-07T12:00:00Z"},
+            ],
+            "itens_biblioteca": [
+                {"id": 88, "uuid": "u-ag-88", "nome": "Clover 3.0mm", "categoria": "agulha", "updatedAt": "2026-12-07T10:00:00Z"}
+            ],
+            "banco_amostras": [],
+            "projetos": [
+                {"id": 99, "uuid": "u-proj-99", "nome": "Cachecol", "categoria": "vestuario", "updatedAt": "2026-12-07T10:00:00Z"}
+            ],
+        }
+        server.substituir_todas_colecoes(pacote)
+        exportado = server.exportar_todas_colecoes()
+        self.assertEqual(len(exportado["fios"]), 1)
+        self.assertEqual(exportado["fios"][0]["id"], 78)
+        self.assertEqual(exportado["fios"][0]["quantidade"], 6.0)
+        self.assertEqual(exportado["itens_biblioteca"][0]["id"], 88)
+        self.assertEqual(exportado["projetos"][0]["id"], 99)
+
 
 if __name__ == "__main__":
     unittest.main()

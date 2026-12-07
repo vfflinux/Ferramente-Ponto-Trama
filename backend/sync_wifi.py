@@ -673,8 +673,7 @@ def _chave_natural_item(colecao: str, item: dict) -> str:
         return f"am|{tec}|{nome}|{fio}"
     # projetos
     cat = str(item.get("categoria") or "").strip().lower()
-    criado = str(item.get("criado_em") or "").strip()[:19]
-    return f"proj|{nome}|{cat}|{criado}" if criado else f"proj|{nome}|{cat}"
+    return f"proj|{nome}|{cat}"
 
 
 def _chave_contador(c: dict) -> str:
@@ -829,21 +828,21 @@ def _mesclar_extras(extras_loc: dict | None, extras_rem: dict | None, rem_mais_r
     prim, sec = (er, el) if rem_mais_recente else (el, er)
     out: dict[str, Any] = {}
 
-    # União inteligente de listas de itens customizados (pontos custom e amostras salvas da calculadora)
+    # União idempotente (Map por id/nome com LWW) de listas de itens customizados
     for chave_lista, campo_id in (("pontos_custom_amostra", "nome"), ("amostras_salvas_calc", "nome")):
         l1 = prim.get(chave_lista) if isinstance(prim.get(chave_lista), list) else []
         l2 = sec.get(chave_lista) if isinstance(sec.get(chave_lista), list) else []
-        vistos: set[str] = set()
-        unidos: list[dict] = []
-        for it in (*l1, *l2):
+        mapa_extras: dict[str, dict] = {}
+        for it in (*l2, *l1):
             if not isinstance(it, dict):
                 continue
             k = str(it.get("id") or it.get(campo_id) or "").strip().lower()
-            if k and k not in vistos:
-                vistos.add(k)
-                unidos.append(dict(it))
-        if unidos:
-            out[chave_lista] = unidos
+            if not k:
+                continue
+            if k not in mapa_extras or extrair_timestamp_ms(it) >= extrair_timestamp_ms(mapa_extras[k]):
+                mapa_extras[k] = dict(it)
+        if mapa_extras:
+            out[chave_lista] = list(mapa_extras.values())
 
     # Contadores avulsos: merge comutativo PNCounter por node_id
     ca_loc = el.get("contadores_avulsos") if isinstance(el.get("contadores_avulsos"), list) else []
@@ -1003,6 +1002,7 @@ def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
         # Entrada do mapa: { "item": dict, "lid": int|None, "rid": int|None }
         mapa: dict[str, dict[str, Any]] = {}
         indice_natural: dict[str, str] = {}
+        indice_id: dict[int, str] = {}
         ordem: list[str] = []
         c_adicionados = 0
         c_atualizados = 0
@@ -1024,24 +1024,41 @@ def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
                 continue
             u_loc = str(item.get("uuid") or "").strip()
             nat_loc = _chave_natural_item(col, item) if str(item.get("nome") or "").strip() else ""
-            chave = f"uuid|{u_loc}" if u_loc else (indice_natural.get(nat_loc) or f"nat|{nat_loc}")
             id_loc = _extrair_int_id(item)
-            if chave not in mapa:
+            eh_tomb_loc = eh_tombstone_item(item)
+
+            chave: str | None = None
+            if u_loc and f"uuid|{u_loc}" in mapa:
+                chave = f"uuid|{u_loc}"
+            elif nat_loc and not eh_tomb_loc and nat_loc in indice_natural:
+                chave = indice_natural[nat_loc]
+            elif id_loc is not None and not eh_tomb_loc and id_loc in indice_id:
+                cand_id = indice_id[id_loc]
+                u_ex_id = str(mapa[cand_id]["item"].get("uuid") or "").strip()
+                if not u_loc or not u_ex_id or u_loc == u_ex_id:
+                    chave = cand_id
+
+            if chave is None:
+                chave = f"uuid|{u_loc}" if u_loc else (f"id|{id_loc}" if id_loc is not None else f"nat|{nat_loc or uuid.uuid4()}")
                 ordem.append(chave)
                 copia_loc = dict(item)
                 copia_loc["_origem_vencedor"] = "loc"
                 mapa[chave] = {"item": copia_loc, "lid": id_loc, "rid": None}
-                if nat_loc and not eh_tombstone_item(item):
+                if nat_loc and not eh_tomb_loc:
                     indice_natural[nat_loc] = chave
+                if id_loc is not None and not eh_tomb_loc:
+                    indice_id[id_loc] = chave
             else:
                 atual = mapa[chave]["item"]
                 if comparar_versao_item(item, atual) >= 0:
                     copia_loc = dict(item)
-                    if not copia_loc.get("uuid") and atual.get("uuid"):
+                    if atual.get("uuid"):
                         copia_loc["uuid"] = atual["uuid"]
+                    elif u_loc:
+                        copia_loc["uuid"] = u_loc
                     copia_loc["_origem_vencedor"] = "loc"
                     mapa[chave]["item"] = copia_loc
-                    if id_loc is not None:
+                    if mapa[chave]["lid"] is None and id_loc is not None:
                         mapa[chave]["lid"] = id_loc
 
         itens_rem_todos = [*(dados_rem.get(col) or []), *(tomb_rem_pkg.get(col) or [])]
@@ -1051,26 +1068,30 @@ def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
             u_rem = str(item.get("uuid") or "").strip()
             nat_rem = _chave_natural_item(col, item) if str(item.get("nome") or "").strip() else ""
             id_rem = _extrair_int_id(item)
+            eh_tomb_rem = eh_tombstone_item(item)
 
             chave_encontrada: str | None = None
             if u_rem and f"uuid|{u_rem}" in mapa:
                 chave_encontrada = f"uuid|{u_rem}"
-            elif nat_rem and nat_rem in indice_natural:
-                cand = indice_natural[nat_rem]
-                # Só casa por chave natural se pelo menos um dos lados não tinha UUID distinto
+            elif nat_rem and not eh_tomb_rem and nat_rem in indice_natural:
+                chave_encontrada = indice_natural[nat_rem]
+            elif id_rem is not None and not eh_tomb_rem and id_rem in indice_id:
+                cand = indice_id[id_rem]
                 u_existente = str(mapa[cand]["item"].get("uuid") or "").strip()
                 if not u_rem or not u_existente or u_rem == u_existente:
                     chave_encontrada = cand
 
             if chave_encontrada is None:
-                nova_chave = f"uuid|{u_rem}" if u_rem else f"nat|{nat_rem or uuid.uuid4()}"
+                nova_chave = f"uuid|{u_rem}" if u_rem else (f"id|{id_rem}" if id_rem is not None else f"nat|{nat_rem or uuid.uuid4()}")
                 ordem.append(nova_chave)
                 copia_rem = dict(item)
                 copia_rem["_origem_vencedor"] = "rem"
                 mapa[nova_chave] = {"item": copia_rem, "lid": None, "rid": id_rem}
-                if nat_rem and not eh_tombstone_item(item):
+                if nat_rem and not eh_tomb_rem:
                     indice_natural[nat_rem] = nova_chave
-                if eh_tombstone_item(item):
+                if id_rem is not None and not eh_tomb_rem and id_rem not in indice_id:
+                    indice_id[id_rem] = nova_chave
+                if eh_tomb_rem:
                     c_excluidos += 1
                 else:
                     stats["adicionados_do_celular"] += 1
@@ -1081,7 +1102,7 @@ def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
                 old_loc_id = entrada["lid"]
                 ts_loc = extrair_timestamp_ms(item_loc)
                 ts_rem = extrair_timestamp_ms(item)
-                uuid_comum = u_rem or str(item_loc.get("uuid") or "").strip()
+                uuid_comum = str(item_loc.get("uuid") or "").strip() or u_rem
                 lamport_max = max(extrair_lamport_ts(item_loc), extrair_lamport_ts(item))
 
                 cmp = comparar_versao_item(item, item_loc)
@@ -1155,6 +1176,9 @@ def mesclar_pacotes(local_pkg: dict, remoto_pkg: dict) -> tuple[dict, dict]:
 
             reg_limpo["deleted_at"] = ""
             reg_limpo.pop("excluido", None)
+            ts_sync = reg_limpo.get("updatedAt") or reg_limpo.get("atualizado_em") or reg_limpo.get("criado_em") or datetime.now(timezone.utc).isoformat()
+            reg_limpo["atualizado_em"] = reg_limpo.get("atualizado_em") or ts_sync
+            reg_limpo["updatedAt"] = reg_limpo.get("updatedAt") or ts_sync
 
             if lid is not None:
                 id_final = lid

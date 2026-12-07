@@ -376,6 +376,154 @@ const BancoDadosPT = (() => {
   // DETECÇÃO DE MODO (SQLite Local vs IndexedDB) + MIGRAÇÃO AUTOMÁTICA ÚNICA
   // ==========================================================================
 
+  function extrairTimestampItem(item) {
+    if (!item || typeof item !== "object") return 0;
+    const candidatos = [
+      item.updatedAt,
+      item.atualizado_em,
+      item.updated_at,
+      item.criado_em,
+      item.createdAt,
+    ];
+    for (const val of candidatos) {
+      if (!val) continue;
+      if (typeof val === "number" && !Number.isNaN(val)) return val;
+      const ms = Date.parse(String(val));
+      if (!Number.isNaN(ms)) return ms;
+    }
+    return 0;
+  }
+
+  function ehItemMaisRecente(candidato, atual) {
+    const lCand = Math.max(0, Number(candidato?.lamport_ts) || 0);
+    const lAtual = Math.max(0, Number(atual?.lamport_ts) || 0);
+    if ((lCand > 0 || lAtual > 0) && lCand !== lAtual) {
+      return lCand > lAtual;
+    }
+    const tsCand = extrairTimestampItem(candidato);
+    const tsAtual = extrairTimestampItem(atual);
+    if (tsCand !== tsAtual) return tsCand > tsAtual;
+    return false;
+  }
+
+  function chaveDeduplicacaoConteudo(storeName, item) {
+    if (!item || typeof item !== "object") return "";
+    const nome = String(item.nome || "").trim().toLowerCase();
+    if (!nome) return "";
+    if (storeName === STORES.FIOS) {
+      return `fio|${nome}|${String(item.marca || "").trim().toLowerCase()}|${String(item.cor_nome || "").trim().toLowerCase()}|${String(item.lote || "").trim().toLowerCase()}`;
+    }
+    if (storeName === STORES.BIBLIOTECA) {
+      const mm = String(item.atributos?.espessura_mm || "").trim().toLowerCase();
+      return `bib|${String(item.categoria || "agulha").trim().toLowerCase()}|${nome}|${mm}`;
+    }
+    if (storeName === STORES.AMOSTRAS) {
+      return `am|${String(item.tecnica || "croche").trim().toLowerCase()}|${nome}|${String(item.fio || "").trim().toLowerCase()}`;
+    }
+    return `proj|${nome}|${String(item.categoria || "").trim().toLowerCase()}`;
+  }
+
+  function deduplicarColecao(storeName, lista) {
+    const porId = new Map();
+    const uuidParaChaveId = new Map();
+    const removidos = [];
+    let semIdSeq = 0;
+
+    for (const item of Array.isArray(lista) ? lista : []) {
+      if (!item || typeof item !== "object" || item.deleted_at) continue;
+      const idValido =
+        item.id !== undefined &&
+        item.id !== null &&
+        item.id !== "" &&
+        !Number.isNaN(Number(item.id)) &&
+        Number(item.id) > 0;
+      const u = String(item.uuid || "").trim();
+      let chave = idValido ? `id:${Number(item.id)}` : u ? `uuid:${u}` : `tmp:${++semIdSeq}`;
+      if (u && uuidParaChaveId.has(u)) {
+        chave = uuidParaChaveId.get(u);
+      }
+
+      if (!porId.has(chave)) {
+        porId.set(chave, item);
+        if (u) uuidParaChaveId.set(u, chave);
+      } else {
+        const atual = porId.get(chave);
+        if (ehItemMaisRecente(item, atual)) {
+          removidos.push(atual);
+          const vencedor = { ...item };
+          if (atual.id !== undefined && atual.id !== null && !idValido) vencedor.id = atual.id;
+          if (!vencedor.uuid && atual.uuid) vencedor.uuid = atual.uuid;
+          porId.set(chave, vencedor);
+        } else {
+          removidos.push(item);
+        }
+      }
+    }
+
+    const porConteudo = new Map();
+    const itens = [];
+    for (const item of porId.values()) {
+      const chNat = chaveDeduplicacaoConteudo(storeName, item);
+      if (!chNat) {
+        itens.push(item);
+        continue;
+      }
+      if (!porConteudo.has(chNat)) {
+        porConteudo.set(chNat, itens.length);
+        itens.push(item);
+      } else {
+        const idx = porConteudo.get(chNat);
+        const atual = itens[idx];
+        if (ehItemMaisRecente(item, atual)) {
+          removidos.push(atual);
+          const vencedor = { ...item };
+          if (!vencedor.uuid && atual.uuid) vencedor.uuid = atual.uuid;
+          itens[idx] = vencedor;
+        } else {
+          removidos.push(item);
+        }
+      }
+    }
+    return { itens, removidos };
+  }
+
+  function mesclarListasPorId(storeName, listaBase, listaNova) {
+    const mapa = new Map();
+    const uuidParaChave = new Map();
+    let seq = 0;
+
+    const inserir = (item) => {
+      if (!item || typeof item !== "object" || item.deleted_at) return;
+      const idValido =
+        item.id !== undefined &&
+        item.id !== null &&
+        item.id !== "" &&
+        !Number.isNaN(Number(item.id)) &&
+        Number(item.id) > 0;
+      const u = String(item.uuid || "").trim();
+      let chave = idValido ? `id:${Number(item.id)}` : u ? `uuid:${u}` : `tmp:${++seq}`;
+      if (u && uuidParaChave.has(u)) {
+        chave = uuidParaChave.get(u);
+      }
+      if (!mapa.has(chave)) {
+        mapa.set(chave, item);
+        if (u) uuidParaChave.set(u, chave);
+      } else {
+        const atual = mapa.get(chave);
+        if (ehItemMaisRecente(item, atual)) {
+          const venc = { ...item };
+          if (!idValido && atual.id !== undefined && atual.id !== null) venc.id = atual.id;
+          if (!venc.uuid && atual.uuid) venc.uuid = atual.uuid;
+          mapa.set(chave, venc);
+        }
+      }
+    };
+
+    for (const it of Array.isArray(listaBase) ? listaBase : []) inserir(it);
+    for (const it of Array.isArray(listaNova) ? listaNova : []) inserir(it);
+    return deduplicarColecao(storeName, Array.from(mapa.values())).itens;
+  }
+
   async function detectarModoEPrecarregar() {
     if (modoAtual) return modoAtual;
     if (promessaModo) return promessaModo;
@@ -453,34 +601,38 @@ const BancoDadosPT = (() => {
 
       modoAtual = "indexeddb";
       const dadosIdb = await lerTudoIndexedDB();
-      const mesclarFallback = (storeName, listaIdb) => {
-        const ls = lsLerStore(storeName);
-        let combinada = listaIdb || [];
-        if (ls.length) {
-          if (!combinada.length) combinada = ls;
-          else {
-            const ids = new Set(combinada.map((i) => Number(i.id)));
-            combinada = [...combinada, ...ls.filter((i) => !ids.has(Number(i.id)))];
-          }
-        }
-        return combinada.filter((i) => i && !i.deleted_at);
-      };
 
-      // Preenche UUID automaticamente em registros legados do IndexedDB (migração v1.1.0 -> v1.2.0)
+      // Preenche UUID automaticamente em registros legados e limpa duplicatas existentes no carregamento
       const backfillTarefas = [];
       for (const storeName of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS, STORES.PROJETOS]) {
-        const listaBruta = mesclarFallback(storeName, dadosIdb[storeName]);
+        const ls = lsLerStore(storeName);
+        const combinada = mesclarListasPorId(storeName, dadosIdb[storeName] || [], ls);
+        const dedupIdb = deduplicarColecao(storeName, dadosIdb[storeName] || []);
+        const idsRemover = dedupIdb.removidos
+          .map((r) => Number(r?.id))
+          .filter((idNum) => !Number.isNaN(idNum) && idNum > 0);
         const itensSemUuid = [];
-        const listaNormalizada = listaBruta.map((item) => {
-          if (item && !String(item.uuid || "").trim()) {
-            const atualizado = { ...item, uuid: gerarUuid(), lamport_ts: Number(item.lamport_ts) || 0, deleted_at: "" };
+        const listaNormalizada = combinada.map((item) => {
+          if (item && (!String(item.uuid || "").trim() || !item.updatedAt)) {
+            const agoraIso = item.atualizado_em || item.criado_em || new Date().toISOString();
+            const atualizado = {
+              ...item,
+              uuid: String(item.uuid || "").trim() || gerarUuid(),
+              lamport_ts: Number(item.lamport_ts) || 0,
+              deleted_at: "",
+              atualizado_em: item.atualizado_em || agoraIso,
+              updatedAt: item.updatedAt || agoraIso,
+            };
             itensSemUuid.push(atualizado);
             return atualizado;
           }
           return item;
         });
         cacheStores.set(storeName, listaNormalizada);
-        if (itensSemUuid.length > 0) {
+        if (ls.length > 0 && idsRemover.length > 0) {
+          lsGravarStore(storeName, listaNormalizada);
+        }
+        if (itensSemUuid.length > 0 || idsRemover.length > 0) {
           backfillTarefas.push(
             garantirStoreIndexedDB(storeName)
               .then(
@@ -488,6 +640,7 @@ const BancoDadosPT = (() => {
                   new Promise((resolve) => {
                     const tx = db.transaction(storeName, "readwrite");
                     const st = tx.objectStore(storeName);
+                    idsRemover.forEach((idRem) => st.delete(idRem));
                     itensSemUuid.forEach((it) => {
                       if (it.id !== undefined) st.put(it);
                     });
@@ -554,11 +707,7 @@ const BancoDadosPT = (() => {
             req.onerror = () => resolve([]);
           });
           const ls = lsLerStore(storeName);
-          if (ls.length > 0) {
-            const ids = new Set(dados.map((i) => Number(i.id)));
-            dados = [...dados, ...ls.filter((i) => !ids.has(Number(i.id)))];
-          }
-          dados = dados.filter((i) => i && !i.deleted_at);
+          dados = mesclarListasPorId(storeName, dados, ls);
         }
         cacheStores.set(storeName, [...dados]);
         return [...dados];
@@ -712,13 +861,18 @@ const BancoDadosPT = (() => {
     payload.deleted_at = "";
 
     if (eventosMutacaoSuprimidos === 0) {
-      payload.atualizado_em = new Date().toISOString();
+      const agoraIso = new Date().toISOString();
+      payload.atualizado_em = agoraIso;
+      payload.updatedAt = agoraIso;
       if (typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function") {
         payload.lamport_ts = SyncReativo.tickLamport(Number(payload.lamport_ts) || 0);
       } else {
         payload.lamport_ts = (Number(payload.lamport_ts) || 0) + 1;
       }
     } else {
+      const tsPreservado = payload.updatedAt || payload.atualizado_em || payload.criado_em || new Date().toISOString();
+      payload.atualizado_em = payload.atualizado_em || tsPreservado;
+      payload.updatedAt = payload.updatedAt || tsPreservado;
       payload.lamport_ts = Number(payload.lamport_ts) || 0;
       if (payload.lamport_ts > 0 && typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function") {
         SyncReativo.tickLamport(payload.lamport_ts - 1);
@@ -809,12 +963,18 @@ const BancoDadosPT = (() => {
       const copia = { ...item };
       copia.uuid = String(copia.uuid || "").trim() || gerarUuid();
       copia.deleted_at = "";
+      const agoraIso = new Date().toISOString();
       if (eventosMutacaoSuprimidos === 0) {
+        copia.atualizado_em = agoraIso;
+        copia.updatedAt = agoraIso;
         copia.lamport_ts =
           typeof SyncReativo !== "undefined" && typeof SyncReativo.tickLamport === "function"
             ? SyncReativo.tickLamport(Number(copia.lamport_ts) || 0)
             : (Number(copia.lamport_ts) || 0) + 1;
       } else {
+        const tsPres = copia.updatedAt || copia.atualizado_em || copia.criado_em || agoraIso;
+        copia.atualizado_em = copia.atualizado_em || tsPres;
+        copia.updatedAt = copia.updatedAt || tsPres;
         copia.lamport_ts = Number(copia.lamport_ts) || 0;
       }
       return copia;
@@ -832,8 +992,19 @@ const BancoDadosPT = (() => {
       const store = tx.objectStore(storeName);
       itensComUuid.forEach((item) => {
         const copia = { ...item };
-        delete copia.id;
-        store.add(copia);
+        const temIdValido =
+          copia.id !== undefined &&
+          copia.id !== null &&
+          copia.id !== "" &&
+          !Number.isNaN(Number(copia.id)) &&
+          Number(copia.id) > 0;
+        if (temIdValido) {
+          copia.id = Number(copia.id);
+          store.put(copia);
+        } else {
+          delete copia.id;
+          store.add(copia);
+        }
       });
       await new Promise((resolve, reject) => {
         tx.oncomplete = () => resolve();
@@ -1188,15 +1359,21 @@ const BancoDadosPT = (() => {
       };
 
       for (const col of [STORES.FIOS, STORES.BIBLIOTECA, STORES.AMOSTRAS]) {
-        const lista = Array.isArray(dados[col]) ? dados[col] : [];
+        const recebidos = Array.isArray(dados[col]) ? dados[col] : [];
+        const existentes = modo === "mesclar" ? await obterTodos(col) : [];
+        const lista =
+          modo === "mesclar"
+            ? mesclarListasPorId(col, existentes, recebidos)
+            : deduplicarColecao(col, recebidos).itens;
         for (const item of lista) {
           if (!item || typeof item !== "object" || item.deleted_at) continue;
           const oldId =
-            item.id !== undefined && item.id !== null && item.id !== ""
+            item.id !== undefined && item.id !== null && item.id !== "" && !Number.isNaN(Number(item.id)) && Number(item.id) > 0
               ? Number(item.id)
               : null;
           const copia = { ...item };
-          delete copia.id;
+          if (oldId !== null) copia.id = oldId;
+          else delete copia.id;
           const salvo = await salvar(col, copia);
           if (salvo && salvo.id !== undefined) {
             const novoIdNum = Number(salvo.id);
@@ -1224,13 +1401,23 @@ const BancoDadosPT = (() => {
         return null;
       };
 
-      const listaProj = Array.isArray(dados[STORES.PROJETOS])
+      const projRecebidos = Array.isArray(dados[STORES.PROJETOS])
         ? dados[STORES.PROJETOS]
         : [];
+      const projExistentes = modo === "mesclar" ? await obterTodos(STORES.PROJETOS) : [];
+      const listaProj =
+        modo === "mesclar"
+          ? mesclarListasPorId(STORES.PROJETOS, projExistentes, projRecebidos)
+          : deduplicarColecao(STORES.PROJETOS, projRecebidos).itens;
       for (const item of listaProj) {
         if (!item || typeof item !== "object" || item.deleted_at) continue;
+        const oldId =
+          item.id !== undefined && item.id !== null && item.id !== "" && !Number.isNaN(Number(item.id)) && Number(item.id) > 0
+            ? Number(item.id)
+            : null;
         const copia = { ...item };
-        delete copia.id;
+        if (oldId !== null) copia.id = oldId;
+        else delete copia.id;
 
         if (copia.agulha_uuid || (copia.agulha_id !== undefined && copia.agulha_id !== null && copia.agulha_id !== "")) {
           copia.agulha_id = resolverFk("itens_biblioteca", copia.agulha_id, copia.agulha_uuid);
@@ -1362,6 +1549,8 @@ const BancoDadosPT = (() => {
     listarBackupsPreSync,
     consumirBackupPreSync,
     importarTudo,
+    deduplicarColecao,
+    mesclarListasPorId,
     executarSemEventos,
     invalidarCache,
     escapeHtml,

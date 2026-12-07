@@ -123,17 +123,16 @@ const ConfiguracoesSyncBackup = (() => {
     for (const chaveLista of ["pontos_custom_amostra", "amostras_salvas_calc"]) {
       const l1 = Array.isArray(prim[chaveLista]) ? prim[chaveLista] : [];
       const l2 = Array.isArray(sec[chaveLista]) ? sec[chaveLista] : [];
-      const vistos = new Set();
-      const unidos = [];
-      for (const it of [...l1, ...l2]) {
+      const mapaExtras = new Map();
+      for (const it of [...l2, ...l1]) {
         if (!it || typeof it !== "object") continue;
         const k = String(it.id || it.nome || "").trim().toLowerCase();
-        if (k && !vistos.has(k)) {
-          vistos.add(k);
-          unidos.push({ ...it });
+        if (!k) continue;
+        if (!mapaExtras.has(k) || extrairTimestampMs(it) >= extrairTimestampMs(mapaExtras.get(k))) {
+          mapaExtras.set(k, { ...it });
         }
       }
-      if (unidos.length > 0) out[chaveLista] = unidos;
+      if (mapaExtras.size > 0) out[chaveLista] = Array.from(mapaExtras.values());
     }
 
     const lContLoc = Array.isArray(el.contadores_avulsos) ? el.contadores_avulsos : [];
@@ -453,8 +452,7 @@ const ConfiguracoesSyncBackup = (() => {
     if (col === "banco_amostras") {
       return `am|${String(item.tecnica || "croche").toLowerCase()}|${nome}|${String(item.fio || "").trim().toLowerCase()}`;
     }
-    const criado = String(item.criado_em || "").trim().slice(0, 19);
-    return criado ? `proj|${nome}|${String(item.categoria || "").toLowerCase()}|${criado}` : `proj|${nome}|${String(item.categoria || "").toLowerCase()}`;
+    return `proj|${nome}|${String(item.categoria || "").trim().toLowerCase()}`;
   }
 
   function mesclarProjetoDetalhado(vencedor, outro, locP, remP, tsLoc, tsRem) {
@@ -536,6 +534,7 @@ const ConfiguracoesSyncBackup = (() => {
     for (const col of ["fios", "itens_biblioteca", "banco_amostras", "projetos"]) {
       const mapa = new Map();
       const indiceNat = new Map();
+      const indiceId = new Map();
       const ordem = [];
       let cAdd = 0, cUpd = 0, cKeep = 0, cDel = 0;
 
@@ -547,15 +546,26 @@ const ConfiguracoesSyncBackup = (() => {
         if (!it || typeof it !== "object") continue;
         const u = String(it.uuid || "").trim();
         const nat = it.nome ? chaveNaturalItem(col, it) : "";
-        const ch = u ? `uuid|${u}` : (indiceNat.get(nat) || `nat|${nat}`);
         const lid = it.id !== undefined && it.id !== null && Number(it.id) > 0 ? Number(it.id) : null;
-        if (!mapa.has(ch)) {
+        let ch = null;
+        if (u && mapa.has(`uuid|${u}`)) {
+          ch = `uuid|${u}`;
+        } else if (nat && !ehTombstoneItem(it) && indiceNat.has(nat)) {
+          ch = indiceNat.get(nat);
+        } else if (lid !== null && !ehTombstoneItem(it) && indiceId.has(lid)) {
+          const candId = indiceId.get(lid);
+          const uExistId = String(mapa.get(candId)?.item?.uuid || "").trim();
+          if (!u || !uExistId || u === uExistId) ch = candId;
+        }
+        if (!ch) {
+          ch = u ? `uuid|${u}` : (lid !== null ? `id|${lid}` : `nat|${nat || gerarUuidFn()}`);
           ordem.push(ch);
           mapa.set(ch, { item: { ...it, _venc: "loc" }, lid, rid: null });
           if (nat && !ehTombstoneItem(it)) indiceNat.set(nat, ch);
+          if (lid !== null && !ehTombstoneItem(it)) indiceId.set(lid, ch);
         } else if (compararVersaoItem(it, mapa.get(ch).item) >= 0) {
           const ant = mapa.get(ch);
-          mapa.set(ch, { item: { ...it, uuid: u || ant.item.uuid, _venc: "loc" }, lid: lid ?? ant.lid, rid: ant.rid });
+          mapa.set(ch, { item: { ...it, uuid: ant.item.uuid || u, _venc: "loc" }, lid: ant.lid ?? lid, rid: ant.rid });
         }
       }
 
@@ -572,24 +582,27 @@ const ConfiguracoesSyncBackup = (() => {
         let chMatch = null;
         if (uRem && mapa.has(`uuid|${uRem}`)) {
           chMatch = `uuid|${uRem}`;
-        } else if (natRem && indiceNat.has(natRem)) {
-          const cand = indiceNat.get(natRem);
+        } else if (natRem && !ehTombstoneItem(it) && indiceNat.has(natRem)) {
+          chMatch = indiceNat.get(natRem);
+        } else if (rid !== null && !ehTombstoneItem(it) && indiceId.has(rid)) {
+          const cand = indiceId.get(rid);
           const uExist = String(mapa.get(cand)?.item?.uuid || "").trim();
           if (!uRem || !uExist || uRem === uExist) chMatch = cand;
         }
 
         if (!chMatch) {
-          const novaCh = uRem ? `uuid|${uRem}` : `nat|${natRem || gerarUuidFn()}`;
+          const novaCh = uRem ? `uuid|${uRem}` : (rid !== null ? `id|${rid}` : `nat|${natRem || gerarUuidFn()}`);
           ordem.push(novaCh);
           mapa.set(novaCh, { item: { ...it, _venc: "rem" }, lid: null, rid });
           if (natRem && !ehTombstoneItem(it)) indiceNat.set(natRem, novaCh);
+          if (rid !== null && !ehTombstoneItem(it) && !indiceId.has(rid)) indiceId.set(rid, novaCh);
           if (ehTombstoneItem(it)) cDel++;
           else { stats.adicionados++; cAdd++; }
         } else {
           const prev = mapa.get(chMatch);
           const tsLoc = extrairTimestampMs(prev.item);
           const tsRem = extrairTimestampMs(it);
-          const uuidComum = uRem || String(prev.item.uuid || "").trim();
+          const uuidComum = String(prev.item.uuid || "").trim() || uRem;
           const lamportMax = Math.max(Number(prev.item.lamport_ts) || 0, Number(it.lamport_ts) || 0);
           if (compararVersaoItem(it, prev.item) > 0) {
             let venc = { ...it };
@@ -645,6 +658,9 @@ const ConfiguracoesSyncBackup = (() => {
 
         limpo.deleted_at = "";
         delete limpo.excluido;
+        const tsSync = limpo.updatedAt || limpo.atualizado_em || limpo.criado_em || new Date().toISOString();
+        limpo.atualizado_em = limpo.atualizado_em || tsSync;
+        limpo.updatedAt = limpo.updatedAt || tsSync;
 
         let idFinal;
         if (lid !== null) {
@@ -1789,7 +1805,18 @@ const ConfiguracoesSyncBackup = (() => {
           } else {
             delete patch._acao;
             const paraSalvar = existente ? { ...existente, ...patch, id: existente.id } : { ...patch };
-            if (!existente) delete paraSalvar.id;
+            if (!existente) {
+              const idPatch = Number(patch.id);
+              const idOcupado =
+                !Number.isNaN(idPatch) &&
+                idPatch > 0 &&
+                atuais.some((it) => it && Number(it.id) === idPatch);
+              if (Number.isNaN(idPatch) || idPatch <= 0 || idOcupado) {
+                delete paraSalvar.id;
+              } else {
+                paraSalvar.id = idPatch;
+              }
+            }
             if (uuidAlvo) paraSalvar.uuid = uuidAlvo;
             if (store === "projetos" && existente) {
               paraSalvar.contadores = mesclarListaContadoresPn(

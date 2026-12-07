@@ -252,8 +252,38 @@ def inicializar_banco() -> None:
 
         conn.executescript(schema_sql)
         conn.commit()
+        for tab_dedup in ("fios", "itens_biblioteca", "banco_amostras", "projetos"):
+            deduplicar_colecao_sqlite(conn, tab_dedup)
+        conn.commit()
     with _LAMPORT_LOCK:
         _LAMPORT_MEM.pop(str(DB_PATH), None)
+
+
+def deduplicar_colecao_sqlite(conn: sqlite3.Connection, colecao: str) -> int:
+    """Remove registros duplicados (mesmo conteúdo/título/tipo com IDs diferentes) mantendo o mais recente."""
+    rows = conn.execute(
+        f"SELECT * FROM {colecao} WHERE deleted_at IS NULL OR deleted_at = '' ORDER BY id ASC"
+    ).fetchall()
+    vistos: dict[str, dict] = {}
+    ids_remover: list[int] = []
+    for r in rows:
+        item = linha_para_dict(colecao, r)
+        if not str(item.get("nome") or "").strip():
+            continue
+        ch = sync_wifi._chave_natural_item(colecao, item)
+        if ch not in vistos:
+            vistos[ch] = item
+        else:
+            atual = vistos[ch]
+            if sync_wifi.comparar_versao_item(item, atual) > 0:
+                ids_remover.append(int(atual["id"]))
+                vistos[ch] = item
+            else:
+                ids_remover.append(int(item["id"]))
+    if ids_remover:
+        ph = ", ".join("?" for _ in ids_remover)
+        conn.execute(f"DELETE FROM {colecao} WHERE id IN ({ph})", tuple(ids_remover))
+    return len(ids_remover)
 
 
 # ---------------------------------------------------------------------------
@@ -315,6 +345,7 @@ def linha_para_dict(colecao: str, row: sqlite3.Row) -> dict:
         d["precificacao"] = extras.get("precificacao") if isinstance(extras.get("precificacao"), dict) else {}
         d["grafico"] = extras.get("grafico") if isinstance(extras.get("grafico"), dict) else {}
         d["lousa"] = extras.get("lousa") if isinstance(extras.get("lousa"), dict) else {}
+    d["updatedAt"] = d.get("atualizado_em") or d.get("criado_em") or ""
     return d
 
 
@@ -531,6 +562,8 @@ def substituir_todas_colecoes(dados: dict, tombstones: dict | None = None) -> di
         else:
             conn.execute("DELETE FROM projetos")
 
+        for tab_dedup in ("fios", "itens_biblioteca", "banco_amostras", "projetos"):
+            deduplicar_colecao_sqlite(conn, tab_dedup)
         conn.commit()
     return resumo
 
@@ -675,6 +708,7 @@ def inserir_ou_atualizar(
         lamport_ts = _avancar_lamport_local(conn, 0, incrementar=True)
 
     deleted_at = str(dados.get("deleted_at") or "").strip() if sync_wifi.eh_tombstone_item(dados) else ""
+    atualizado_val = str(dados.get("updatedAt") or dados.get("atualizado_em") or "").strip() or agora
 
     if colecao == "fios":
         colunas = [
@@ -708,7 +742,7 @@ def inserir_ou_atualizar(
             dados.get("preco_pago"),
             str(dados.get("localizacao") or "").strip(),
             str(dados.get("observacoes") or "").strip(),
-            dados.get("atualizado_em") or agora,
+            atualizado_val,
         ]
     elif colecao == "itens_biblioteca":
         categoria = str(dados.get("categoria") or "agulha").strip()
@@ -727,7 +761,7 @@ def inserir_ou_atualizar(
             dados.get("foto_url") or "",
             str(dados.get("observacoes") or "").strip(),
             json.dumps(atributos, ensure_ascii=False),
-            dados.get("atualizado_em") or agora,
+            atualizado_val,
         ]
     elif colecao == "banco_amostras":
         tecnica = str(dados.get("tecnica") or "croche").strip()
@@ -762,7 +796,7 @@ def inserir_ou_atualizar(
             str(dados.get("link_referencia") or "").strip(),
             str(dados.get("anotacoes") or "").strip(),
             1 if dados.get("favorito") else 0,
-            dados.get("atualizado_em") or agora,
+            atualizado_val,
         ]
     elif colecao == "projetos":
         status_val = str(dados.get("status") or "na_fila").strip()
@@ -881,7 +915,7 @@ def inserir_ou_atualizar(
             amostra_id,
             str(dados.get("observacoes") or "").strip(),
             json.dumps(extras_obj, ensure_ascii=False),
-            dados.get("atualizado_em") or agora,
+            atualizado_val,
         ]
     else:
         raise ValueError(f"Coleção desconhecida: {colecao}")
@@ -942,12 +976,16 @@ def inserir_ou_atualizar(
             return linha_para_dict(colecao, row)
 
     criado_em = dados.get("criado_em") or agora
-    colunas_ins = [*colunas, "criado_em"]
-    valores_ins = [*valores, criado_em]
+    if item_id is not None and item_id > 0:
+        colunas_ins = ["id", *colunas, "criado_em"]
+        valores_ins = [item_id, *valores, criado_em]
+    else:
+        colunas_ins = [*colunas, "criado_em"]
+        valores_ins = [*valores, criado_em]
     placeholders = ", ".join("?" for _ in colunas_ins)
     cols_sql = ", ".join(colunas_ins)
     cur = conn.execute(f"INSERT INTO {colecao} ({cols_sql}) VALUES ({placeholders})", valores_ins)
-    novo_id = cur.lastrowid
+    novo_id = item_id if (item_id is not None and item_id > 0) else cur.lastrowid
     row = conn.execute(f"SELECT * FROM {colecao} WHERE id = ?", (novo_id,)).fetchone()
     return linha_para_dict(colecao, row)
 

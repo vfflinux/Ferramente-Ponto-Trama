@@ -377,6 +377,40 @@ class SyncWifiAvancadoTest(unittest.TestCase):
         finally:
             mgr.encerrar()
 
+    def test_recuperacao_com_uuids_diferentes_e_duplicatas_existentes_nao_duplica(self) -> None:
+        local_pkg = {
+            "dados": {
+                "fios": [
+                    {"id": 10, "uuid": "pc-u1", "nome": "Amigurumi", "marca": "Circulo", "cor_nome": "Cru", "quantidade": 2, "updatedAt": "2026-12-07T10:00:00Z"},
+                    {"id": 11, "uuid": "pc-u1-dup", "nome": "Amigurumi", "marca": "Circulo", "cor_nome": "Cru", "quantidade": 1, "updatedAt": "2026-12-07T08:00:00Z"},
+                ],
+                "itens_biblioteca": [],
+                "banco_amostras": [],
+                "projetos": [
+                    {"id": 4, "uuid": "pc-p1", "nome": "Manta", "categoria": "casa", "criado_em": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-07T09:00:00Z"},
+                ],
+            }
+        }
+        remoto_pkg = {
+            "dados": {
+                "fios": [
+                    {"id": 50, "uuid": "mob-u1", "nome": "Amigurumi", "marca": "Circulo", "cor_nome": "Cru", "quantidade": 5, "updatedAt": "2026-12-07T12:00:00Z"},
+                ],
+                "itens_biblioteca": [],
+                "banco_amostras": [],
+                "projetos": [
+                    {"id": 99, "uuid": "mob-p1", "nome": "Manta", "categoria": "casa", "criado_em": "2026-12-07T11:00:00Z", "updatedAt": "2026-12-07T11:30:00Z", "observacoes": "Atualizado no celular"},
+                ],
+            }
+        }
+        mesclado, _ = sync_wifi.mesclar_pacotes(local_pkg, remoto_pkg)
+        self.assertEqual(len(mesclado["dados"]["fios"]), 1)
+        self.assertEqual(mesclado["dados"]["fios"][0]["id"], 10)
+        self.assertEqual(mesclado["dados"]["fios"][0]["quantidade"], 5)
+        self.assertEqual(len(mesclado["dados"]["projetos"]), 1)
+        self.assertEqual(mesclado["dados"]["projetos"][0]["id"], 4)
+        self.assertEqual(mesclado["dados"]["projetos"][0]["observacoes"], "Atualizado no celular")
+
 
 if __name__ == "__main__":
     unittest.main()
