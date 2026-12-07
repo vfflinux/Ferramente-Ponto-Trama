@@ -199,6 +199,9 @@ const Lousa = (() => {
     if (e && e.pointerId !== undefined) {
       activePointers.delete(e.pointerId);
       try { canvas?.releasePointerCapture?.(e.pointerId); } catch {}
+      if (interaction?.mode === "drawPen" && activeStroke?.pointerId !== undefined && e.pointerId !== activeStroke.pointerId) {
+        return;
+      }
     } else {
       activePointers.clear();
     }
@@ -1757,7 +1760,7 @@ const Lousa = (() => {
     if (cfgMesa.palmRejection && tipoPonteiro === "touch" && (Date.now() < stylusActiveUntil || (e.width > 36 && e.height > 36))) {
       return;
     }
-    if (tipoPonteiro === "pen" || e.button === 2 || e.button === 1 || e.buttons === 2 || e.buttons === 4 || (e.buttons & 32)) {
+    if (tipoPonteiro === "pen" || tipoPonteiro === "touch" || e.button === 2 || e.button === 1 || e.buttons === 2 || e.buttons === 4 || (e.buttons & 32)) {
       e.preventDefault();
     }
 
@@ -1886,6 +1889,7 @@ const Lousa = (() => {
         : toolOpts.penOpacity;
 
       activeStroke = {
+        pointerId: e.pointerId,
         isPen: tipoPonteiro === "pen",
         startWorld: { x: pIni.x, y: pIni.y },
         minX: pIni.x,
@@ -2096,7 +2100,11 @@ const Lousa = (() => {
 
     // Caminho quente (zero layout thrashing, zero redraw do canvas principal) durante traço ativo
     if (interaction?.mode === "drawPen" && activeStroke) {
-      if (tipoPonteiro === "touch" && obterConfigMesa().palmRejection) return;
+      if (activeStroke.pointerId !== undefined && e.pointerId !== activeStroke.pointerId) return;
+      if (tipoPonteiro === "touch" && obterConfigMesa().palmRejection && (activeStroke.isPen || Date.now() < stylusActiveUntil)) return;
+      if (tipoPonteiro === "touch" && e.cancelable) {
+        e.preventDefault();
+      }
       if (tipoPonteiro === "pen") {
         lastPenEventAt = Date.now();
         stylusActiveUntil = lastPenEventAt + 1000;
@@ -2539,6 +2547,7 @@ const Lousa = (() => {
       if (activeTool !== "eraser") hoverEraserScreen = null;
       solicitarRender();
     } else if (interaction.mode === "drawPen") {
+      if (activeStroke?.pointerId !== undefined && e.pointerId !== activeStroke.pointerId) return;
       consolidarTracoAtivo(pos);
     } else if (interaction.mode === "marquee") {
       const p1 = canvasToWorld(interaction.startScreen.x, interaction.startScreen.y);
